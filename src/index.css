@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Hind Siliguri", system-ui, -apple-system, sans-serif;
+  --font-script: "Kaushan Script", cursive;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-court-void: #07050D;
+  --color-court-surface: #100B1B;
+  --color-court-elevated: #171026;
+  --color-court-hover: #211638;
+  --color-court-border: rgba(168, 85, 247, 0.25);
+  --color-court-accent: #9333EA;
+  --color-court-lavender: #C084FC;
+  --color-court-ice: #E9D5FF;
+}
+
+@layer base {
+  html {
+    background-color: #07050D;
+    color: #F5F3FF;
+    font-family: "Hind Siliguri", system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #07050D;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 10% 0%, rgba(124, 58, 237, 0.22), transparent 60%),
+      radial-gradient(ellipse 55% 40% at 92% 8%, rgba(168, 85, 247, 0.16), transparent 55%),
+      radial-gradient(ellipse 60% 35% at 50% 100%, rgba(88, 28, 135, 0.2), transparent 65%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    outline-color: #A855F7;
+  }
+}
+
+/* Poster-inspired subtle utilities */
+.font-script {
+  font-family: "Kaushan Script", cursive;
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.vs-shield {
+  clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%);
+}
+
+.ribbon-banner {
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+}
+
+.court-panel {
+  background: linear-gradient(180deg, rgba(20, 13, 35, 0.92) 0%, rgba(11, 7, 20, 0.96) 100%);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+}
+
+.court-panel-subtle {
+  background: rgba(16, 11, 27, 0.85);
+  border: 1px solid rgba(168, 85, 247, 0.18);
+}
+
+@media print {
+  body {
+    background: #07050D !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-poster {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: none !important;
+  }
+}
+
+@keyframes shuttle-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes slot-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modal-spring-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(20px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes card-reveal-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pointer-tick {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-50%) rotate(-14deg);
+  }
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-10vh) translateX(0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(90vh) translateX(var(--drift, 40px)) rotate(720deg) scale(0.6);
+  }
+}
+
+.animate-shuttle-spin {
+  animation: shuttle-spin 0.9s linear infinite;
+}
+
+.animate-slot-pop {
+  animation: slot-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-modal-spring {
+  animation: modal-spring-in 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-card-reveal {
+  opacity: 0;
+  animation: card-reveal-pop 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pointer-tick {
+  animation: pointer-tick 130ms ease-in-out infinite;
+}
+
+.animate-confetti {
+  animation: confetti-fall var(--dur, 2.4s) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shuttle-spin,
+  .animate-slot-pop,
+  .animate-modal-spring,
+  .animate-card-reveal,
+  .animate-pointer-tick,
+  .animate-confetti {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

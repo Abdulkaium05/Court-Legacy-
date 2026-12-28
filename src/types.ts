@@ -1,0 +1,131 @@
+export type AppTab =
+  | 'draw'
+  | 'groups'
+  | 'matches'
+  | 'standings'
+  | 'knockout'
+  | 'leaderboard'
+  | 'poster';
+
+export type KnockoutFormat = 'champion_vs_champion' | 'cross' | 'custom';
+
+export interface KnockoutMatch {
+  scoreA: number | null;
+  scoreB: number | null;
+  completed: boolean;
+  deuceRule: boolean;
+  customTeamAId: string | null;
+  customTeamBId: string | null;
+  dateLabel?: string;
+  timeLabel?: string;
+}
+
+export interface KnockoutState {
+  format: KnockoutFormat;
+  group1Id: string | null;
+  group2Id: string | null;
+  sf1: KnockoutMatch;
+  sf2: KnockoutMatch;
+  final: KnockoutMatch;
+}
+
+export interface PlayerEntry {
+  id: string;
+  name: string;
+}
+
+export interface Team {
+  id: string;
+  captainId: string;
+  captainName: string;
+  playerId: string;
+  playerName: string;
+  name: string; // e.g. "আব্দুল হাই ও রাফি"
+  groupId: string | null;
+  seedOrder: number;
+}
+
+export interface Group {
+  id: string;
+  name: string; // e.g. "Group A"
+  order: number;
+}
+
+export interface Match {
+  id: string;
+  matchNumber: number;
+  groupId: string;
+  dayLabel: string; // e.g. "Group Stage – Day 1"
+  dateLabel: string; // e.g. "29 December 2026 (Tuesday)"
+  timeLabel?: string; // e.g. "7:30 PM"
+  teamAId: string;
+  teamBId: string;
+  scoreA: number | null;
+  scoreB: number | null;
+  completed: boolean;
+  deuceRule: boolean;
+  updatedAt?: number;
+}
+
+export interface TournamentSettings {
+  title: string;
+  subtitle: string;
+  tagline: string;
+  defaultDeuceRule: boolean;
+  showPartnerInPoster: boolean;
+}
+
+export interface TournamentState {
+  version: number;
+  settings: TournamentSettings;
+  captains: PlayerEntry[];
+  players: PlayerEntry[];
+  teams: Team[];
+  groups: Group[];
+  matches: Match[];
+  knockout: KnockoutState;
+  lastDrawAt: number | null;
+}
+
+export interface TeamStanding {
+  team: Team;
+  groupId: string;
+  groupName: string;
+  rank: number;
+  played: number;
+  won: number;
+  lost: number;
+  matchPoints: number; // +2 per win, 0 per loss
+  pointsFor: number; // total scored
+  pointsAgainst: number; // total conceded
+  pointDiff: number; // +margin on win, -margin on loss
+  winRate: number; // 0-100
+  recentForm: Array<'W' | 'L'>;
+}
+
+export interface PlayerLeaderboardRow {
+  id: string;
+  name: string;
+  role: 'captain' | 'player';
+  teamId: string;
+  teamName: string;
+  partnerName: string;
+  groupName: string;
+  played: number;
+  won: number;
+  lost: number;
+  matchPoints: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  pointDiff: number;
+  avgMargin: number;
+  winRate: number;
+  rank: number;
+}
+
+export interface ScoreValidationResult {
+  valid: boolean;
+  winner?: 'A' | 'B';
+  margin?: number;
+  error?: string;
+}

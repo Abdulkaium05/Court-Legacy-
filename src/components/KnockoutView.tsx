@@ -1,0 +1,653 @@
+import React, { useMemo, useState } from 'react';
+import { Crown, Download, RotateCcw, Trophy } from 'lucide-react';
+import type {
+  Group,
+  KnockoutFormat,
+  KnockoutMatch,
+  KnockoutState,
+  Match,
+  Team,
+  TournamentSettings,
+} from '../types';
+import {
+  generateDayMatchesPoster,
+  generateKnockoutPoster,
+  generateSingleMatchPoster,
+  type GeneratedPoster,
+} from '../utils/exportImage';
+import { computeGroupStandings } from '../utils/tournament';
+import { VsShield } from './BadmintonArt';
+import { ScoreModal } from './ScoreModal';
+
+interface KnockoutViewProps {
+  settings: TournamentSettings;
+  groups: Group[];
+  teams: Team[];
+  matches: Match[];
+  knockout: KnockoutState;
+  onSetFormat: (format: KnockoutFormat) => void;
+  onSetGroups: (group1Id: string, group2Id: string) => void;
+  onUpdateSlot: (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => void;
+  onSaveScore: (slot: 'sf1' | 'sf2' | 'final', scoreA: number, scoreB: number, deuceRule: boolean) => void;
+  onClearScore: (slot: 'sf1' | 'sf2' | 'final') => void;
+  onResetScores: () => void;
+  onPreviewPoster: (poster: GeneratedPoster) => void;
+}
+
+const FORMAT_OPTIONS: Array<{ id: KnockoutFormat; label: string; desc: string }> = [
+  {
+    id: 'champion_vs_champion',
+    label: 'চ্যাম্পিয়ন vs চ্যাম্পিয়ন',
+    desc: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ চ্যাম্পিয়ন · সেমি ২: গ্রুপ ১ রানার্স আপ vs গ্রুপ ২ রানার্স আপ',
+  },
+  {
+    id: 'cross',
+    label: 'ক্রস ফরম্যাট (১ম vs ২য়)',
+    desc: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ রানার্স আপ · সেমি ২: গ্রুপ ২ চ্যাম্পিয়ন vs গ্রুপ ১ রানার্স আপ',
+  },
+  {
+    id: 'custom',
+    label: 'কাস্টম ফরম্যাট',
+    desc: 'সেমিফাইনাল ও ফাইনালের প্রতিটি দল নিজের পছন্দমতো নির্বাচন করুন।',
+  },
+];
+
+export const KnockoutView: React.FC<KnockoutViewProps> = ({
+  settings,
+  groups,
+  teams,
+  matches,
+  knockout,
+  onSetFormat,
+  onSetGroups,
+  onUpdateSlot,
+  onSaveScore,
+  onClearScore,
+  onResetScores,
+  onPreviewPoster,
+}) => {
+  const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
+
+  const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.order - b.order), [groups]);
+  const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+
+  const g1 = sortedGroups.find((g) => g.id === knockout.group1Id) ?? sortedGroups[0] ?? null;
+  const g2 =
+    sortedGroups.find((g) => g.id === knockout.group2Id && g.id !== g1?.id) ??
+    sortedGroups.find((g) => g.id !== g1?.id) ??
+    null;
+
+  const g1Standings = useMemo(
+    () => (g1 ? computeGroupStandings(g1, teams, matches) : []),
+    [g1, teams, matches]
+  );
+  const g2Standings = useMemo(
+    () => (g2 ? computeGroupStandings(g2, teams, matches) : []),
+    [g2, teams, matches]
+  );
+
+  const g1Champ = g1Standings[0]?.team ?? null;
+  const g1Runner = g1Standings[1]?.team ?? null;
+  const g2Champ = g2Standings[0]?.team ?? null;
+  const g2Runner = g2Standings[1]?.team ?? null;
+
+  const resolveSf = (slot: 'sf1' | 'sf2') => {
+    const data = knockout[slot];
+    if (knockout.format === 'custom') {
+      return {
+        a: data.customTeamAId ? teamMap.get(data.customTeamAId) ?? null : null,
+        b: data.customTeamBId ? teamMap.get(data.customTeamBId) ?? null : null,
+        labelA: 'দল নির্বাচন করুন',
+        labelB: 'দল নির্বাচন করুন',
+      };
+    }
+
+    if (knockout.format === 'cross') {
+      if (slot === 'sf1') {
+        return {
+          a: g1Champ,
+          b: g2Runner,
+          labelA: `${g1?.name ?? 'গ্রুপ ১'} চ্যাম্পিয়ন`,
+          labelB: `${g2?.name ?? 'গ্রুপ ২'} রানার্স আপ`,
+        };
+      }
+      return {
+        a: g2Champ,
+        b: g1Runner,
+        labelA: `${g2?.name ?? 'গ্রুপ ২'} চ্যাম্পিয়ন`,
+        labelB: `${g1?.name ?? 'গ্রুপ ১'} রানার্স আপ`,
+      };
+    }
+
+    if (slot === 'sf1') {
+      return {
+        a: g1Champ,
+        b: g2Champ,
+        labelA: `${g1?.name ?? 'গ্রুপ ১'} চ্যাম্পিয়ন`,
+        labelB: `${g2?.name ?? 'গ্রুপ ২'} চ্যাম্পিয়ন`,
+      };
+    }
+    return {
+      a: g1Runner,
+      b: g2Runner,
+      labelA: `${g1?.name ?? 'গ্রুপ ১'} রানার্স আপ`,
+      labelB: `${g2?.name ?? 'গ্রুপ ২'} রানার্স আপ`,
+    };
+  };
+
+  const sf1Resolved = resolveSf('sf1');
+  const sf2Resolved = resolveSf('sf2');
+
+  const getWinner = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return a;
+    if (slotData.scoreB > slotData.scoreA) return b;
+    return null;
+  };
+
+  const sf1Winner = getWinner(knockout.sf1, sf1Resolved.a, sf1Resolved.b);
+  const sf2Winner = getWinner(knockout.sf2, sf2Resolved.a, sf2Resolved.b);
+
+  const finalResolved =
+    knockout.format === 'custom'
+      ? {
+          a: knockout.final.customTeamAId ? teamMap.get(knockout.final.customTeamAId) ?? sf1Winner : sf1Winner,
+          b: knockout.final.customTeamBId ? teamMap.get(knockout.final.customTeamBId) ?? sf2Winner : sf2Winner,
+        }
+      : { a: sf1Winner, b: sf2Winner };
+
+  const champion = getWinner(knockout.final, finalResolved.a, finalResolved.b);
+  const runnerUp =
+    champion && finalResolved.a && finalResolved.b
+      ? champion.id === finalResolved.a.id
+        ? finalResolved.b
+        : finalResolved.a
+      : null;
+
+  const activeData = activeSlot ? knockout[activeSlot] : null;
+  const activeTeams =
+    activeSlot === 'sf1'
+      ? sf1Resolved
+      : activeSlot === 'sf2'
+      ? sf2Resolved
+      : activeSlot === 'final'
+      ? finalResolved
+      : null;
+
+  const handleDownloadBracket = async () => {
+    setExportingKey('bracket');
+    try {
+      const poster = await generateKnockoutPoster(
+        settings,
+        knockout,
+        sf1Resolved,
+        sf2Resolved,
+        finalResolved,
+        champion
+      );
+      onPreviewPoster(poster);
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  const handleDownloadSemisDay = async () => {
+    setExportingKey('semis');
+    try {
+      const poster = await generateDayMatchesPoster(settings, {
+        stageType: 'সেমিফাইনাল',
+        dayLabel: 'সেমিফাইনাল পর্ব',
+        dateLabel: knockout.sf1.dateLabel || 'Semifinals Day',
+        rows: [
+          {
+            label: 'সেমিফাইনাল ১',
+            subLabel: knockout.sf1.timeLabel,
+            teamA: sf1Resolved.a,
+            teamB: sf1Resolved.b,
+            fallbackA: sf1Resolved.labelA,
+            fallbackB: sf1Resolved.labelB,
+            scoreA: knockout.sf1.scoreA,
+            scoreB: knockout.sf1.scoreB,
+            completed: knockout.sf1.completed,
+          },
+          {
+            label: 'সেমিফাইনাল ২',
+            subLabel: knockout.sf2.timeLabel,
+            teamA: sf2Resolved.a,
+            teamB: sf2Resolved.b,
+            fallbackA: sf2Resolved.labelA,
+            fallbackB: sf2Resolved.labelB,
+            scoreA: knockout.sf2.scoreA,
+            scoreB: knockout.sf2.scoreB,
+            completed: knockout.sf2.completed,
+          },
+        ],
+      });
+      onPreviewPoster(poster);
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  const handleDownloadFinalDay = async () => {
+    setExportingKey('finalday');
+    try {
+      const poster = await generateDayMatchesPoster(settings, {
+        stageType: 'ফাইনাল',
+        dayLabel: 'গ্র্যান্ড ফাইনাল',
+        dateLabel: knockout.final.dateLabel || 'Final Day',
+        rows: [
+          {
+            label: 'ফাইনাল',
+            subLabel: knockout.final.timeLabel,
+            teamA: finalResolved.a,
+            teamB: finalResolved.b,
+            fallbackA: 'সেমিফাইনাল ১ বিজয়ী',
+            fallbackB: 'সেমিফাইনাল ২ বিজয়ী',
+            scoreA: knockout.final.scoreA,
+            scoreB: knockout.final.scoreB,
+            completed: knockout.final.completed,
+          },
+        ],
+      });
+      onPreviewPoster(poster);
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  const renderSlotCard = (
+    slot: 'sf1' | 'sf2' | 'final',
+    title: string,
+    teamA: Team | null,
+    teamB: Team | null,
+    labelA: string,
+    labelB: string,
+    isFinal = false
+  ) => {
+    const data = knockout[slot];
+    const aWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreA > data.scoreB;
+    const bWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreB > data.scoreA;
+    const ready = Boolean(teamA && teamB);
+
+    return (
+      <div
+        className={`court-panel rounded-2xl p-5 space-y-4 ${
+          isFinal ? 'border-amber-300/45 bg-gradient-to-b from-purple-900/35 to-[#0B0714]' : ''
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-purple-500/20">
+          <div>
+            <h3 className={`text-lg font-bold ${isFinal ? 'text-amber-200' : 'text-white'}`}>
+              {title}
+            </h3>
+            <p className="text-xs text-purple-300/70 mt-0.5">
+              {data.dateLabel || 'তারিখ নির্ধারিত নয়'}
+              {data.timeLabel ? ` · ${data.timeLabel}` : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {data.completed && teamA && teamB && data.scoreA !== null && data.scoreB !== null && (
+              <button
+                type="button"
+                disabled={exportingKey === slot}
+                onClick={async () => {
+                  setExportingKey(slot);
+                  try {
+                    const poster = await generateSingleMatchPoster(settings, {
+                      stageType: isFinal ? 'ফাইনাল' : 'সেমিফাইনাল',
+                      matchTitle: title,
+                      dateLabel: data.dateLabel,
+                      timeLabel: data.timeLabel,
+                      teamA,
+                      teamB,
+                      scoreA: data.scoreA!,
+                      scoreB: data.scoreB!,
+                    });
+                    onPreviewPoster(poster);
+                  } finally {
+                    setExportingKey(null);
+                  }
+                }}
+                aria-label={`${title} ছবি ডাউনলোড`}
+                title="এই ম্যাচের ছবি"
+                className="p-2 rounded-xl border border-purple-500/35 text-purple-200 hover:bg-purple-500/20 cursor-pointer min-h-[38px]"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => setActiveSlot(slot)}
+              className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap cursor-pointer min-h-[38px]"
+            >
+              {data.completed ? 'স্কোর এডিট' : 'স্কোর দিন'}
+            </button>
+          </div>
+        </div>
+
+        {knockout.format === 'custom' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="text-[11px] text-purple-300 space-y-1">
+              <span>দল ১</span>
+              <select
+                value={data.customTeamAId ?? ''}
+                onChange={(e) => onUpdateSlot(slot, { customTeamAId: e.target.value || null })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+              >
+                <option value="">নির্বাচন করুন...</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.captainName} ({t.playerName})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-[11px] text-purple-300 space-y-1">
+              <span>দল ২</span>
+              <select
+                value={data.customTeamBId ?? ''}
+                onChange={(e) => onUpdateSlot(slot, { customTeamBId: e.target.value || null })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+              >
+                <option value="">নির্বাচন করুন...</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.captainName} ({t.playerName})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <div
+              className={`rounded-xl px-3.5 py-3 border text-right min-w-0 ${
+                aWon
+                  ? 'bg-emerald-500/12 border-emerald-400/40'
+                  : 'bg-[#0B0714] border-purple-500/25'
+              }`}
+            >
+              <div className="text-[10px] text-purple-300/70 truncate">{labelA}</div>
+              <div
+                className={`text-sm sm:text-base font-bold truncate mt-0.5 ${
+                  aWon ? 'text-emerald-300' : 'text-white'
+                }`}
+              >
+                {teamA ? teamA.captainName : 'অপেক্ষমাণ'}
+              </div>
+              {teamA && (
+                <div className="text-[11px] text-purple-300/65 truncate">{teamA.playerName}</div>
+              )}
+            </div>
+
+            {data.completed && data.scoreA !== null && data.scoreB !== null ? (
+              <div className="font-mono-tabular text-base sm:text-lg font-bold text-white bg-purple-900/60 border border-purple-400/40 px-3 py-1.5 rounded-xl shrink-0">
+                <span className={aWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                  {data.scoreA}
+                </span>
+                <span className="mx-1 text-purple-400">–</span>
+                <span className={bWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                  {data.scoreB}
+                </span>
+              </div>
+            ) : (
+              <VsShield size="sm" />
+            )}
+
+            <div
+              className={`rounded-xl px-3.5 py-3 border text-left min-w-0 ${
+                bWon
+                  ? 'bg-emerald-500/12 border-emerald-400/40'
+                  : 'bg-[#0B0714] border-purple-500/25'
+              }`}
+            >
+              <div className="text-[10px] text-purple-300/70 truncate">{labelB}</div>
+              <div
+                className={`text-sm sm:text-base font-bold truncate mt-0.5 ${
+                  bWon ? 'text-emerald-300' : 'text-white'
+                }`}
+              >
+                {teamB ? teamB.captainName : 'অপেক্ষমাণ'}
+              </div>
+              {teamB && (
+                <div className="text-[11px] text-purple-300/65 truncate">{teamB.playerName}</div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {knockout.format === 'custom' && data.completed && data.scoreA !== null && data.scoreB !== null && (
+          <div className="text-center font-mono-tabular text-sm font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-xl py-2">
+            ফলাফল: {teamA?.captainName ?? '—'} {data.scoreA} – {data.scoreB}{' '}
+            {teamB?.captainName ?? '—'}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const activeFormatMeta = FORMAT_OPTIONS.find((f) => f.id === knockout.format) ?? FORMAT_OPTIONS[0];
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            সেমিফাইনাল ও ফাইনাল
+          </h2>
+          <p className="text-sm text-purple-200/75 mt-1">
+            প্রতি গ্রুপের টপ ২ দল স্বয়ংক্রিয়ভাবে সেমিফাইনালে উঠবে — সেমিফাইনাল, ফাইনাল ও ব্র্যাকেটের আলাদা ছবি ডাউনলোড করতে পারবেন।
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {(knockout.sf1.completed || knockout.sf2.completed || knockout.final.completed) && (
+            <button
+              type="button"
+              onClick={onResetScores}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs text-purple-100 cursor-pointer min-h-[40px]"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              রিসেট
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={exportingKey === 'semis'}
+            onClick={handleDownloadSemisDay}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs font-medium text-purple-100 cursor-pointer min-h-[40px] whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 text-purple-300" />
+            সেমিফাইনাল ছবি
+          </button>
+          <button
+            type="button"
+            disabled={exportingKey === 'finalday'}
+            onClick={handleDownloadFinalDay}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-2 text-xs font-medium text-amber-200 cursor-pointer min-h-[40px] whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            ফাইনাল ছবি
+          </button>
+          <button
+            type="button"
+            disabled={exportingKey === 'bracket'}
+            onClick={handleDownloadBracket}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer min-h-[40px] whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            ব্র্যাকেট ছবি
+          </button>
+        </div>
+      </div>
+
+      {/* Champion Banner */}
+      {champion && (
+        <div className="court-panel rounded-3xl p-6 sm:p-8 text-center border-amber-300/60 bg-gradient-to-b from-amber-500/12 via-purple-900/40 to-[#0B0714] animate-slot-pop space-y-2">
+          <Crown className="w-11 h-11 text-amber-300 mx-auto" />
+          <div className="text-xs font-semibold text-amber-200 tracking-wide">
+            টুর্নামেন্ট চ্যাম্পিয়ন
+          </div>
+          <h3 className="text-2xl sm:text-4xl font-bold text-white">
+            {champion.captainName} ও {champion.playerName}
+          </h3>
+          {runnerUp && (
+            <p className="text-sm text-purple-200/80">
+              ফাইনাল স্কোর:{' '}
+              <span className="font-mono-tabular font-bold text-white">
+                {knockout.final.scoreA} – {knockout.final.scoreB}
+              </span>{' '}
+              · রানার্স আপ: {runnerUp.captainName} ও {runnerUp.playerName}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Format Switcher & Group Source Selector */}
+      <div className="court-panel-subtle rounded-2xl p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B0714] border border-purple-500/20 overflow-x-auto max-w-full">
+            {FORMAT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onSetFormat(opt.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  knockout.format === opt.id
+                    ? 'bg-purple-600 text-white'
+                    : 'text-purple-200/75 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {knockout.format !== 'custom' && sortedGroups.length >= 2 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-purple-200">
+              <span>গ্রুপ ১:</span>
+              <select
+                value={g1?.id ?? ''}
+                onChange={(e) => onSetGroups(e.target.value, g2?.id ?? '')}
+                className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
+              >
+                {sortedGroups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+              <span>গ্রুপ ২:</span>
+              <select
+                value={g2?.id ?? ''}
+                onChange={(e) => onSetGroups(g1?.id ?? '', e.target.value)}
+                className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
+              >
+                {sortedGroups
+                  .filter((g) => g.id !== g1?.id)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+        </div>
+        <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
+      </div>
+
+      {/* Qualified Top-2 Preview */}
+      {knockout.format !== 'custom' && g1 && g2 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[
+            { grp: g1, list: [g1Champ, g1Runner] },
+            { grp: g2, list: [g2Champ, g2Runner] },
+          ].map(({ grp, list }) => (
+            <div key={grp.id} className="court-panel-subtle rounded-2xl p-4 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs text-purple-300/75 mb-1">{grp.name} থেকে কোয়ালিফাইড (টপ ২)</div>
+                <div className="space-y-1 text-sm">
+                  <div className="text-white font-semibold">
+                    ১. {list[0] ? `${list[0].captainName} (${list[0].playerName})` : 'নির্ধারিত হয়নি'}
+                  </div>
+                  <div className="text-purple-100">
+                    ২. {list[1] ? `${list[1].captainName} (${list[1].playerName})` : 'নির্ধারিত হয়নি'}
+                  </div>
+                </div>
+              </div>
+              <Trophy className="w-6 h-6 text-purple-400/70 shrink-0" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Bracket Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+        <div className="space-y-6">
+          {renderSlotCard(
+            'sf1',
+            'সেমিফাইনাল – ১',
+            sf1Resolved.a,
+            sf1Resolved.b,
+            sf1Resolved.labelA,
+            sf1Resolved.labelB
+          )}
+          {renderSlotCard(
+            'sf2',
+            'সেমিফাইনাল – ২',
+            sf2Resolved.a,
+            sf2Resolved.b,
+            sf2Resolved.labelA,
+            sf2Resolved.labelB
+          )}
+        </div>
+
+        <div>
+          {renderSlotCard(
+            'final',
+            'ফাইনাল (GRAND FINAL)',
+            finalResolved.a,
+            finalResolved.b,
+            'সেমিফাইনাল ১ বিজয়ী',
+            'সেমিফাইনাল ২ বিজয়ী',
+            true
+          )}
+        </div>
+      </div>
+
+      {/* Score Modal for Knockout matches */}
+      {activeSlot && activeData && activeTeams?.a && activeTeams?.b && (
+        <ScoreModal
+          settings={settings}
+          stageType={activeSlot === 'final' ? 'ফাইনাল' : 'সেমিফাইনাল'}
+          match={{
+            id: activeSlot,
+            matchNumber: activeSlot === 'sf1' ? 1 : activeSlot === 'sf2' ? 2 : 3,
+            groupId: 'knockout',
+            dayLabel: activeSlot === 'final' ? 'Grand Final' : `Semifinal ${activeSlot === 'sf1' ? '1' : '2'}`,
+            dateLabel: activeData.dateLabel ?? 'TBD',
+            timeLabel: activeData.timeLabel,
+            teamAId: activeTeams.a.id,
+            teamBId: activeTeams.b.id,
+            scoreA: activeData.scoreA,
+            scoreB: activeData.scoreB,
+            completed: activeData.completed,
+            deuceRule: activeData.deuceRule,
+          }}
+          teamA={activeTeams.a}
+          teamB={activeTeams.b}
+          groupName={activeSlot === 'final' ? 'ফাইনাল' : `সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`}
+          onSave={(_, sA, sB, deuce) => onSaveScore(activeSlot, sA, sB, deuce)}
+          onClear={() => onClearScore(activeSlot)}
+          onPreviewPoster={onPreviewPoster}
+          onClose={() => setActiveSlot(null)}
+        />
+      )}
+    </div>
+  );
+};

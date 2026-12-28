@@ -1,0 +1,370 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
+import type { Group, Team } from '../types';
+import { toBanglaNum } from '../utils/tournament';
+import { ShuttlecockArt } from './BadmintonArt';
+
+interface SpinWheelModalProps {
+  teams: Team[];
+  groups: Group[];
+  onClose: () => void;
+  onRespin: () => void;
+  onNavigateToGroups: () => void;
+}
+
+const WHEEL_COLORS = [
+  '#4C1D95',
+  '#1E1038',
+  '#6D28D9',
+  '#2E1065',
+  '#7E22CE',
+  '#180D2E',
+];
+
+const CONFETTI_COLORS = ['#C084FC', '#E9D5FF', '#A855F7', '#FCD34D', '#FFFFFF', '#F472B6'];
+
+export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
+  teams,
+  groups,
+  onClose,
+  onRespin,
+  onNavigateToGroups,
+}) => {
+  const [phase, setPhase] = useState<'spinning' | 'reveal'>('spinning');
+  const [rotation, setRotation] = useState(0);
+  const [tickerIndex, setTickerIndex] = useState(0);
+  const timerRef = useRef<number | null>(null);
+  const tickerRef = useRef<number | null>(null);
+
+  const groupNameMap = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups]);
+
+  // Deterministic celebratory confetti particles
+  const confetti = useMemo(
+    () =>
+      Array.from({ length: 38 }).map((_, i) => ({
+        id: i,
+        left: `${(i * 19 + 5) % 96}%`,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        size: 6 + (i % 5) * 2,
+        drift: `${((i % 2 === 0 ? 1 : -1) * (25 + (i % 6) * 14))}px`,
+        dur: `${2.1 + (i % 5) * 0.32}s`,
+        delay: `${(i % 7) * 0.08}s`,
+      })),
+    []
+  );
+
+  // Trigger wheel spin on mount & whenever teams reference changes (re-spin)
+  useEffect(() => {
+    setPhase('spinning');
+    setTickerIndex(0);
+
+    // Next frame so CSS transition always fires smoothly
+    const raf = window.requestAnimationFrame(() => {
+      const extraSpins = 360 * 6; // 6 full spins
+      const targetOffset = Math.floor(Math.random() * 360);
+      setRotation((prev) => prev + extraSpins + targetOffset);
+    });
+
+    tickerRef.current = window.setInterval(() => {
+      setTickerIndex((i) => i + 1);
+    }, 95);
+
+    timerRef.current = window.setTimeout(() => {
+      if (tickerRef.current) window.clearInterval(tickerRef.current);
+      setPhase('reveal');
+    }, 2850);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (tickerRef.current) window.clearInterval(tickerRef.current);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, [teams]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && phase === 'reveal') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, phase]);
+
+  // Build SVG wheel slices for all captains
+  const segments = useMemo(() => {
+    const count = Math.max(1, teams.length);
+    const angle = 360 / count;
+    const radius = 140;
+    const cx = 160;
+    const cy = 160;
+
+    return teams.map((team, i) => {
+      const startDeg = i * angle - 90;
+      const endDeg = startDeg + angle;
+      const startRad = (startDeg * Math.PI) / 180;
+      const endRad = (endDeg * Math.PI) / 180;
+      const x1 = cx + radius * Math.cos(startRad);
+      const y1 = cy + radius * Math.sin(startRad);
+      const x2 = cx + radius * Math.cos(endRad);
+      const y2 = cy + radius * Math.sin(endRad);
+      const largeArc = angle > 180 ? 1 : 0;
+      const midDeg = startDeg + angle / 2;
+      const midRad = (midDeg * Math.PI) / 180;
+      const tx = cx + radius * 0.62 * Math.cos(midRad);
+      const ty = cy + radius * 0.62 * Math.sin(midRad);
+
+      return {
+        id: team.id,
+        path: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`,
+        color: WHEEL_COLORS[i % WHEEL_COLORS.length],
+        label: team.captainName.length > 9 ? `${team.captainName.slice(0, 8)}…` : team.captainName,
+        tx,
+        ty,
+        textRotate: midDeg + (midDeg > 90 && midDeg < 270 ? 180 : 0),
+      };
+    });
+  }, [teams]);
+
+  const tickerTeam = teams[tickerIndex % Math.max(1, teams.length)];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label="স্পিন ড্র ও দল প্রকাশ"
+      onClick={() => phase === 'reveal' && onClose()}
+    >
+      {/* Confetti burst during reveal */}
+      {phase === 'reveal' && (
+        <div className="pointer-events-none fixed inset-0 overflow-hidden z-40">
+          {confetti.map((p) => (
+            <span
+              key={p.id}
+              className="animate-confetti absolute -top-4 rounded-sm"
+              style={
+                {
+                  left: p.left,
+                  width: `${p.size}px`,
+                  height: `${p.size * 0.65}px`,
+                  backgroundColor: p.color,
+                  animationDelay: p.delay,
+                  '--drift': p.drift,
+                  '--dur': p.dur,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
+
+      {phase === 'spinning' ? (
+        <div
+          className="relative z-50 flex flex-col items-center gap-6 w-full max-w-md text-center animate-modal-spring"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="space-y-1">
+            <h3 className="font-script text-4xl text-[#E9D5FF] drop-shadow-[0_4px_16px_rgba(168,85,247,0.55)]">
+              Spinning Draw
+            </h3>
+            <p className="text-sm text-purple-200/80">
+              {toBanglaNum(teams.length)}টি দল র‍্যান্ডমভাবে তৈরি হচ্ছে...
+            </p>
+          </div>
+
+          {/* High-quality spinning roulette wheel */}
+          <div className="relative w-[300px] h-[300px] sm:w-[340px] sm:h-[340px] flex items-center justify-center">
+            {/* Outer ambient purple halo */}
+            <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.45)_0%,rgba(124,58,237,0.12)_58%,transparent_72%)] blur-md pointer-events-none" />
+
+            {/* Pointer Arrow */}
+            <div
+              className="absolute -top-2 left-1/2 z-20 animate-pointer-tick"
+              style={{ transformOrigin: '50% 0%' }}
+            >
+              <svg width="34" height="36" viewBox="0 0 34 36" fill="none">
+                <path
+                  d="M17 34 L3 6 Q17 0 31 6 Z"
+                  fill="#FCD34D"
+                  stroke="#3B0764"
+                  strokeWidth="2.5"
+                />
+              </svg>
+            </div>
+
+            {/* Rotating Wheel SVG */}
+            <div
+              className="w-full h-full rounded-full p-2.5 bg-gradient-to-br from-purple-400/60 via-fuchsia-600/40 to-purple-950 shadow-[0_0_55px_rgba(147,51,234,0.45)]"
+              style={{
+                transform: `rotate(${rotation}deg)`,
+                transition: 'transform 2.75s cubic-bezier(0.12, 0.85, 0.14, 1)',
+              }}
+            >
+              <svg viewBox="0 0 320 320" className="w-full h-full rounded-full">
+                {/* Decorative outer rim dots */}
+                <circle cx="160" cy="160" r="154" fill="#0B0714" stroke="#C084FC" strokeWidth="3" />
+                {segments.map((seg) => (
+                  <g key={seg.id}>
+                    <path d={seg.path} fill={seg.color} stroke="rgba(233,213,255,0.28)" strokeWidth="1.5" />
+                    <text
+                      x={seg.tx}
+                      y={seg.ty}
+                      fill="#F5F3FF"
+                      fontSize="12"
+                      fontWeight="700"
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      transform={`rotate(${seg.textRotate} ${seg.tx} ${seg.ty})`}
+                    >
+                      {seg.label}
+                    </text>
+                  </g>
+                ))}
+                {/* Rim rivets */}
+                {Array.from({ length: 12 }).map((_, i) => {
+                  const a = (i * 30 * Math.PI) / 180;
+                  return (
+                    <circle
+                      key={i}
+                      cx={160 + 146 * Math.cos(a)}
+                      cy={160 + 146 * Math.sin(a)}
+                      r="3.2"
+                      fill={i % 2 === 0 ? '#FCD34D' : '#E9D5FF'}
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Fixed Center Hub */}
+            <div className="absolute w-16 h-16 rounded-full bg-gradient-to-b from-[#2E1065] to-[#0B0714] border-2 border-purple-300 shadow-[0_0_24px_rgba(192,132,252,0.7)] flex items-center justify-center">
+              <ShuttlecockArt className="w-10 h-10" />
+            </div>
+          </div>
+
+          {/* Live rolling pairing ticker */}
+          {tickerTeam && (
+            <div className="w-full rounded-xl border border-purple-400/35 bg-[#100A1E]/90 px-4 py-3 text-sm font-semibold text-purple-100">
+              {tickerTeam.captainName} <span className="text-purple-400 mx-2">×</span>{' '}
+              {tickerTeam.playerName}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              if (tickerRef.current) window.clearInterval(tickerRef.current);
+              if (timerRef.current) window.clearTimeout(timerRef.current);
+              setPhase('reveal');
+            }}
+            className="text-xs text-purple-300/80 hover:text-white underline underline-offset-4 cursor-pointer"
+          >
+            এখনই সব দল দেখুন
+          </button>
+        </div>
+      ) : (
+        /* Stage 2: Grand Staggered Reveal Popup Modal */
+        <div
+          className="relative z-50 w-full max-w-3xl max-h-[90dvh] overflow-y-auto court-panel rounded-3xl p-5 sm:p-8 border-purple-400/50 shadow-[0_0_65px_rgba(147,51,234,0.38)] animate-modal-spring"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            className="pointer-events-none absolute inset-0 rounded-3xl"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 0%, rgba(168,85,247,0.28), transparent 55%)',
+            }}
+          />
+
+          <div className="relative z-10 space-y-6">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white">
+                    ড্র সম্পন্ন! তৈরি হয়েছে {toBanglaNum(teams.length)}টি দল
+                  </h3>
+                  <p className="text-xs sm:text-sm text-purple-200/75 mt-0.5">
+                    সকল ক্যাপ্টেন ও পার্টনারের চূড়ান্ত তালিকা নিচে দেখুন।
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="বন্ধ করুন"
+                className="p-2 rounded-xl text-purple-200/70 hover:text-white hover:bg-purple-500/20 cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Staggered Team Cards Reveal */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {teams.map((team, idx) => (
+                <div
+                  key={team.id}
+                  className="animate-card-reveal rounded-2xl border border-purple-400/35 bg-[#0C0717]/92 p-4 flex items-center gap-3.5 shadow-[0_6px_24px_rgba(88,28,135,0.22)]"
+                  style={{ animationDelay: `${idx * 110}ms` }}
+                >
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-purple-600 to-purple-900 text-white font-mono-tabular text-sm font-bold flex items-center justify-center shrink-0">
+                    {toBanglaNum(idx + 1)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-base font-bold text-white truncate">
+                        {team.captainName}
+                      </span>
+                      <span className="text-[11px] font-semibold text-purple-300 shrink-0">
+                        {team.groupId ? groupNameMap.get(team.groupId) ?? '' : ''}
+                      </span>
+                    </div>
+                    <div className="text-xs text-purple-200/80 mt-0.5 truncate">
+                      পার্টনার: <strong className="text-purple-100 font-semibold">{team.playerName}</strong>
+                    </div>
+                  </div>
+                  <Trophy className="w-4 h-4 text-amber-300/70 shrink-0" />
+                </div>
+              ))}
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-purple-500/20">
+              <button
+                type="button"
+                onClick={onRespin}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 cursor-pointer min-h-[44px]"
+              >
+                <RefreshCw className="w-4 h-4 text-purple-300" />
+                আবার স্পিন করুন
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2.5 rounded-xl border border-purple-500/30 text-sm text-purple-100 hover:bg-purple-500/10 cursor-pointer min-h-[44px]"
+                >
+                  ঠিক আছে
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onNavigateToGroups();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 text-sm font-semibold text-white cursor-pointer min-h-[44px]"
+                >
+                  গ্রুপ দেখুন
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,256 @@
+import type { KnockoutState, TournamentState } from '../types';
+
+export function createDefaultKnockout(group1Id: string | null = 'grp_a', group2Id: string | null = 'grp_b'): KnockoutState {
+  return {
+    format: 'champion_vs_champion',
+    group1Id,
+    group2Id,
+    sf1: {
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+      customTeamAId: null,
+      customTeamBId: null,
+      dateLabel: '31 December 2026',
+      timeLabel: '7:00 PM',
+    },
+    sf2: {
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+      customTeamAId: null,
+      customTeamBId: null,
+      dateLabel: '31 December 2026',
+      timeLabel: '7:40 PM',
+    },
+    final: {
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+      customTeamAId: null,
+      customTeamBId: null,
+      dateLabel: '31 December 2026',
+      timeLabel: '8:30 PM',
+    },
+  };
+}
+
+export function createSeedTournament(): TournamentState {
+  const captains = [
+    { id: 'cap_1', name: 'আব্দুল হাই' },
+    { id: 'cap_2', name: 'আলামিন' },
+    { id: 'cap_3', name: 'হাবিবুল্লাহ' },
+    { id: 'cap_4', name: 'আব্দুল কাইউম' },
+    { id: 'cap_5', name: 'নাবিল' },
+    { id: 'cap_6', name: 'হাসান' },
+  ];
+
+  const players = [
+    { id: 'plr_1', name: 'রাফি' },
+    { id: 'plr_2', name: 'তানভীর' },
+    { id: 'plr_3', name: 'সাকিব' },
+    { id: 'plr_4', name: 'ফাহিম' },
+    { id: 'plr_5', name: 'ইমরান' },
+    { id: 'plr_6', name: 'মেহেদী' },
+  ];
+
+  const groups = [
+    { id: 'grp_a', name: 'Group A', order: 1 },
+    { id: 'grp_b', name: 'Group B', order: 2 },
+  ];
+
+  const teams = [
+    {
+      id: 'team_1',
+      captainId: 'cap_1',
+      captainName: 'আব্দুল হাই',
+      playerId: 'plr_1',
+      playerName: 'রাফি',
+      name: 'আব্দুল হাই ও রাফি',
+      groupId: 'grp_a',
+      seedOrder: 1,
+    },
+    {
+      id: 'team_2',
+      captainId: 'cap_2',
+      captainName: 'আলামিন',
+      playerId: 'plr_2',
+      playerName: 'তানভীর',
+      name: 'আলামিন ও তানভীর',
+      groupId: 'grp_a',
+      seedOrder: 2,
+    },
+    {
+      id: 'team_3',
+      captainId: 'cap_3',
+      captainName: 'হাবিবুল্লাহ',
+      playerId: 'plr_3',
+      playerName: 'সাকিব',
+      name: 'হাবিবুল্লাহ ও সাকিব',
+      groupId: 'grp_a',
+      seedOrder: 3,
+    },
+    {
+      id: 'team_4',
+      captainId: 'cap_4',
+      captainName: 'আব্দুল কাইউম',
+      playerId: 'plr_4',
+      playerName: 'ফাহিম',
+      name: 'আব্দুল কাইউম ও ফাহিম',
+      groupId: 'grp_b',
+      seedOrder: 4,
+    },
+    {
+      id: 'team_5',
+      captainId: 'cap_5',
+      captainName: 'নাবিল',
+      playerId: 'plr_5',
+      playerName: 'ইমরান',
+      name: 'নাবিল ও ইমরান',
+      groupId: 'grp_b',
+      seedOrder: 5,
+    },
+    {
+      id: 'team_6',
+      captainId: 'cap_6',
+      captainName: 'হাসান',
+      playerId: 'plr_6',
+      playerName: 'মেহেদী',
+      name: 'হাসান ও মেহেদী',
+      groupId: 'grp_b',
+      seedOrder: 6,
+    },
+  ];
+
+  // Matches mirror the attached poster schedule exactly
+  const matches = [
+    {
+      id: 'm_1',
+      matchNumber: 1,
+      groupId: 'grp_a',
+      dayLabel: 'Group Stage – Day 1',
+      dateLabel: '29 December 2026 (Tuesday)',
+      timeLabel: '7:00 PM',
+      teamAId: 'team_1',
+      teamBId: 'team_2',
+      scoreA: 21,
+      scoreB: 15,
+      completed: true,
+      deuceRule: true,
+    },
+    {
+      id: 'm_2',
+      matchNumber: 2,
+      groupId: 'grp_b',
+      dayLabel: 'Group Stage – Day 1',
+      dateLabel: '29 December 2026 (Tuesday)',
+      timeLabel: '7:35 PM',
+      teamAId: 'team_4',
+      teamBId: 'team_5',
+      scoreA: 21,
+      scoreB: 17,
+      completed: true,
+      deuceRule: true,
+    },
+    {
+      id: 'm_3',
+      matchNumber: 3,
+      groupId: 'grp_a',
+      dayLabel: 'Group Stage – Day 1',
+      dateLabel: '29 December 2026 (Tuesday)',
+      timeLabel: '8:10 PM',
+      teamAId: 'team_3',
+      teamBId: 'team_1',
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+    },
+    {
+      id: 'm_4',
+      matchNumber: 4,
+      groupId: 'grp_a',
+      dayLabel: 'Group Stage – Day 2',
+      dateLabel: '30 December 2026 (Wednesday)',
+      timeLabel: '7:00 PM',
+      teamAId: 'team_2',
+      teamBId: 'team_3',
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+    },
+    {
+      id: 'm_5',
+      matchNumber: 5,
+      groupId: 'grp_b',
+      dayLabel: 'Group Stage – Day 2',
+      dateLabel: '30 December 2026 (Wednesday)',
+      timeLabel: '7:35 PM',
+      teamAId: 'team_5',
+      teamBId: 'team_6',
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+    },
+    {
+      id: 'm_6',
+      matchNumber: 6,
+      groupId: 'grp_b',
+      dayLabel: 'Group Stage – Day 2',
+      dateLabel: '30 December 2026 (Wednesday)',
+      timeLabel: '8:10 PM',
+      teamAId: 'team_4',
+      teamBId: 'team_6',
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+    },
+  ];
+
+  return {
+    version: 1,
+    settings: {
+      title: 'Badminton Tournament',
+      subtitle: 'Play • Compete • Win',
+      tagline: 'Small Court... Big Passion!',
+      defaultDeuceRule: true,
+      showPartnerInPoster: false,
+    },
+    captains,
+    players,
+    teams,
+    groups,
+    matches,
+    knockout: createDefaultKnockout('grp_a', 'grp_b'),
+    lastDrawAt: Date.now(),
+  };
+}
+
+export function createEmptyTournament(): TournamentState {
+  return {
+    version: 1,
+    settings: {
+      title: 'Badminton Tournament',
+      subtitle: 'Play • Compete • Win',
+      tagline: 'Small Court... Big Passion!',
+      defaultDeuceRule: true,
+      showPartnerInPoster: true,
+    },
+    captains: [],
+    players: [],
+    teams: [],
+    groups: [
+      { id: 'grp_a', name: 'Group A', order: 1 },
+      { id: 'grp_b', name: 'Group B', order: 2 },
+    ],
+    matches: [],
+    knockout: createDefaultKnockout('grp_a', 'grp_b'),
+    lastDrawAt: null,
+  };
+}

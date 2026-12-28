@@ -1,0 +1,6 @@
+{
+  "name": "Badminton Tournament",
+  "description": "অফলাইন ব্যাডমিন্টন টুর্নামেন্ট ড্র, গ্রুপ ম্যানেজমেন্ট, ২১-পয়েন্ট ম্যাচ স্কোরিং, পয়েন্ট টেবিল এবং লিডারবোর্ড অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
