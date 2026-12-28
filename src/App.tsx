@@ -23,6 +23,7 @@ import { CourtNetSilhouette, ShuttlecockArt } from './components/BadmintonArt';
 import { DrawView } from './components/DrawView';
 import { GroupsView } from './components/GroupsView';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
+import { IntroSplash } from './components/IntroSplash';
 import { KnockoutView } from './components/KnockoutView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LegacyHomeView } from './components/LegacyHomeView';
@@ -77,12 +78,14 @@ export default function App() {
   const { state } = store;
   const { legacy } = legacyStore;
 
+  const [showIntro, setShowIntro] = useState(true);
   const [appMode, setAppMode] = useState<AppMode>('home');
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [showSettings, setShowSettings] = useState(false);
   const [previewPoster, setPreviewPoster] = useState<GeneratedPoster | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
+  const handleIntroComplete = useCallback(() => setShowIntro(false), []);
 
   // Hidden Admin Panel state (mock auth stored only in sessionStorage)
   const [showAdmin, setShowAdmin] = useState(false);
@@ -833,6 +836,11 @@ export default function App() {
           onResetMock={legacyStore.resetLegacyMock}
           onClose={() => setShowAdmin(false)}
         />
+      )}
+
+      {/* Fullscreen Portal Ring Intro Splash on App Open */}
+      {showIntro && (
+        <IntroSplash brandName={legacy.club.brandName} onComplete={handleIntroComplete} />
       )}
     </div>
   );
