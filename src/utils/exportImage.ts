@@ -18,6 +18,31 @@ const FONT_SANS = '"Hind Siliguri", system-ui, -apple-system, sans-serif';
 const FONT_SCRIPT = '"Kaushan Script", Georgia, cursive';
 const FONT_MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
 
+function containsBengali(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
+
+/** Pick crisp Hind Siliguri for Bengali titles, Kaushan Script for English, shrinking to fit maxWidth */
+function fitDisplayText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  baseSize: number,
+  minSize: number,
+  maxWidth: number,
+  weightForBengali = '700'
+) {
+  const isBn = containsBengali(text);
+  let size = isBn ? Math.round(baseSize * 0.92) : baseSize;
+  const fontFamily = isBn ? FONT_SANS : FONT_SCRIPT;
+  const weight = isBn ? weightForBengali : '400';
+
+  ctx.font = `${weight} ${size}px ${fontFamily}`;
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 2;
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+  }
+}
+
 function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -73,26 +98,34 @@ function drawPosterBackground(
   roundRectPath(ctx, 20, 20, w - 40, h - 40, 26);
   ctx.stroke();
 
-  // Header script title
+  // Header custom tournament title (auto-fitted + Bengali-aware)
+  const displayTitle = (settings.title || '').trim() || 'Badminton Tournament';
+  const maxHeaderWidth = w - 120;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#E9D5FF';
-  ctx.font = `400 54px ${FONT_SCRIPT}`;
-  ctx.fillText(settings.title, w / 2, 82);
+  fitDisplayText(ctx, displayTitle, 54, 28, maxHeaderWidth, '700');
+  ctx.fillText(displayTitle, w / 2, 82, maxHeaderWidth);
 
-  // Subtitle with side lines
-  ctx.font = `400 24px ${FONT_SCRIPT}`;
+  // Subtitle with dynamic side lines that never collide with text
+  const displaySubtitle = (settings.subtitle || '').trim() || 'Play • Compete • Win';
+  fitDisplayText(ctx, displaySubtitle, 24, 15, Math.min(w - 220, 560), '600');
   ctx.fillStyle = '#C084FC';
-  ctx.fillText(settings.subtitle, w / 2, 128);
+  const subMeasuredW = ctx.measureText(displaySubtitle).width;
+  ctx.fillText(displaySubtitle, w / 2, 128, Math.min(w - 220, 560));
 
-  ctx.strokeStyle = 'rgba(192, 132, 252, 0.45)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(w / 2 - 270, 128);
-  ctx.lineTo(w / 2 - 140, 128);
-  ctx.moveTo(w / 2 + 140, 128);
-  ctx.lineTo(w / 2 + 270, 128);
-  ctx.stroke();
+  const lineGap = Math.max(24, subMeasuredW / 2 + 22);
+  const lineLen = Math.min(130, Math.max(40, (w - 140) / 2 - lineGap));
+  if (lineLen > 24) {
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(w / 2 - lineGap - lineLen, 128);
+    ctx.lineTo(w / 2 - lineGap, 128);
+    ctx.moveTo(w / 2 + lineGap, 128);
+    ctx.lineTo(w / 2 + lineGap + lineLen, 128);
+    ctx.stroke();
+  }
 
   // Prominent Stage Badge Ribbon ("গ্রুপ ম্যাচ" / "সেমিফাইনাল" / "ফাইনাল" etc.)
   ctx.font = `700 21px ${FONT_SANS}`;
@@ -131,11 +164,12 @@ function drawPosterFooter(
   h: number,
   settings: TournamentSettings
 ) {
+  const displayTagline = (settings.tagline || '').trim() || 'Small Court... Big Passion!';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#C084FC';
-  ctx.font = `400 32px ${FONT_SCRIPT}`;
-  ctx.fillText(settings.tagline, w / 2, h - 66);
+  fitDisplayText(ctx, displayTagline, 32, 18, w - 120, '600');
+  ctx.fillText(displayTagline, w / 2, h - 66, w - 120);
 
   const nowStr = new Date().toLocaleDateString('en-GB', {
     day: 'numeric',

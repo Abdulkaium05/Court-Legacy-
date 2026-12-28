@@ -39,42 +39,55 @@ export const PosterView: React.FC<PosterViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Toolbar (hidden in print) */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white">টুর্নামেন্ট পোস্টার ভিউ</h2>
-          <p className="text-xs text-purple-200/70 mt-0.5">
-            আপনার দেওয়া থিম অনুযায়ী স্বয়ংক্রিয়ভাবে তৈরি লাইভ গ্রুপ ও শিডিউল পোস্টার।
-          </p>
+      <div className="no-print space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold text-white">টুর্নামেন্ট পোস্টার ভিউ</h2>
+            <p className="text-xs text-purple-200/70 mt-0.5">
+              এখানে দেওয়া নাম সব পোস্টার, PDF ও ডাউনলোড করা ছবির ওপরে দেখাবে।
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateSettings({ showPartnerInPoster: !settings.showPartnerInPoster })
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-sm text-purple-100 cursor-pointer min-h-[42px]"
+            >
+              {settings.showPartnerInPoster ? (
+                <>
+                  <EyeOff className="w-4 h-4 text-purple-300" />
+                  শুধু ক্যাপ্টেন নাম
+                </>
+              ) : (
+                <>
+                  <Eye className="w-4 h-4 text-purple-300" />
+                  পার্টনারসহ দেখান
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2 text-sm font-semibold text-white cursor-pointer min-h-[42px]"
+            >
+              <Printer className="w-4 h-4" />
+              প্রিন্ট / PDF সেভ
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateSettings({ showPartnerInPoster: !settings.showPartnerInPoster })
-            }
-            className="inline-flex items-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-sm text-purple-100 cursor-pointer min-h-[42px]"
-          >
-            {settings.showPartnerInPoster ? (
-              <>
-                <EyeOff className="w-4 h-4 text-purple-300" />
-                শুধু ক্যাপ্টেন নাম
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4 text-purple-300" />
-                পার্টনারসহ দেখান
-              </>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-2 text-sm font-semibold text-white cursor-pointer min-h-[42px]"
-          >
-            <Printer className="w-4 h-4" />
-            প্রিন্ট / PDF সেভ
-          </button>
-        </div>
+
+        <label className="block max-w-xl space-y-1.5 text-xs text-purple-200">
+          <span>টুর্নামেন্টের নাম (ছবি ও PDF-এর ওপরে দেখাবে)</span>
+          <input
+            type="text"
+            value={settings.title}
+            onChange={(e) => onUpdateSettings({ title: e.target.value })}
+            placeholder="যেমন: উইন্টার নাইট কাপ ২০২৬"
+            className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-4 py-2.5 text-sm font-medium text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400"
+          />
+        </label>
       </div>
 
       {/* Live Printable Poster Surface */}
@@ -96,12 +109,24 @@ export const PosterView: React.FC<PosterViewProps> = ({
         <div className="relative z-10 space-y-8">
           {/* Script Headline */}
           <header className="text-center space-y-2 pt-2">
-            <h1 className="font-script text-4xl sm:text-6xl text-[#E9D5FF] tracking-wide drop-shadow-[0_4px_18px_rgba(168,85,247,0.45)]">
-              {settings.title}
+            <h1
+              className={`${
+                /[\u0980-\u09FF]/.test(settings.title)
+                  ? 'font-bold text-3xl sm:text-5xl'
+                  : 'font-script text-4xl sm:text-6xl'
+              } text-[#E9D5FF] tracking-wide drop-shadow-[0_4px_18px_rgba(168,85,247,0.45)]`}
+            >
+              {settings.title.trim() || 'Badminton Tournament'}
             </h1>
             <div className="flex items-center justify-center gap-4 text-[#D8B4FE]">
               <span className="h-px w-12 sm:w-24 bg-gradient-to-r from-transparent to-purple-400/70" />
-              <span className="font-script text-lg sm:text-2xl tracking-wide">
+              <span
+                className={`${
+                  /[\u0980-\u09FF]/.test(settings.subtitle)
+                    ? 'font-semibold text-base sm:text-xl'
+                    : 'font-script text-lg sm:text-2xl'
+                } tracking-wide`}
+              >
                 {settings.subtitle}
               </span>
               <span className="h-px w-12 sm:w-24 bg-gradient-to-l from-transparent to-purple-400/70" />

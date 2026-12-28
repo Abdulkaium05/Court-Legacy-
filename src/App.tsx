@@ -4,16 +4,19 @@ import {
   Award,
   BookOpen,
   CalendarDays,
+  Check,
   Crown,
   History,
   Home,
   Image as ImageIcon,
   LayoutGrid,
   Lock,
+  Pencil,
   Settings,
   Shuffle,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { CourtNetSilhouette, ShuttlecockArt } from './components/BadmintonArt';
@@ -78,6 +81,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [showSettings, setShowSettings] = useState(false);
   const [previewPoster, setPreviewPoster] = useState<GeneratedPoster | null>(null);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
 
   // Hidden Admin Panel state (mock auth stored only in sessionStorage)
   const [showAdmin, setShowAdmin] = useState(false);
@@ -416,7 +421,7 @@ export default function App() {
                   <ShuttlecockArt className="pointer-events-none hidden sm:block absolute right-6 top-1/2 -translate-y-1/2 w-24 h-24 opacity-85" />
 
                   <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-4 max-w-4xl">
-                    <div>
+                    <div className="w-full">
                       <button
                         type="button"
                         onClick={() => scrollToLegacySection()}
@@ -425,9 +430,67 @@ export default function App() {
                         <ArrowLeft className="w-3.5 h-3.5" />
                         হোমপেজে ফিরুন
                       </button>
-                      <h1 className="font-script text-3xl sm:text-5xl text-[#E9D5FF] tracking-wide text-balance">
-                        {state.settings.title}
-                      </h1>
+
+                      {editingTitle ? (
+                        <form
+                          className="flex flex-wrap items-center gap-2 mt-1"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const cleaned = draftTitle.trim() || 'Badminton Tournament';
+                            store.updateSettings({ title: cleaned });
+                            setEditingTitle(false);
+                          }}
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={draftTitle}
+                            onChange={(e) => setDraftTitle(e.target.value)}
+                            placeholder="টুর্নামেন্টের নাম লিখুন..."
+                            className="flex-1 min-w-[220px] max-w-md rounded-xl bg-[#07050D]/90 border border-purple-400/60 px-4 py-2 text-lg sm:text-xl font-bold text-white focus:outline-none focus:border-purple-300"
+                          />
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white cursor-pointer"
+                          >
+                            <Check className="w-4 h-4" />
+                            সেভ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTitle(false)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-purple-500/35 bg-[#120B21] hover:bg-purple-900/40 px-3 py-2 text-xs sm:text-sm text-purple-200 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                            বাতিল
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h1
+                            className={`${
+                              /[\u0980-\u09FF]/.test(state.settings.title)
+                                ? 'font-bold text-2xl sm:text-4xl'
+                                : 'font-script text-3xl sm:text-5xl'
+                            } text-[#E9D5FF] tracking-wide text-balance`}
+                          >
+                            {state.settings.title}
+                          </h1>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraftTitle(state.settings.title);
+                              setEditingTitle(true);
+                            }}
+                            title="টুর্নামেন্টের নাম পরিবর্তন করুন"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/35 bg-[#160D28]/90 hover:bg-purple-800/50 px-2.5 py-1.5 text-xs font-medium text-purple-200 hover:text-white cursor-pointer transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>নাম লিখুন</span>
+                          </button>
+                        </div>
+                      )}
+
                       <p className="text-sm sm:text-base text-purple-200/80 mt-1.5 font-medium">
                         {state.settings.subtitle} · অফলাইন লোকাল স্টোরেজ সক্রিয়
                       </p>
