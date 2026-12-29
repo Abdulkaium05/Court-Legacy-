@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   Clock,
+  HardDrive,
   MapPin,
   Trophy,
   X,
@@ -24,6 +25,7 @@ interface LegacyHomeViewProps {
   knockout?: KnockoutState;
   defaultMatchTime?: string;
   onEnterTournament: () => void;
+  onOpenHost?: () => void;
   onOpenMatches?: () => void;
   onOpenPlayers: () => void;
   onOpenHistory: () => void;
@@ -42,6 +44,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
   knockout,
   defaultMatchTime = '21:00',
   onEnterTournament,
+  onOpenHost,
   onOpenMatches,
   onOpenPlayers,
   onOpenHistory,
@@ -208,6 +211,16 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                 {t('লাইভ টুর্নামেন্টে যান', 'Live Tournament')}
                 <ArrowRight className="w-4 h-4" />
               </button>
+              {onOpenHost && (
+                <button
+                  type="button"
+                  onClick={onOpenHost}
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/22 px-5 py-3 text-sm font-semibold text-amber-200 transition-colors cursor-pointer min-h-[46px]"
+                >
+                  <HardDrive className="w-4 h-4 shrink-0" />
+                  {t('হোস্ট টুর্নামেন্ট', 'Host Tournament')}
+                </button>
+              )}
               <a
                 href="#legacy-memories"
                 className="inline-flex items-center gap-2 rounded-xl border border-purple-500/35 bg-[#120B21] hover:bg-purple-900/35 px-5 py-3 text-sm font-medium text-purple-100 transition-colors min-h-[46px]"

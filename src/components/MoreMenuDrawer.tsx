@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Crown,
   Globe,
+  HardDrive,
   History,
   Home,
   Image as ImageIcon,
@@ -26,7 +27,7 @@ import { THEME_OPTIONS, type AppTheme } from '../types/theme';
 import { PWAInstallButton } from './PWAControls';
 
 export type { AppTheme } from '../types/theme';
-export type AppMode = 'home' | 'players' | 'history' | 'badges' | 'about' | 'tournament' | 'admin';
+export type AppMode = 'home' | 'players' | 'history' | 'badges' | 'about' | 'tournament' | 'host' | 'admin';
 
 interface MoreMenuDrawerProps {
   open: boolean;
@@ -43,6 +44,7 @@ interface MoreMenuDrawerProps {
   onOpenThemePicker: () => void;
   onNavigateMode: (mode: AppMode) => void;
   onNavigateTournament: (tab: AppTab) => void;
+  onNavigateHost: (tab?: AppTab) => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
 }
@@ -79,6 +81,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   onOpenThemePicker,
   onNavigateMode,
   onNavigateTournament,
+  onNavigateHost,
   onOpenSettings,
   onOpenAuth,
 }) => {
@@ -112,6 +115,11 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   const handleTournamentClick = (tab: AppTab) => {
     onClose();
     onNavigateTournament(tab);
+  };
+
+  const handleHostClick = (tab?: AppTab) => {
+    onClose();
+    onNavigateHost(tab);
   };
 
   return (
@@ -395,6 +403,55 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
             })}
           </div>
 
+          {/* Offline Host Tournament Section (Available for Everyone) */}
+          <div className="space-y-1">
+            <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300/85 flex items-center gap-1.5">
+              <HardDrive className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('হোস্ট টুর্নামেন্ট · অফলাইন', 'Host Tournament · Offline')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleHostClick('draw')}
+              className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
+                appMode === 'host'
+                  ? 'bg-amber-500 text-slate-950'
+                  : isSky
+                  ? 'text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100'
+                  : 'text-amber-200 bg-amber-500/10 border border-amber-400/25 hover:bg-amber-500/20'
+              }`}
+            >
+              <span className="inline-flex items-center gap-3">
+                <Trophy className="w-4 h-4 shrink-0" />
+                {t('হোস্ট টুর্নামেন্ট চালু করুন', 'Host Tournament')}
+              </span>
+              <span className="text-[10px] font-medium opacity-80">
+                {t('অফলাইন', 'Local')}
+              </span>
+            </button>
+            {appMode === 'host' &&
+              TOURNAMENT_LINKS.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={`host-${item.id}`}
+                    type="button"
+                    onClick={() => handleHostClick(item.id)}
+                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-purple-600 text-white'
+                        : isSky
+                        ? 'text-slate-700 hover:bg-sky-50 hover:text-sky-700'
+                        : 'text-purple-100/85 hover:bg-purple-500/15 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{t(item.labelBn, item.labelEn)}</span>
+                  </button>
+                );
+              })}
+          </div>
+
           {/* Utility Tools */}
           <div className="pt-4 border-t border-purple-500/20 space-y-2">
             <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300/70">
@@ -415,7 +472,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
               <Palette className="w-4 h-4 shrink-0" />
               <span>{t('থিম পরিবর্তন করুন', 'Change Theme')}</span>
             </button>
-            {isAdmin && (
+            {(isAdmin || appMode === 'host') && (
               <button
                 type="button"
                 onClick={() => {

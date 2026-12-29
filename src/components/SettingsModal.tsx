@@ -33,6 +33,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    setTitle(settings.title);
+    setSubtitle(settings.subtitle);
+    setTagline(settings.tagline);
+    setDefaultDeuceRule(settings.defaultDeuceRule);
+    setDefaultMatchTime(settings.defaultMatchTime || '21:00');
+  }, [settings]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
