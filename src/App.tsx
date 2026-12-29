@@ -3,19 +3,29 @@ import {
   ArrowLeft,
   Check,
   Crown,
+  Eye,
+  History,
   Image as ImageIcon,
-  Lock,
+  LogIn,
   MoreVertical,
   Palette,
   Pencil,
+  Radio,
   Settings,
+  ShieldCheck,
   Trophy,
+  UserCheck,
   X,
 } from 'lucide-react';
-import { AdminPanelModal } from './components/AdminPanelModal';
+import { AboutAppPage } from './components/AboutAppPage';
+import { AdminStudioPage } from './components/AdminStudioPage';
+import { AuthModal } from './components/AuthModal';
+import { AuthPage } from './components/AuthPage';
+import { BadgesPageView } from './components/BadgesPageView';
 import { CourtNetSilhouette, ShuttlecockArt } from './components/BadmintonArt';
 import { DrawView } from './components/DrawView';
 import { GroupsView } from './components/GroupsView';
+import { HistoryPageView } from './components/HistoryPageView';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { IntroSplash } from './components/IntroSplash';
 import { KnockoutView } from './components/KnockoutView';
@@ -23,41 +33,54 @@ import { LeaderboardView } from './components/LeaderboardView';
 import { LegacyHomeView } from './components/LegacyHomeView';
 import { MatchesView } from './components/MatchesView';
 import { MoreMenuDrawer, type AppMode, type AppTheme } from './components/MoreMenuDrawer';
+import { PlayersPageView } from './components/PlayersPageView';
 import { PosterView } from './components/PosterView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
 import { ThemePickerModal } from './components/ThemePickerModal';
+import { useLanguage } from './context/LanguageContext';
+import { useFirebaseAuth } from './hooks/useFirebaseAuth';
 import { useLegacyStore } from './hooks/useLegacyStore';
+import { usePlayerApprovals } from './hooks/usePlayerApprovals';
 import { useTournamentStore } from './hooks/useTournamentStore';
 import type { AppTab, KnockoutMatch, Team } from './types';
 import type { GeneratedPoster } from './utils/exportImage';
 import {
   computeAllTeamStandings,
   computeGroupStandings,
-  toBanglaNum,
 } from './utils/tournament';
 
-const ADMIN_SESSION_KEY = 'court_legacy_admin_auth';
 const THEME_STORAGE_KEY = 'court_legacy_theme_v1';
+const VIEWER_MODE_KEY = 'court_legacy_viewer_mode';
 
-const NAV_ITEMS: Array<{
+const VALID_THEMES: AppTheme[] = ['dark', 'sky', 'emerald', 'sunset', 'crimson', 'ocean'];
+
+const TOURNAMENT_NAV_ITEMS: Array<{
   id: AppTab;
-  label: string;
+  labelBn: string;
+  labelEn: string;
+  viewerLabelBn?: string;
+  viewerLabelEn?: string;
 }> = [
-  { id: 'draw', label: 'ড্র ও দল' },
-  { id: 'groups', label: 'গ্রুপ' },
-  { id: 'matches', label: 'ম্যাচ' },
-  { id: 'standings', label: 'পয়েন্ট' },
-  { id: 'knockout', label: 'নকআউট' },
-  { id: 'leaderboard', label: 'সেরা' },
+  { id: 'draw', labelBn: 'ড্র ও দল', labelEn: 'Draw', viewerLabelBn: 'দলসমূহ', viewerLabelEn: 'Teams' },
+  { id: 'groups', labelBn: 'গ্রুপ', labelEn: 'Groups' },
+  { id: 'matches', labelBn: 'ম্যাচ', labelEn: 'Matches' },
+  { id: 'standings', labelBn: 'পয়েন্ট', labelEn: 'Points' },
+  { id: 'knockout', labelBn: 'নকআউট', labelEn: 'Knockout' },
+  { id: 'leaderboard', labelBn: 'সেরা', labelEn: 'Top' },
 ];
 
 export default function App() {
-  const store = useTournamentStore();
-  const legacyStore = useLegacyStore();
+  const { t, num } = useLanguage();
+  const auth = useFirebaseAuth();
+  const { isAdmin, user, playerAccount, isApprovedPlayer } = auth;
+
+  const store = useTournamentStore(isAdmin);
+  const legacyStore = useLegacyStore(isAdmin);
   const { state } = store;
   const { legacy } = legacyStore;
+  const approvals = usePlayerApprovals(isAdmin, legacy.club.currentSeason);
 
   const [showIntro, setShowIntro] = useState(true);
   const [appMode, setAppMode] = useState<AppMode>('home');
@@ -65,21 +88,76 @@ export default function App() {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showAuthPage, setShowAuthPage] = useState(false);
+  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'signup' | 'admin'>('login');
+  const [viewerMode, setViewerMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.sessionStorage.getItem(VIEWER_MODE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [previewPoster, setPreviewPoster] = useState<GeneratedPoster | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [theme, setTheme] = useState<AppTheme>(() => {
     if (typeof window === 'undefined') return 'dark';
     try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'sky' || saved === 'emerald' || saved === 'sunset' || saved === 'dark') {
-        return saved;
-      }
-      return 'dark';
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as AppTheme | null;
+      return saved && VALID_THEMES.includes(saved) ? saved : 'dark';
     } catch {
       return 'dark';
     }
   });
+
+  const handleContinueAsViewer = useCallback(() => {
+    setViewerMode(true);
+    setShowAuthPage(false);
+    try {
+      window.sessionStorage.setItem(VIEWER_MODE_KEY, '1');
+    } catch {
+      // sessionStorage unavailable
+    }
+  }, []);
+
+  const handleOpenAccount = useCallback(() => {
+    if (user) {
+      setShowAuthModal(true);
+    } else {
+      setAuthInitialTab('login');
+      setShowAuthPage(true);
+    }
+  }, [user]);
+
+  const handleOpenAdminLogin = useCallback(() => {
+    if (user) {
+      setShowAuthModal(true);
+    } else {
+      setAuthInitialTab('admin');
+      setShowAuthPage(true);
+    }
+  }, [user]);
+
+  // Reset viewer mode when a previously signed-in user logs out
+  const prevUserUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!auth.authReady) return;
+    const currentUid = user?.uid ?? null;
+    if (prevUserUidRef.current && !currentUid) {
+      setViewerMode(false);
+      setShowAuthModal(false);
+      setShowAuthPage(false);
+      try {
+        window.sessionStorage.removeItem(VIEWER_MODE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+    prevUserUidRef.current = currentUid;
+  }, [auth.authReady, user]);
+
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
 
   useEffect(() => {
@@ -91,87 +169,18 @@ export default function App() {
     }
   }, [theme]);
 
-  // Hidden Admin Panel state (mock auth stored only in sessionStorage)
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [isAdminAuth, setIsAdminAuth] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const secretTapCountRef = useRef(0);
-  const secretTapTimerRef = useRef<number | null>(null);
-
-  const handleSetAdminAuth = useCallback((ok: boolean) => {
-    setIsAdminAuth(ok);
-    try {
-      if (ok) {
-        window.sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      } else {
-        window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      }
-    } catch {
-      // sessionStorage unavailable
-    }
+  const navigateMode = useCallback((mode: AppMode) => {
+    setAppMode(mode);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  // Hidden shortcut: Ctrl+Shift+A (or Cmd+Shift+A) opens the Admin Panel
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        setShowAdmin((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (secretTapTimerRef.current !== null) {
-        window.clearTimeout(secretTapTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleSecretFooterClick = () => {
-    secretTapCountRef.current += 1;
-    if (secretTapTimerRef.current !== null) {
-      window.clearTimeout(secretTapTimerRef.current);
-    }
-    if (secretTapCountRef.current >= 3) {
-      secretTapCountRef.current = 0;
-      setShowAdmin(true);
-      return;
-    }
-    secretTapTimerRef.current = window.setTimeout(() => {
-      secretTapCountRef.current = 0;
-    }, 1200);
-  };
-
-  const scrollToLegacySection = (id?: string) => {
-    if (appMode !== 'home') setAppMode('home');
-    window.setTimeout(() => {
-      if (!id) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  };
-
-  const enterTournament = (tab?: AppTab) => {
+  const enterTournament = useCallback((tab?: AppTab) => {
     if (tab) setActiveTab(tab);
     setAppMode('tournament');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleArchiveLiveTournament = useCallback((): string => {
+  const handleArchiveLiveTournament = useCallback(async (): Promise<string> => {
     const allStandings = computeAllTeamStandings(state.groups, state.teams, state.matches);
     const sortedGroups = [...state.groups].sort((a, b) => a.order - b.order);
     const teamMap = new Map(state.teams.map((t) => [t.id, t]));
@@ -259,7 +268,7 @@ export default function App() {
     });
 
     const year = new Date().getFullYear();
-    legacyStore.addTournament({
+    const res = await legacyStore.addTournament({
       name: `${state.settings.title} (সিজন ${legacy.club.currentSeason})`,
       year,
       season: legacy.club.currentSeason,
@@ -274,6 +283,7 @@ export default function App() {
       participants: Array.from(participantSet),
       notes: state.settings.subtitle,
       imageKey: 'trophy',
+      imageUrl: '',
       table: allStandings.map((row) => ({
         rank: row.rank,
         teamName: row.team.name,
@@ -286,7 +296,9 @@ export default function App() {
       })),
     });
 
-    return 'চলমান টুর্নামেন্টের স্ন্যাপশট সফলভাবে হোমপেজ আর্কাইভে সংরক্ষিত হয়েছে!';
+    return res.ok
+      ? 'চলমান টুর্নামেন্টের স্ন্যাপশট সফলভাবে হিস্টরিতে ও Firebase-এ সংরক্ষিত হয়েছে!'
+      : res.error || 'স্ন্যাপশট সংরক্ষণ করা যায়নি।';
   }, [state, legacy.club.currentSeason, legacyStore]);
 
   const completedMatches = useMemo(
@@ -304,6 +316,56 @@ export default function App() {
   );
 
   const hasCompletedMatches = completedMatches > 0;
+  const hasRunningTournament = state.teams.length > 0 || state.matches.length > 0;
+  const isViewerReadOnly = !isAdmin;
+  const userLabel = isAdmin
+    ? t('অ্যাডমিন', 'Admin')
+    : playerAccount?.displayName || user?.displayName || '';
+
+  const needsAuthGate =
+    auth.authReady && !isAdmin && !isApprovedPlayer && !viewerMode;
+
+  if (needsAuthGate || showAuthPage) {
+    return (
+      <>
+        <AuthPage
+          auth={auth}
+          brandName={legacy.club.brandName}
+          foundedYear={legacy.club.foundedYear}
+          currentSeason={legacy.club.currentSeason}
+          tagline={legacy.club.tagline}
+          theme={theme}
+          initialTab={authInitialTab}
+          onContinueAsViewer={handleContinueAsViewer}
+          onEnterApp={() => {
+            setShowAuthPage(false);
+            navigateMode('home');
+          }}
+          onOpenAdminStudio={() => {
+            setShowAuthPage(false);
+            navigateMode('admin');
+          }}
+          onOpenThemePicker={() => setShowThemePicker(true)}
+        />
+
+        {showThemePicker && (
+          <ThemePickerModal
+            theme={theme}
+            onSelectTheme={setTheme}
+            onClose={() => setShowThemePicker(false)}
+          />
+        )}
+
+        {showIntro && (
+          <IntroSplash
+            brandName={legacy.club.brandName}
+            theme={theme}
+            onComplete={handleIntroComplete}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-dvh flex flex-col text-[#F5F3FF]">
@@ -313,52 +375,24 @@ export default function App() {
           {/* Zone 1: Single-line brand wordmark */}
           <button
             type="button"
-            onClick={() => scrollToLegacySection()}
+            onClick={() => navigateMode('home')}
             className="font-script text-xl sm:text-2xl text-[#E9D5FF] whitespace-nowrap shrink-0 cursor-pointer hover:text-white transition-colors"
           >
             {legacy.club.brandName}
           </button>
 
           {/* Zone 2: Concise single-line nav links (desktop) */}
-          {appMode === 'home' ? (
-            <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label="হোম নেভিগেশন">
-              <button
-                type="button"
-                onClick={() => scrollToLegacySection()}
-                className="relative py-2 text-sm font-medium text-white whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                হোম
-                <span className="absolute left-0 right-0 -bottom-[1px] h-0.5 bg-gradient-to-r from-purple-400 to-fuchsia-400 rounded-full" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToLegacySection('legacy-memories')}
-                className="py-2 text-sm font-medium text-purple-200/75 hover:text-purple-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                স্মৃতি
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToLegacySection('legacy-players')}
-                className="py-2 text-sm font-medium text-purple-200/75 hover:text-purple-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                খেলোয়াড়
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToLegacySection('legacy-archive')}
-                className="py-2 text-sm font-medium text-purple-200/75 hover:text-purple-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                আর্কাইভ
-              </button>
-            </nav>
-          ) : (
+          {appMode === 'tournament' ? (
             <nav
               className="hidden md:flex items-center gap-4 lg:gap-6"
-              aria-label="টুর্নামেন্ট নেভিগেশন"
+              aria-label={t('টুর্নামেন্ট নেভিগেশন', 'Tournament navigation')}
             >
-              {NAV_ITEMS.map((item) => {
+              {TOURNAMENT_NAV_ITEMS.map((item) => {
                 const isActive = activeTab === item.id;
+                const label =
+                  !isAdmin && item.viewerLabelBn
+                    ? t(item.viewerLabelBn, item.viewerLabelEn ?? item.labelEn)
+                    : t(item.labelBn, item.labelEn);
                 return (
                   <button
                     key={item.id}
@@ -372,7 +406,40 @@ export default function App() {
                         : 'text-purple-200/70 hover:text-purple-100'
                     }`}
                   >
+                    {label}
+                    {isActive && (
+                      <span className="absolute left-0 right-0 -bottom-[1px] h-0.5 bg-gradient-to-r from-purple-400 to-fuchsia-400 rounded-full" />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <nav className="hidden md:flex items-center gap-5 lg:gap-7" aria-label={t('প্রধান নেভিগেশন', 'Main navigation')}>
+              {[
+                { mode: 'home' as AppMode, label: t('হোম', 'Home') },
+                { mode: 'players' as AppMode, label: t('খেলোয়াড়', 'Players') },
+                { mode: 'history' as AppMode, label: t('হিস্টরি', 'History') },
+                { mode: 'badges' as AppMode, label: t('ব্যাচ', 'Badges') },
+                { mode: 'about' as AppMode, label: t('অ্যাপ', 'About') },
+                ...(isAdmin ? [{ mode: 'admin' as AppMode, label: t('অ্যাডমিন', 'Admin') }] : []),
+              ].map((item) => {
+                const isActive = appMode === item.mode;
+                return (
+                  <button
+                    key={item.mode}
+                    type="button"
+                    onClick={() => navigateMode(item.mode)}
+                    className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      isActive ? 'text-white' : 'text-purple-200/75 hover:text-purple-100'
+                    }`}
+                  >
                     {item.label}
+                    {item.mode === 'admin' && approvals.pendingCount > 0 && (
+                      <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
+                        {approvals.pendingCount}
+                      </span>
+                    )}
                     {isActive && (
                       <span className="absolute left-0 right-0 -bottom-[1px] h-0.5 bg-gradient-to-r from-purple-400 to-fuchsia-400 rounded-full" />
                     )}
@@ -382,44 +449,68 @@ export default function App() {
             </nav>
           )}
 
-          {/* Zone 3: primary action (desktop/tablet) + top-right 3-dot More Menu */}
+          {/* Zone 3: primary action + Account + Theme + 3-dot More Menu */}
           <div className="shrink-0 flex items-center gap-2">
-            {appMode === 'home' ? (
+            {appMode === 'tournament' ? (
               <button
                 type="button"
-                onClick={() => enterTournament()}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
+                onClick={() => setActiveTab(activeTab === 'poster' ? 'standings' : 'poster')}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
               >
-                <Trophy className="w-4 h-4 shrink-0" />
-                <span>টুর্নামেন্ট</span>
+                <ImageIcon className="w-4 h-4 shrink-0" />
+                <span>{activeTab === 'poster' ? t('ড্যাশবোর্ড', 'Table') : t('পোস্টার', 'Poster')}</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={() => setActiveTab(activeTab === 'poster' ? 'standings' : 'poster')}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
+                onClick={() => enterTournament()}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
               >
-                <ImageIcon className="w-4 h-4 shrink-0" />
-                <span>{activeTab === 'poster' ? 'ড্যাশবোর্ড' : 'পোস্টার ভিউ'}</span>
+                <Trophy className="w-4 h-4 shrink-0" />
+                <span>{t('টুর্নামেন্ট', 'Tournament')}</span>
               </button>
             )}
 
             <button
               type="button"
+              onClick={handleOpenAccount}
+              aria-label={t('অ্যাকাউন্ট লগইন', 'Account')}
+              title={isAdmin ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account') : user ? t('খেলোয়াড় অ্যাকাউন্ট', 'Player Account') : t('সাইন-ইন', 'Sign In')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 sm:px-3 h-10 cursor-pointer transition-colors ${
+                isAdmin
+                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : isApprovedPlayer
+                  ? 'border-purple-400/45 bg-purple-500/20 text-purple-100'
+                  : 'border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 text-purple-100'
+              }`}
+            >
+              {isAdmin ? (
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+              ) : user ? (
+                <UserCheck className="w-4 h-4 shrink-0" />
+              ) : (
+                <LogIn className="w-4 h-4 shrink-0" />
+              )}
+              <span className="hidden lg:inline text-xs font-medium whitespace-nowrap">
+                {isAdmin ? t('অ্যাডমিন', 'Admin') : user ? userLabel || t('প্রোফাইল', 'Profile') : t('সাইন-ইন', 'Sign In')}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowThemePicker(true)}
-              aria-label="থিম নির্বাচন করুন"
-              title="থিম"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 px-2.5 sm:px-3 h-10 text-purple-100 cursor-pointer transition-colors"
+              aria-label={t('থিম নির্বাচন করুন', 'Change theme')}
+              title={t('থিম', 'Theme')}
+              className="inline-flex items-center justify-center rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 w-10 h-10 text-purple-100 cursor-pointer transition-colors"
             >
               <Palette className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline text-xs font-medium whitespace-nowrap">থিম</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowMoreMenu(true)}
-              aria-label="মোর মেনু খুলুন"
-              title="মোর মেনু"
+              aria-label={t('মোর মেনু খুলুন', 'Open menu')}
+              title={t('মোর মেনু', 'Menu')}
               className="inline-flex items-center justify-center rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 w-10 h-10 text-purple-100 cursor-pointer transition-colors"
             >
               <MoreVertical className="w-5 h-5" />
@@ -430,9 +521,122 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-12 space-y-8">
-        {appMode === 'home' ? (
-          <LegacyHomeView legacy={legacy} onEnterTournament={() => enterTournament()} />
-        ) : (
+        {appMode === 'home' && (
+          <LegacyHomeView
+            legacy={legacy}
+            matches={state.matches}
+            teams={state.teams}
+            groups={state.groups}
+            knockout={state.knockout}
+            defaultMatchTime={state.settings.defaultMatchTime}
+            onEnterTournament={() => enterTournament()}
+            onOpenMatches={() => enterTournament('matches')}
+            onOpenPlayers={() => navigateMode('players')}
+            onOpenHistory={() => navigateMode('history')}
+          />
+        )}
+
+        {appMode === 'players' && (
+          <PlayersPageView
+            players={legacy.players}
+            currentSeason={legacy.club.currentSeason}
+            currentPlayerAccount={isApprovedPlayer ? playerAccount : null}
+            onOpenProfile={handleOpenAccount}
+          />
+        )}
+
+        {appMode === 'history' && (
+          <HistoryPageView
+            tournaments={legacy.tournaments}
+            currentSeason={legacy.club.currentSeason}
+          />
+        )}
+
+        {appMode === 'badges' && (
+          <BadgesPageView
+            players={legacy.players}
+            tournaments={legacy.tournaments}
+            currentSeason={legacy.club.currentSeason}
+          />
+        )}
+
+        {appMode === 'about' && (
+          <AboutAppPage
+            club={legacy.club}
+            onOpenBadges={() => navigateMode('badges')}
+          />
+        )}
+
+        {appMode === 'admin' && (
+          <AdminStudioPage
+            isAdmin={isAdmin}
+            legacy={legacy}
+            hasRemoteData={legacyStore.hasRemoteData}
+            remoteCounts={legacyStore.remoteCounts}
+            syncing={legacyStore.syncing}
+            isRemoteLive={store.isRemoteLive}
+            playerAccounts={approvals.accounts}
+            pendingCount={approvals.pendingCount}
+            onOpenAuth={handleOpenAdminLogin}
+            onApprovePlayer={approvals.approvePlayer}
+            onRejectPlayer={approvals.rejectPlayer}
+            onDeleteAccount={approvals.deleteAccount}
+            onUpdateClub={legacyStore.updateClub}
+            onAddMemory={legacyStore.addMemory}
+            onUpdateMemory={legacyStore.updateMemory}
+            onDeleteMemory={legacyStore.deleteMemory}
+            onAddPlayer={legacyStore.addPlayer}
+            onUpdatePlayer={legacyStore.updatePlayer}
+            onDeletePlayer={legacyStore.deletePlayer}
+            onAddTournament={legacyStore.addTournament}
+            onUpdateTournament={legacyStore.updateTournament}
+            onDeleteTournament={legacyStore.deleteTournament}
+            onArchiveLiveTournament={handleArchiveLiveTournament}
+            onPublishSeed={legacyStore.publishSeedToFirebase}
+            onPublishLiveTournament={store.publishLiveNow}
+          />
+        )}
+
+        {appMode === 'tournament' && !isAdmin && !hasRunningTournament && (
+          <section className="max-w-xl mx-auto py-12 sm:py-16">
+            <div className="court-panel rounded-3xl p-8 sm:p-10 text-center space-y-5">
+              <div className="w-16 h-16 mx-auto rounded-2xl border border-purple-500/30 bg-[#120B21] flex items-center justify-center">
+                <Trophy className="w-8 h-8 text-purple-300" />
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-2xl sm:text-3xl font-bold text-white">
+                  {t('চলমান কোনো টুর্নামেন্ট নেই', 'No tournament is currently running')}
+                </h1>
+                <p className="text-sm text-purple-200/80 leading-relaxed">
+                  {t(
+                    'নতুন টুর্নামেন্ট শুরু হলে ম্যাচের সময়সূচি, পয়েন্ট টেবিল ও লাইভ স্কোর এখানে দেখতে পারবেন। ইতিমধ্যে আগের টুর্নামেন্টগুলোর ফলাফল দেখে নিন।',
+                    'When the next tournament starts, live scores, schedules, and point tables will appear here. Meanwhile, explore past tournament results.'
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigateMode('history')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-3 text-sm font-semibold text-white cursor-pointer transition-colors min-h-[46px]"
+                >
+                  <History className="w-4 h-4 shrink-0" />
+                  {t('আগের টুর্নামেন্টের ফলাফল দেখুন', 'View Past Tournament Results')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateMode('home')}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-5 py-3 text-sm font-medium text-purple-100 cursor-pointer transition-colors min-h-[46px]"
+                >
+                  <ArrowLeft className="w-4 h-4 shrink-0" />
+                  {t('হোমে ফিরুন', 'Back to Home')}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {appMode === 'tournament' && (isAdmin || hasRunningTournament) && (
           <>
             {/* Compact Atmospheric Hero Banner for Tournament mode */}
             {activeTab !== 'poster' && (
@@ -446,19 +650,19 @@ export default function App() {
                     <div className="w-full">
                       <button
                         type="button"
-                        onClick={() => scrollToLegacySection()}
+                        onClick={() => navigateMode('home')}
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-300/85 hover:text-white mb-2 cursor-pointer transition-colors"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
-                        হোমপেজে ফিরুন
+                        {t('হোমপেজে ফিরুন', 'Back to Home')}
                       </button>
 
-                      {editingTitle ? (
+                      {editingTitle && isAdmin ? (
                         <form
                           className="flex flex-wrap items-center gap-2 mt-1"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const cleaned = draftTitle.trim() || 'Badminton Tournament';
+                            const cleaned = draftTitle.trim() || 'Court Legacy Championship';
                             store.updateSettings({ title: cleaned });
                             setEditingTitle(false);
                           }}
@@ -468,7 +672,7 @@ export default function App() {
                             autoFocus
                             value={draftTitle}
                             onChange={(e) => setDraftTitle(e.target.value)}
-                            placeholder="টুর্নামেন্টের নাম লিখুন..."
+                            placeholder={t('টুর্নামেন্টের নাম লিখুন...', 'Enter tournament name...')}
                             className="flex-1 min-w-[220px] max-w-md rounded-xl bg-[#07050D]/90 border border-purple-400/60 px-4 py-2 text-lg sm:text-xl font-bold text-white focus:outline-none focus:border-purple-300"
                           />
                           <button
@@ -476,7 +680,7 @@ export default function App() {
                             className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white cursor-pointer"
                           >
                             <Check className="w-4 h-4" />
-                            সেভ
+                            {t('সেভ', 'Save')}
                           </button>
                           <button
                             type="button"
@@ -484,7 +688,7 @@ export default function App() {
                             className="inline-flex items-center gap-1 rounded-xl border border-purple-500/35 bg-[#120B21] hover:bg-purple-900/40 px-3 py-2 text-xs sm:text-sm text-purple-200 cursor-pointer"
                           >
                             <X className="w-4 h-4" />
-                            বাতিল
+                            {t('বাতিল', 'Cancel')}
                           </button>
                         </form>
                       ) : (
@@ -498,36 +702,56 @@ export default function App() {
                           >
                             {state.settings.title}
                           </h1>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDraftTitle(state.settings.title);
-                              setEditingTitle(true);
-                            }}
-                            title="টুর্নামেন্টের নাম পরিবর্তন করুন"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/35 bg-[#160D28]/90 hover:bg-purple-800/50 px-2.5 py-1.5 text-xs font-medium text-purple-200 hover:text-white cursor-pointer transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>নাম লিখুন</span>
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDraftTitle(state.settings.title);
+                                setEditingTitle(true);
+                              }}
+                              title={t('টুর্নামেন্টের নাম পরিবর্তন করুন', 'Edit tournament title')}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/35 bg-[#160D28]/90 hover:bg-purple-800/50 px-2.5 py-1.5 text-xs font-medium text-purple-200 hover:text-white cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>{t('নাম লিখুন', 'Rename')}</span>
+                            </button>
+                          )}
                         </div>
                       )}
 
-                      <p className="text-sm sm:text-base text-purple-200/80 mt-1.5 font-medium">
-                        {state.settings.subtitle} · অফলাইন লোকাল স্টোরেজ সক্রিয়
+                      <p className="text-sm sm:text-base text-purple-200/80 mt-1.5 font-medium flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span>{state.settings.subtitle}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1.5 text-xs">
+                          {isAdmin ? (
+                            <>
+                              <Radio className="w-3.5 h-3.5 text-emerald-300" />
+                              <span className="text-emerald-300">
+                                {store.cloudSaving
+                                  ? t('সিঙ্ক হচ্ছে...', 'Syncing...')
+                                  : t('অ্যাডমিন লাইভ এডিট সক্রিয়', 'Admin live edit active')}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5 text-purple-300" />
+                              <span>{t('লাইভ ভিউ · রিড-অনলি', 'Live View · Read-only')}</span>
+                            </>
+                          )}
+                        </span>
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* 4-column Summary KPI Row below hero (clickable quick links) */}
+                {/* 4-column Summary KPI Row below hero */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                   <button
                     type="button"
                     onClick={() => setActiveTab('draw')}
                     className="court-panel-subtle hover:border-purple-400/45 transition-colors rounded-2xl px-4 py-3.5 text-left cursor-pointer"
                   >
-                    <div className="text-xs text-purple-300/75">মোট দল</div>
+                    <div className="text-xs text-purple-300/75">{t('মোট দল', 'Teams')}</div>
                     <div className="font-mono-tabular text-2xl font-bold text-white mt-0.5">
                       {state.teams.length}
                     </div>
@@ -537,7 +761,7 @@ export default function App() {
                     onClick={() => setActiveTab('groups')}
                     className="court-panel-subtle hover:border-purple-400/45 transition-colors rounded-2xl px-4 py-3.5 text-left cursor-pointer"
                   >
-                    <div className="text-xs text-purple-300/75">মোট গ্রুপ</div>
+                    <div className="text-xs text-purple-300/75">{t('মোট গ্রুপ', 'Groups')}</div>
                     <div className="font-mono-tabular text-2xl font-bold text-white mt-0.5">
                       {state.groups.length}
                     </div>
@@ -547,7 +771,7 @@ export default function App() {
                     onClick={() => setActiveTab('matches')}
                     className="court-panel-subtle hover:border-purple-400/45 transition-colors rounded-2xl px-4 py-3.5 text-left cursor-pointer"
                   >
-                    <div className="text-xs text-purple-300/75">সম্পন্ন ম্যাচ</div>
+                    <div className="text-xs text-purple-300/75">{t('সম্পন্ন ম্যাচ', 'Matches Done')}</div>
                     <div className="font-mono-tabular text-2xl font-bold text-emerald-300 mt-0.5">
                       {completedMatches}
                       <span className="text-sm font-normal text-purple-300/60">
@@ -562,19 +786,32 @@ export default function App() {
                   >
                     <div className="text-xs text-amber-200/85 flex items-center gap-1.5">
                       <Crown className="w-3.5 h-3.5 text-amber-300" />
-                      <span>সেমিফাইনাল ও ফাইনাল</span>
+                      <span>{t('সেমি ও ফাইনাল', 'Semis & Final')}</span>
                     </div>
                     <div className="text-base font-bold text-white mt-1.5">
-                      নকআউট দেখুন →
+                      {t('নকআউট →', 'Knockout →')}
                     </div>
                   </button>
                 </div>
+
+                {isViewerReadOnly && (
+                  <div className="rounded-xl border border-purple-500/25 bg-[#100B1B] px-4 py-2.5 text-xs text-purple-200/85 flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-purple-300 shrink-0" />
+                    <span>
+                      {t(
+                        'আপনি লাইভ টুর্নামেন্ট দেখছেন — স্কোর পরিবর্তন হলে সাথে সাথে আপডেট হবে।',
+                        'Watching live tournament — scores update automatically in real time.'
+                      )}
+                    </span>
+                  </div>
+                )}
               </section>
             )}
 
             {/* Active Tournament View */}
             {activeTab === 'draw' && (
               <DrawView
+                isAdmin={isAdmin}
                 captains={state.captains}
                 players={state.players}
                 teams={state.teams}
@@ -599,6 +836,7 @@ export default function App() {
 
             {activeTab === 'groups' && (
               <GroupsView
+                isAdmin={isAdmin}
                 groups={state.groups}
                 teams={state.teams}
                 matches={state.matches}
@@ -613,6 +851,7 @@ export default function App() {
 
             {activeTab === 'matches' && (
               <MatchesView
+                isAdmin={isAdmin}
                 settings={state.settings}
                 groups={state.groups}
                 teams={state.teams}
@@ -629,6 +868,7 @@ export default function App() {
 
             {activeTab === 'standings' && (
               <StandingsView
+                isAdmin={isAdmin}
                 settings={state.settings}
                 groups={state.groups}
                 teams={state.teams}
@@ -641,6 +881,7 @@ export default function App() {
 
             {activeTab === 'knockout' && (
               <KnockoutView
+                isAdmin={isAdmin}
                 settings={state.settings}
                 groups={state.groups}
                 teams={state.teams}
@@ -668,6 +909,7 @@ export default function App() {
 
             {activeTab === 'poster' && (
               <PosterView
+                isAdmin={isAdmin}
                 settings={state.settings}
                 groups={state.groups}
                 teams={state.teams}
@@ -679,30 +921,31 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Footer with discreet hidden admin triggers (no bottom nav!) */}
+      {/* Quiet Footer (no bottom nav bar) */}
       <footer className="no-print border-t border-purple-500/20 bg-[#07050D]/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
             <div className="font-script text-xl text-[#C084FC]">
-              {appMode === 'home' ? legacy.club.tagline : state.settings.tagline}
+              {appMode === 'tournament' ? state.settings.tagline : legacy.club.tagline}
             </div>
             <div className="text-xs text-purple-300/60 mt-0.5 flex flex-wrap items-center justify-center sm:justify-start gap-x-1.5 gap-y-0.5">
-              <span
-                onClick={handleSecretFooterClick}
-                className="select-none cursor-default hover:text-purple-200/80 transition-colors"
-              >
-                © {toBanglaNum(new Date().getFullYear())} {legacy.club.brandName}
+              <span>
+                © {num(new Date().getFullYear())} {legacy.club.brandName}
               </span>
               <span aria-hidden="true">·</span>
-              {appMode === 'home' ? (
+              {appMode === 'tournament' ? (
                 <span>
-                  শুরু {toBanglaNum(legacy.club.foundedYear)} · সিজন{' '}
-                  {toBanglaNum(legacy.club.currentSeason)}
+                  {t(
+                    `মোট ${num(state.teams.length)} দল · মোট স্কোর ${num(totalPointsScored)}`,
+                    `${state.teams.length} teams · ${totalPointsScored} total points`
+                  )}
                 </span>
               ) : (
                 <span>
-                  মোট {toBanglaNum(state.teams.length)} দল · মোট স্কোর{' '}
-                  {toBanglaNum(totalPointsScored)}
+                  {t(
+                    `শুরু ${num(legacy.club.foundedYear)} · সিজন ${num(legacy.club.currentSeason)}`,
+                    `Est. ${legacy.club.foundedYear} · Season ${legacy.club.currentSeason}`
+                  )}
                 </span>
               )}
             </div>
@@ -710,25 +953,16 @@ export default function App() {
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <PWAInstallButton />
-            {appMode === 'tournament' && (
+            {appMode === 'tournament' && isAdmin && (
               <button
                 type="button"
                 onClick={() => setShowSettings(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3 py-1.5 text-xs font-medium text-purple-100 cursor-pointer whitespace-nowrap"
               >
                 <Settings className="w-3.5 h-3.5" />
-                সেটিংস ও ব্যাকআপ
+                {t('সেটিংস ও ব্যাকআপ', 'Settings & Backup')}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowAdmin(true)}
-              aria-label="Admin panel"
-              title="Admin"
-              className="p-2 rounded-lg text-purple-300/25 hover:text-purple-200/80 hover:bg-purple-900/30 transition-colors cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
       </footer>
@@ -743,13 +977,17 @@ export default function App() {
         theme={theme}
         appMode={appMode}
         activeTab={activeTab}
+        isSignedIn={Boolean(user)}
+        isAdmin={isAdmin}
+        pendingCount={approvals.pendingCount}
+        userLabel={userLabel}
         onClose={() => setShowMoreMenu(false)}
         onSelectTheme={setTheme}
         onOpenThemePicker={() => setShowThemePicker(true)}
-        onNavigateHome={(sectionId) => scrollToLegacySection(sectionId)}
+        onNavigateMode={navigateMode}
         onNavigateTournament={(tab) => enterTournament(tab)}
         onOpenSettings={() => setShowSettings(true)}
-        onOpenAdmin={() => setShowAdmin(true)}
+        onOpenAuth={handleOpenAccount}
       />
 
       {/* Dedicated Theme Picker Modal */}
@@ -761,13 +999,13 @@ export default function App() {
         />
       )}
 
-      {/* Universal PNG Image Preview & Reliable Download Modal */}
+      {/* Universal PNG Image Preview & Download Modal */}
       {previewPoster && (
         <ImagePreviewModal poster={previewPoster} onClose={() => setPreviewPoster(null)} />
       )}
 
-      {/* Settings & Offline Backup Modal */}
-      {showSettings && (
+      {/* Settings & Offline Backup Modal (Admin only) */}
+      {showSettings && isAdmin && (
         <SettingsModal
           settings={state.settings}
           onUpdateSettings={store.updateSettings}
@@ -779,22 +1017,12 @@ export default function App() {
         />
       )}
 
-      {/* Hidden Mock Admin Panel Modal */}
-      {showAdmin && (
-        <AdminPanelModal
-          legacy={legacy}
-          isAuthenticated={isAdminAuth}
-          onAuthenticate={handleSetAdminAuth}
-          onUpdateClub={legacyStore.updateClub}
-          onAddPlayer={legacyStore.addPlayer}
-          onDeletePlayer={legacyStore.deletePlayer}
-          onAddMemory={legacyStore.addMemory}
-          onDeleteMemory={legacyStore.deleteMemory}
-          onAddTournament={legacyStore.addTournament}
-          onDeleteTournament={legacyStore.deleteTournament}
-          onArchiveLiveTournament={handleArchiveLiveTournament}
-          onResetMock={legacyStore.resetLegacyMock}
-          onClose={() => setShowAdmin(false)}
+      {/* Real Firebase Google Auth Modal */}
+      {showAuthModal && (
+        <AuthModal
+          auth={auth}
+          onClose={() => setShowAuthModal(false)}
+          onOpenAdminStudio={() => navigateMode('admin')}
         />
       )}
 

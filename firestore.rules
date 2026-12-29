@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'abdulkaiumiqbel2005@gmail.com';
+    }
+
+    function isApprovedPlayer() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/playerAccounts/$(request.auth.uid))
+        && get(/databases/$(database)/documents/playerAccounts/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 120 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidOptionalUrl(value) {
+      return value is string
+        && value.size() <= 1000
+        && (value == '' || value.matches('^https?://.*'));
+    }
+
+    function isValidImageKey(value) {
+      return value in ['hero', 'smash', 'trophy'];
+    }
+
+    function isRecentTime(ts) {
+      return ts is timestamp && ts == request.time;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidClubInfo(data) {
+      return data.keys().hasAll([
+          'brandName', 'foundedYear', 'currentSeason', 'heroTitle',
+          'heroSubtitle', 'introText', 'courtLocation', 'tagline', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'foundedYear', 'currentSeason', 'heroTitle',
+          'heroSubtitle', 'introText', 'courtLocation', 'tagline', 'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100
+        && data.foundedYear is int && data.foundedYear >= 1900 && data.foundedYear <= 2100
+        && data.currentSeason is int && data.currentSeason >= 1 && data.currentSeason <= 200
+        && data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 200
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 400
+        && data.introText is string && data.introText.size() <= 1500
+        && data.courtLocation is string && data.courtLocation.size() <= 200
+        && data.tagline is string && data.tagline.size() <= 160
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll([
+          'year', 'season', 'dateLabel', 'title', 'summary', 'story',
+          'highlight', 'imageKey', 'imageUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'year', 'season', 'dateLabel', 'title', 'summary', 'story',
+          'highlight', 'imageKey', 'imageUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.year is int && data.year >= 1900 && data.year <= 2100
+        && data.season is int && data.season >= 1 && data.season <= 200
+        && data.dateLabel is string && data.dateLabel.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 600
+        && data.story is string && data.story.size() <= 8000
+        && data.highlight is string && data.highlight.size() <= 200
+        && isValidImageKey(data.imageKey)
+        && isValidOptionalUrl(data.imageUrl)
+        && data.createdAt is timestamp
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidLegacyPlayer(data) {
+      return data.keys().hasAll([
+          'name', 'role', 'joinedSeason', 'seasonsPlayed', 'titles',
+          'runnersUp', 'favoriteShot', 'bio', 'photoUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'role', 'joinedSeason', 'seasonsPlayed', 'titles',
+          'runnersUp', 'favoriteShot', 'bio', 'photoUrl', 'badges', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role is string && data.role.size() <= 140
+        && data.joinedSeason is int && data.joinedSeason >= 1 && data.joinedSeason <= 200
+        && data.seasonsPlayed is list && data.seasonsPlayed.size() <= 50
+        && data.titles is int && data.titles >= 0 && data.titles <= 500
+        && data.runnersUp is int && data.runnersUp >= 0 && data.runnersUp <= 500
+        && data.favoriteShot is string && data.favoriteShot.size() <= 140
+        && data.bio is string && data.bio.size() <= 2000
+        && isValidOptionalUrl(data.photoUrl)
+        && (!('badges' in data) || (data.badges is list && data.badges.size() <= 30))
+        && data.createdAt is timestamp
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidLegacyPlayerSelfCreate(data, playerId) {
+      return isApprovedPlayer()
+        && playerId == 'acct_' + request.auth.uid
+        && isValidLegacyPlayer(data)
+        && isRecentTime(data.createdAt)
+        && data.role == 'ক্লাব খেলোয়াড়'
+        && data.titles == 0
+        && data.runnersUp == 0
+        && data.seasonsPlayed.size() == 1
+        && (!('badges' in data) || data.badges.size() == 0);
+    }
+
+    function isValidLegacyPlayerSelfUpdate(data, prev, playerId) {
+      return isApprovedPlayer()
+        && playerId == 'acct_' + request.auth.uid
+        && isValidLegacyPlayer(data)
+        && data.createdAt == prev.createdAt
+        && data.diff(prev).affectedKeys().hasOnly(['name', 'photoUrl', 'favoriteShot', 'bio', 'updatedAt']);
+    }
+
+    function isValidArchivedTournament(data) {
+      return data.keys().hasAll([
+          'name', 'year', 'season', 'dateRange', 'champion', 'runnerUp',
+          'finalScore', 'participants', 'notes', 'imageKey', 'imageUrl',
+          'table', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'year', 'season', 'dateRange', 'champion', 'runnerUp',
+          'finalScore', 'participants', 'notes', 'imageKey', 'imageUrl',
+          'table', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.year is int && data.year >= 1900 && data.year <= 2100
+        && data.season is int && data.season >= 1 && data.season <= 200
+        && data.dateRange is string && data.dateRange.size() <= 160
+        && data.champion is string && data.champion.size() <= 200
+        && data.runnerUp is string && data.runnerUp.size() <= 200
+        && data.finalScore is string && data.finalScore.size() <= 80
+        && data.participants is list && data.participants.size() <= 100
+        && data.notes is string && data.notes.size() <= 2000
+        && isValidImageKey(data.imageKey)
+        && isValidOptionalUrl(data.imageUrl)
+        && data.table is list && data.table.size() <= 100
+        && data.createdAt is timestamp
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidLiveTournament(data) {
+      return data.keys().hasAll([
+          'version', 'settings', 'captains', 'players', 'teams',
+          'groups', 'matches', 'knockout', 'lastDrawAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'version', 'settings', 'captains', 'players', 'teams',
+          'groups', 'matches', 'knockout', 'lastDrawAt', 'updatedAt'
+        ])
+        && data.version is int && data.version >= 1 && data.version <= 10
+        && data.settings is map
+        && data.settings.title is string && data.settings.title.size() <= 200
+        && data.settings.subtitle is string && data.settings.subtitle.size() <= 300
+        && data.settings.tagline is string && data.settings.tagline.size() <= 200
+        && data.captains is list && data.captains.size() <= 100
+        && data.players is list && data.players.size() <= 100
+        && data.teams is list && data.teams.size() <= 100
+        && data.groups is list && data.groups.size() <= 40
+        && data.matches is list && data.matches.size() <= 300
+        && data.knockout is map
+        && (data.lastDrawAt == null || data.lastDrawAt is int)
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidPhone(value) {
+      return value is string && value.size() <= 25 && (value == '' || value.matches('^[0-9+\\-\\s()]{6,25}$'));
+    }
+
+    function isValidPlayerAccountCreate(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'phone', 'displayName', 'photoUrl', 'favoriteShot',
+          'bio', 'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'phone', 'displayName', 'photoUrl', 'favoriteShot',
+          'bio', 'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && request.auth.token.email is string
+        && data.email == request.auth.token.email
+        && isValidPhone(data.phone)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidOptionalUrl(data.photoUrl)
+        && data.favoriteShot is string && data.favoriteShot.size() <= 140
+        && data.bio is string && data.bio.size() <= 600
+        && data.role == 'player'
+        && data.status == 'pending'
+        && isRecentTime(data.createdAt)
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidPlayerAccountOwnerUpdate(data, prev) {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['phone', 'displayName', 'photoUrl', 'favoriteShot', 'bio', 'updatedAt'])
+        && data.uid == prev.uid
+        && data.email == prev.email
+        && data.role == prev.role
+        && data.status == prev.status
+        && data.createdAt == prev.createdAt
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidOptionalUrl(data.photoUrl)
+        && data.favoriteShot is string && data.favoriteShot.size() <= 140
+        && data.bio is string && data.bio.size() <= 600
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidPlayerAccountAdminUpdate(data, prev) {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'phone', 'displayName', 'photoUrl', 'favoriteShot', 'bio', 'updatedAt'])
+        && data.uid == prev.uid
+        && data.email == prev.email
+        && data.role == prev.role
+        && data.createdAt == prev.createdAt
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidOptionalUrl(data.photoUrl)
+        && data.favoriteShot is string && data.favoriteShot.size() <= 140
+        && data.bio is string && data.bio.size() <= 600
+        && isRecentTime(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Public Content Collections (zero PII — read-only for viewers)
+    // ===============================================================
+    match /club/{clubId} {
+      allow read: if clubId == 'main';
+      allow create, update: if isAdmin() && clubId == 'main' && isValidClubInfo(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /memories/{memoryId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidId(memoryId)
+        && isValidMemory(request.resource.data)
+        && isRecentTime(request.resource.data.createdAt);
+      allow update: if isAdmin() && isValidId(memoryId)
+        && isValidMemory(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /legacyPlayers/{playerId} {
+      allow read: if true;
+      allow create: if (isAdmin() && isValidId(playerId)
+          && isValidLegacyPlayer(request.resource.data)
+          && isRecentTime(request.resource.data.createdAt))
+        || (isValidId(playerId) && isValidLegacyPlayerSelfCreate(request.resource.data, playerId));
+      allow update: if (isAdmin() && isValidId(playerId)
+          && isValidLegacyPlayer(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt)
+        || (isValidId(playerId) && isValidLegacyPlayerSelfUpdate(request.resource.data, resource.data, playerId));
+      allow delete: if isAdmin();
+    }
+
+    match /tournamentsHistory/{tourId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidId(tourId)
+        && isValidArchivedTournament(request.resource.data)
+        && isRecentTime(request.resource.data.createdAt);
+      allow update: if isAdmin() && isValidId(tourId)
+        && isValidArchivedTournament(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /liveTournament/{docId} {
+      allow read: if docId == 'current';
+      allow create, update: if isAdmin() && docId == 'current'
+        && isValidLiveTournament(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // PII-Protected Player Accounts (Admin Approval Gate)
+    // ===============================================================
+    match /playerAccounts/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && isValidId(uid)
+        && isValidPlayerAccountCreate(request.resource.data, uid);
+      allow update: if (isAdmin() && isValidPlayerAccountAdminUpdate(request.resource.data, resource.data))
+        || (isOwner(uid) && isValidPlayerAccountOwnerUpdate(request.resource.data, resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

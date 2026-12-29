@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Crown, Download, Medal, Trophy } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
 import { generateLeaderboardPoster, type GeneratedPoster } from '../utils/exportImage';
-import { computeAllTeamStandings, computePlayerLeaderboard, toBanglaNum } from '../utils/tournament';
+import { computeAllTeamStandings, computePlayerLeaderboard } from '../utils/tournament';
 
 interface LeaderboardViewProps {
   settings: TournamentSettings;
@@ -22,6 +23,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   matches,
   onPreviewPoster,
 }) => {
+  const { t, num } = useLanguage();
   const [filter, setFilter] = useState<LeaderboardFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('points');
   const [exporting, setExporting] = useState(false);
@@ -86,40 +88,35 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     return copy.map((r, i) => ({ ...r, rank: i + 1 }));
   }, [teamRows, sortBy]);
 
-  const topThreeTeams = sortedTeams.filter((t) => t.played > 0).slice(0, 3);
-  const topThreePlayers = sortedPlayers.filter((p) => p.played > 0).slice(0, 3);
-  const podiumItems = filter === 'teams' ? topThreeTeams : topThreePlayers;
-
+  const podiumItems = (filter === 'teams' ? sortedTeams : sortedPlayers)
+    .filter((i) => i.played > 0)
+    .slice(0, 3);
   const hasPlayedAnyMatch = matches.some((m) => m.completed);
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <div className="space-y-6">
+      {/* Simple Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-500/20 pb-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            লিডারবোর্ড ও সেরা খেলোয়াড়
+            {t('সেরা খেলোয়াড় ও দল', 'Leaderboard')}
           </h2>
-          <p className="text-sm text-purple-200/75 mt-1">
-            সব গ্রুপ মিলিয়ে সেরা খেলোয়াড়, ক্যাপ্টেন এবং দলগুলোর লাইভ র‍্যাংকিং।
+          <p className="text-xs sm:text-sm text-purple-300/80 mt-1">
+            {t('সব গ্রুপ মিলিয়ে লাইভ র‍্যাংকিং।', 'Live rankings across all groups.')}
           </p>
         </div>
 
-        {/* Sort selector + Download PNG */}
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <label className="flex items-center gap-2 text-xs text-purple-200 shrink-0">
-            <span>ক্রম:</span>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="rounded-xl bg-[#100B1B] border border-purple-500/30 px-3 py-2 text-sm text-purple-50 focus:outline-none focus:border-purple-400 cursor-pointer"
-            >
-              <option value="points">পয়েন্ট ও ব্যবধান</option>
-              <option value="diff">সর্বোচ্চ নেট ব্যবধান (PD)</option>
-              <option value="scored">সর্বোচ্চ স্কোর (PF)</option>
-              <option value="winRate">জয়ের হার (%)</option>
-            </select>
-          </label>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortKey)}
+            className="rounded-xl bg-[#100B1B] border border-purple-500/30 px-3 py-2 text-xs sm:text-sm text-purple-50 focus:outline-none focus:border-purple-400 cursor-pointer"
+          >
+            <option value="points">{t('পয়েন্ট (PTS)', 'Points (PTS)')}</option>
+            <option value="diff">{t('ব্যবধান (PD)', 'Diff (PD)')}</option>
+            <option value="scored">{t('স্কোর (PF)', 'Scored (PF)')}</option>
+            <option value="winRate">{t('জয়ের হার (%)', 'Win Rate (%)')}</option>
+          </select>
           <button
             type="button"
             disabled={exporting || (filter === 'teams' ? sortedTeams.length === 0 : sortedPlayers.length === 0)}
@@ -128,12 +125,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               try {
                 const label =
                   filter === 'teams'
-                    ? 'সেরা দল লিডারবোর্ড'
+                    ? t('সেরা দল লিডারবোর্ড', 'Top Teams Leaderboard')
                     : filter === 'captains'
-                    ? 'সেরা ক্যাপ্টেন লিডারবোর্ড'
+                    ? t('সেরা ক্যাপ্টেন লিডারবোর্ড', 'Top Captains Leaderboard')
                     : filter === 'players'
-                    ? 'সেরা প্লেয়ার লিডারবোর্ড'
-                    : 'লিডারবোর্ড ও সেরা খেলোয়াড়';
+                    ? t('সেরা প্লেয়ার লিডারবোর্ড', 'Top Players Leaderboard')
+                    : t('লিডারবোর্ড ও সেরা খেলোয়াড়', 'Leaderboard & Top Players');
                 const poster = await generateLeaderboardPoster(
                   settings,
                   label,
@@ -144,27 +141,27 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 setExporting(false);
               }
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 px-4 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap cursor-pointer min-h-[42px]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 px-3.5 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap cursor-pointer min-h-[40px]"
           >
             <Download className="w-4 h-4 text-purple-300" />
-            {exporting ? 'তৈরি হচ্ছে...' : 'ছবি ডাউনলোড'}
+            {exporting ? t('তৈরি হচ্ছে...', 'Exporting...') : t('ছবি', 'PNG')}
           </button>
         </div>
       </div>
 
-      {/* Interactive Filter Tabs */}
+      {/* Filter Tabs */}
       <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
         {([
-          ['all', 'সব খেলোয়াড়'],
-          ['captains', 'শুধু ক্যাপ্টেন'],
-          ['players', 'সাধারণ প্লেয়ার'],
-          ['teams', 'সেরা দল'],
+          ['all', t('সব খেলোয়াড়', 'All Players')],
+          ['captains', t('ক্যাপ্টেন', 'Captains')],
+          ['players', t('পার্টনার', 'Partners')],
+          ['teams', t('দল', 'Teams')],
         ] as const).map(([key, label]) => (
           <button
             key={key}
             type="button"
             onClick={() => setFilter(key)}
-            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               filter === key
                 ? 'bg-purple-600 text-white'
                 : 'text-purple-200/75 hover:text-white'
@@ -175,67 +172,45 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         ))}
       </div>
 
-      {/* Top 3 Podium */}
+      {/* Compact Top 3 Podium */}
       {hasPlayedAnyMatch && podiumItems.length > 0 && (
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
           {podiumItems.map((item, idx) => {
-            const isFirst = idx === 0;
             const name = 'team' in item ? item.team.captainName : item.name;
             const sub =
               'team' in item
-                ? `পার্টনার: ${item.team.playerName} · ${item.groupName}`
-                : `${item.role === 'captain' ? 'ক্যাপ্টেন' : 'প্লেয়ার'} · পার্টনার: ${item.partnerName}`;
+                ? `${item.team.playerName} · ${item.groupName}`
+                : `${item.role === 'captain' ? t('ক্যাপ্টেন', 'Captain') : t('পার্টনার', 'Partner')} · ${item.partnerName}`;
 
             return (
               <div
                 key={'team' in item ? item.team.id : item.id}
-                className={`court-panel rounded-2xl p-5 flex flex-col justify-between ${
-                  isFirst ? 'border-amber-300/45 bg-gradient-to-b from-purple-900/40 to-[#0B0714]' : ''
+                className={`court-panel rounded-2xl p-4 flex items-center justify-between gap-3 ${
+                  idx === 0 ? 'border-amber-300/45' : ''
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-semibold text-purple-300">
-                      #{toBanglaNum(idx + 1)} অবস্থান
-                    </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-purple-300">
                     {idx === 0 ? (
-                      <Crown className="w-5 h-5 text-amber-300" />
+                      <Crown className="w-4 h-4 text-amber-300" />
                     ) : idx === 1 ? (
-                      <Medal className="w-5 h-5 text-slate-200" />
+                      <Medal className="w-4 h-4 text-slate-200" />
                     ) : (
-                      <Award className="w-5 h-5 text-amber-600" />
+                      <Award className="w-4 h-4 text-amber-600" />
                     )}
+                    <span>#{num(idx + 1)}</span>
                   </div>
-                  <div className="text-xl font-bold text-white truncate">{name}</div>
-                  <div className="text-xs text-purple-300/75 mt-1 truncate">{sub}</div>
+                  <div className="text-base font-bold text-white truncate mt-1">{name}</div>
+                  <div className="text-xs text-purple-300/75 truncate">{sub}</div>
                 </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-4 mt-4 border-t border-purple-500/20">
-                  <div>
-                    <div className="text-[11px] text-purple-300/65">পয়েন্ট</div>
-                    <div className="font-mono-tabular text-lg font-bold text-white">
-                      {item.matchPoints}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-purple-300/65">ব্যবধান</div>
-                    <div
-                      className={`font-mono-tabular text-lg font-bold ${
-                        item.pointDiff > 0
-                          ? 'text-emerald-300'
-                          : item.pointDiff < 0
-                          ? 'text-rose-300'
-                          : 'text-purple-200'
-                      }`}
-                    >
-                      {item.pointDiff > 0 ? `+${item.pointDiff}` : item.pointDiff}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-purple-300/65">জয়/ম্যাচ</div>
-                    <div className="font-mono-tabular text-lg font-bold text-purple-100">
-                      {item.won}/{item.played}
-                    </div>
+                <div className="text-right font-mono-tabular shrink-0">
+                  <div className="text-xl font-bold text-white">{item.matchPoints}</div>
+                  <div
+                    className={`text-xs font-semibold ${
+                      item.pointDiff > 0 ? 'text-emerald-300' : item.pointDiff < 0 ? 'text-rose-300' : 'text-purple-200'
+                    }`}
+                  >
+                    {item.pointDiff > 0 ? `+${item.pointDiff}` : item.pointDiff} PD
                   </div>
                 </div>
               </div>
@@ -244,120 +219,94 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </section>
       )}
 
-      {/* Full Ranked Table */}
+      {/* Clean Ranked Table */}
       <section className="court-panel rounded-2xl overflow-hidden">
         {(filter === 'teams' ? sortedTeams.length : sortedPlayers.length) === 0 ? (
           <div className="p-10 text-center space-y-2">
-            <Trophy className="w-8 h-8 text-purple-400/50 mx-auto" />
+            <Trophy className="w-7 h-7 text-purple-400/50 mx-auto" />
             <p className="text-sm text-purple-200/75">
-              এখনো কোনো দল বা খেলোয়াড় যুক্ত নেই। প্রথমে “ড্র” ট্যাবে গিয়ে দল তৈরি করুন।
+              {t('এখনো কোনো পরিসংখ্যান যুক্ত হয়নি।', 'No stats available yet.')}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[680px]">
+            <table className="w-full text-left border-collapse min-w-[540px]">
               <thead>
-                <tr className="border-b border-purple-500/20 bg-[#0D0818] text-xs font-semibold text-purple-300/80">
-                  <th className="py-3 pl-5 pr-2 w-12">ক্রম</th>
-                  <th className="py-3 px-3">{filter === 'teams' ? 'দল' : 'খেলোয়াড়'}</th>
-                  <th className="py-3 px-3">গ্রুপ</th>
-                  <th className="py-3 px-2.5 text-right">ম্যাচ</th>
-                  <th className="py-3 px-2.5 text-right">জয়</th>
-                  <th className="py-3 px-2.5 text-right">হার</th>
-                  <th className="py-3 px-2.5 text-right">স্কোর (PF)</th>
-                  <th className="py-3 px-3 text-right">ব্যবধান (PD)</th>
-                  <th className="py-3 px-3 text-right">পয়েন্ট</th>
-                  <th className="py-3 pl-3 pr-5 text-right">জয়ের হার</th>
+                <tr className="border-b border-purple-500/15 bg-[#0D0818] text-[11px] font-semibold uppercase tracking-wider text-purple-300/75">
+                  <th className="py-2.5 pl-4 sm:pl-5 pr-2 w-10">#</th>
+                  <th className="py-2.5 px-3">{filter === 'teams' ? t('দল', 'Team') : t('খেলোয়াড়', 'Player')}</th>
+                  <th className="py-2.5 px-3">{t('গ্রুপ', 'Group')}</th>
+                  <th className="py-2.5 px-2 text-right">{t('ম্যাচ', 'P')}</th>
+                  <th className="py-2.5 px-2 text-right">{t('জয়', 'W')}</th>
+                  <th className="py-2.5 px-2 text-right">PD</th>
+                  <th className="py-2.5 px-3 text-right">PTS</th>
+                  <th className="py-2.5 pl-2 pr-4 sm:pr-5 text-right">{t('জয়%', 'Win%')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-purple-500/12">
                 {filter === 'teams'
                   ? sortedTeams.map((row) => (
                       <tr key={row.team.id} className="hover:bg-purple-500/8 transition-colors">
-                        <td className="py-3.5 pl-5 pr-2 font-mono-tabular text-sm font-bold text-purple-200">
+                        <td className="py-3 pl-4 sm:pl-5 pr-2 font-mono-tabular text-sm font-bold text-purple-200">
                           {row.rank}
                         </td>
-                        <td className="py-3.5 px-3">
-                          <div className="text-sm font-semibold text-white">
-                            {row.team.captainName} ও {row.team.playerName}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3 text-xs text-purple-300/80">{row.groupName}</td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-purple-100">
-                          {row.played}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-emerald-300 font-semibold">
-                          {row.won}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-rose-300">
-                          {row.lost}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-purple-200/85">
-                          {row.pointsFor}
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-mono-tabular text-sm font-bold">
-                          <span
-                            className={
-                              row.pointDiff > 0
-                                ? 'text-emerald-300'
-                                : row.pointDiff < 0
-                                ? 'text-rose-300'
-                                : 'text-purple-200/70'
-                            }
-                          >
-                            {row.pointDiff > 0 ? `+${row.pointDiff}` : row.pointDiff}
+                        <td className="py-3 px-3 text-sm font-semibold text-white">
+                          {row.team.captainName}{' '}
+                          <span className="text-xs font-normal text-purple-300/65">
+                            & {row.team.playerName}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-right font-mono-tabular text-base font-bold text-white">
+                        <td className="py-3 px-3 text-xs text-purple-300/80">{row.groupName}</td>
+                        <td className="py-3 px-2 text-right font-mono-tabular text-sm text-purple-100">
+                          {row.played}
+                        </td>
+                        <td className="py-3 px-2 text-right font-mono-tabular text-sm text-emerald-300 font-semibold">
+                          {row.won}
+                        </td>
+                        <td
+                          className={`py-3 px-2 text-right font-mono-tabular text-sm font-bold ${
+                            row.pointDiff > 0 ? 'text-emerald-300' : row.pointDiff < 0 ? 'text-rose-300' : 'text-purple-200/70'
+                          }`}
+                        >
+                          {row.pointDiff > 0 ? `+${row.pointDiff}` : row.pointDiff}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular text-base font-bold text-white">
                           {row.matchPoints}
                         </td>
-                        <td className="py-3.5 pl-3 pr-5 text-right font-mono-tabular text-sm text-purple-200">
+                        <td className="py-3 pl-2 pr-4 sm:pr-5 text-right font-mono-tabular text-xs text-purple-200">
                           {row.winRate}%
                         </td>
                       </tr>
                     ))
                   : sortedPlayers.map((row) => (
                       <tr key={row.id} className="hover:bg-purple-500/8 transition-colors">
-                        <td className="py-3.5 pl-5 pr-2 font-mono-tabular text-sm font-bold text-purple-200">
+                        <td className="py-3 pl-4 sm:pl-5 pr-2 font-mono-tabular text-sm font-bold text-purple-200">
                           {row.rank}
                         </td>
-                        <td className="py-3.5 px-3">
-                          <div className="text-sm font-semibold text-white">{row.name}</div>
-                          <div className="text-xs text-purple-300/65">
-                            {row.role === 'captain' ? 'ক্যাপ্টেন' : 'প্লেয়ার'} · পার্টনার:{' '}
-                            {row.partnerName}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3 text-xs text-purple-300/80">{row.groupName}</td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-purple-100">
-                          {row.played}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-emerald-300 font-semibold">
-                          {row.won}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-rose-300">
-                          {row.lost}
-                        </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-tabular text-sm text-purple-200/85">
-                          {row.pointsFor}
-                        </td>
-                        <td className="py-3.5 px-3 text-right font-mono-tabular text-sm font-bold">
-                          <span
-                            className={
-                              row.pointDiff > 0
-                                ? 'text-emerald-300'
-                                : row.pointDiff < 0
-                                ? 'text-rose-300'
-                                : 'text-purple-200/70'
-                            }
-                          >
-                            {row.pointDiff > 0 ? `+${row.pointDiff}` : row.pointDiff}
+                        <td className="py-3 px-3">
+                          <span className="text-sm font-semibold text-white">{row.name}</span>
+                          <span className="text-xs text-purple-300/65 ml-1.5">
+                            · {row.partnerName}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-right font-mono-tabular text-base font-bold text-white">
+                        <td className="py-3 px-3 text-xs text-purple-300/80">{row.groupName}</td>
+                        <td className="py-3 px-2 text-right font-mono-tabular text-sm text-purple-100">
+                          {row.played}
+                        </td>
+                        <td className="py-3 px-2 text-right font-mono-tabular text-sm text-emerald-300 font-semibold">
+                          {row.won}
+                        </td>
+                        <td
+                          className={`py-3 px-2 text-right font-mono-tabular text-sm font-bold ${
+                            row.pointDiff > 0 ? 'text-emerald-300' : row.pointDiff < 0 ? 'text-rose-300' : 'text-purple-200/70'
+                          }`}
+                        >
+                          {row.pointDiff > 0 ? `+${row.pointDiff}` : row.pointDiff}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono-tabular text-base font-bold text-white">
                           {row.matchPoints}
                         </td>
-                        <td className="py-3.5 pl-3 pr-5 text-right font-mono-tabular text-sm text-purple-200">
+                        <td className="py-3 pl-2 pr-4 sm:pr-5 text-right font-mono-tabular text-xs text-purple-200">
                           {row.winRate}%
                         </td>
                       </tr>

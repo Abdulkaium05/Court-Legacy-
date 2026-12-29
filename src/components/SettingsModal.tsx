@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, Sparkles, Upload, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { TournamentSettings } from '../types';
 
 interface SettingsModalProps {
@@ -21,10 +22,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetEmpty,
   onClose,
 }) => {
+  const { t } = useLanguage();
   const [title, setTitle] = useState(settings.title);
   const [subtitle, setSubtitle] = useState(settings.subtitle);
   const [tagline, setTagline] = useState(settings.tagline);
   const [defaultDeuceRule, setDefaultDeuceRule] = useState(settings.defaultDeuceRule);
+  const [defaultMatchTime, setDefaultMatchTime] = useState(settings.defaultMatchTime || '21:00');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState<'sample' | 'empty' | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -40,12 +43,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateSettings({
-      title: title.trim() || 'Badminton Tournament',
-      subtitle: subtitle.trim() || 'Play • Compete • Win',
-      tagline: tagline.trim() || 'Small Court... Big Passion!',
+      title: title.trim() || 'Court Legacy Championship',
+      subtitle: subtitle.trim() || 'লড়াই · বন্ধুত্ব · গৌরব',
+      tagline: tagline.trim() || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
       defaultDeuceRule,
+      defaultMatchTime: defaultMatchTime || '21:00',
     });
-    setNotice({ kind: 'ok', text: 'টুর্নামেন্টের তথ্য সংরক্ষিত হয়েছে।' });
+    setNotice({
+      kind: 'ok',
+      text: t('টুর্নামেন্টের তথ্য সংরক্ষিত হয়েছে।', 'Tournament settings saved.'),
+    });
   };
 
   const handleExport = () => {
@@ -57,7 +64,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     a.download = `badminton-tournament-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setNotice({ kind: 'ok', text: 'ব্যাকআপ ফাইল ডাউনলোড হয়েছে।' });
+    setNotice({
+      kind: 'ok',
+      text: t('ব্যাকআপ ফাইল ডাউনলোড হয়েছে।', 'Backup file downloaded.'),
+    });
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -67,12 +77,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       const text = await file.text();
       const result = onImportJson(text);
       if (result.ok) {
-        setNotice({ kind: 'ok', text: 'ব্যাকআপ থেকে সব ডেটা পুনরুদ্ধার হয়েছে।' });
+        setNotice({
+          kind: 'ok',
+          text: t('ব্যাকআপ থেকে সব ডেটা পুনরুদ্ধার হয়েছে।', 'Data restored from backup.'),
+        });
       } else {
-        setNotice({ kind: 'err', text: result.error || 'ফাইল ইমপোর্ট করা যায়নি।' });
+        setNotice({
+          kind: 'err',
+          text: result.error || t('ফাইল ইমপোর্ট করা যায়নি।', 'Could not import file.'),
+        });
       }
     } catch {
-      setNotice({ kind: 'err', text: 'ফাইল পড়তে সমস্যা হয়েছে।' });
+      setNotice({
+        kind: 'err',
+        text: t('ফাইল পড়তে সমস্যা হয়েছে।', 'Failed to read file.'),
+      });
     }
     e.target.value = '';
   };
@@ -92,16 +111,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-start justify-between gap-4 pb-3 border-b border-purple-500/20">
           <div>
             <h3 id="settings-modal-title" className="text-xl font-bold text-white">
-              টুর্নামেন্ট সেটিংস ও ব্যাকআপ
+              {t('টুর্নামেন্ট সেটিংস ও ব্যাকআপ', 'Tournament Settings & Backup')}
             </h3>
             <p className="text-xs text-purple-300/75 mt-0.5">
-              সব ডেটা আপনার ডিভাইসের লোকাল স্টোরেজে অফলাইনে সংরক্ষিত থাকে।
+              {t(
+                'ডিফল্ট খেলার সময়, স্কোর নিয়ম এবং JSON ব্যাকআপ পরিচালনা করুন।',
+                'Manage default match time, scoring rules, and JSON backups.'
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t('বন্ধ করুন', 'Close')}
             className="p-2 rounded-xl text-purple-200/70 hover:text-white hover:bg-purple-500/20 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -122,7 +144,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <form onSubmit={handleSaveSettings} className="space-y-4">
           <label className="block space-y-1 text-xs text-purple-200">
-            <span>টুর্নামেন্টের শিরোনাম</span>
+            <span>{t('টুর্নামেন্টের শিরোনাম', 'Tournament Title')}</span>
             <input
               type="text"
               value={title}
@@ -132,7 +154,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1 text-xs text-purple-200">
-              <span>সাবটাইটেল</span>
+              <span>{t('সাবটাইটেল', 'Subtitle')}</span>
               <input
                 type="text"
                 value={subtitle}
@@ -141,7 +163,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </label>
             <label className="block space-y-1 text-xs text-purple-200">
-              <span>ট্যাগলাইন</span>
+              <span>{t('ট্যাগলাইন', 'Tagline')}</span>
               <input
                 type="text"
                 value={tagline}
@@ -150,6 +172,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </label>
           </div>
+          <label className="block space-y-1 text-xs text-purple-200">
+            <span>{t('ডিফল্ট খেলার সময় (টাইমারের জন্য, রাত ৯টা ডিফল্ট)', 'Default Match Time (for countdown, 9:00 PM default)')}</span>
+            <input
+              type="time"
+              value={defaultMatchTime}
+              onChange={(e) => setDefaultMatchTime(e.target.value || '21:00')}
+              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white font-mono-tabular"
+            />
+          </label>
           <label className="flex items-center gap-2.5 text-xs text-purple-200 cursor-pointer pt-1">
             <input
               type="checkbox"
@@ -157,21 +188,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onChange={(e) => setDefaultDeuceRule(e.target.checked)}
               className="accent-purple-600 w-4 h-4"
             />
-            <span>ডিফল্ট স্কোরিংয়ে ডিউস নিয়ম চালু রাখুন (২১+, ২ পয়েন্ট লিড)</span>
+            <span>{t('ডিফল্ট স্কোরিংয়ে ডিউস নিয়ম চালু রাখুন (২১+, ২ পয়েন্ট লিড)', 'Enable deuce rule by default (21+, 2-point lead)')}</span>
           </label>
           <div className="flex justify-end">
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
             >
-              সেটিংস সেভ
+              {t('সেটিংস সেভ', 'Save Settings')}
             </button>
           </div>
         </form>
 
         {/* Offline JSON Backup */}
         <div className="pt-4 border-t border-purple-500/20 space-y-3">
-          <div className="text-sm font-semibold text-white">অফলাইন ব্যাকআপ ও রিস্টোর</div>
+          <div className="text-sm font-semibold text-white">
+            {t('অফলাইন ব্যাকআপ ও রিস্টোর', 'Offline Backup & Restore')}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
@@ -179,7 +212,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm text-purple-100 cursor-pointer min-h-[42px]"
             >
               <Download className="w-4 h-4 text-purple-300" />
-              ব্যাকআপ ডাউনলোড
+              {t('ব্যাকআপ ডাউনলোড', 'Download Backup')}
             </button>
             <button
               type="button"
@@ -187,7 +220,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm text-purple-100 cursor-pointer min-h-[42px]"
             >
               <Upload className="w-4 h-4 text-purple-300" />
-              ব্যাকআপ আপলোড
+              {t('ব্যাকআপ আপলোড', 'Upload Backup')}
             </button>
             <input
               ref={fileRef}
@@ -201,13 +234,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Reset / Sample data */}
         <div className="pt-4 border-t border-purple-500/20 space-y-3">
-          <div className="text-sm font-semibold text-white">ডেটা রিসেট</div>
+          <div className="text-sm font-semibold text-white">
+            {t('ডেটা রিসেট', 'Reset Data')}
+          </div>
           {confirmReset ? (
             <div className="rounded-xl bg-amber-950/30 border border-amber-400/35 p-3.5 space-y-3">
               <p className="text-xs text-amber-100">
                 {confirmReset === 'sample'
-                  ? 'বর্তমান ডেটা বদলে পোস্টারের নমুনা টুর্নামেন্ট লোড করতে চান?'
-                  : 'সব নাম, দল, গ্রুপ ও ম্যাচ স্কোর মুছে নতুন টুর্নামেন্ট শুরু করতে চান?'}
+                  ? t(
+                      'বর্তমান ডেটা বদলে নমুনা টুর্নামেন্ট লোড করতে চান?',
+                      'Replace current data with sample tournament?'
+                    )
+                  : t(
+                      'সব নাম, দল, গ্রুপ ও ম্যাচ স্কোর মুছে নতুন টুর্নামেন্ট শুরু করতে চান?',
+                      'Clear all teams, groups, and match scores to start fresh?'
+                    )}
               </p>
               <div className="flex justify-end gap-2">
                 <button
@@ -215,23 +256,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setConfirmReset(null)}
                   className="px-3 py-1.5 rounded-lg border border-purple-500/30 text-xs text-purple-100 cursor-pointer"
                 >
-                  বাতিল
+                  {t('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     if (confirmReset === 'sample') {
                       onLoadSample();
-                      setNotice({ kind: 'ok', text: 'নমুনা টুর্নামেন্ট লোড হয়েছে।' });
+                      setNotice({
+                        kind: 'ok',
+                        text: t('নমুনা টুর্নামেন্ট লোড হয়েছে।', 'Sample tournament loaded.'),
+                      });
                     } else {
                       onResetEmpty();
-                      setNotice({ kind: 'ok', text: 'নতুন খালি টুর্নামেন্ট শুরু হয়েছে।' });
+                      setNotice({
+                        kind: 'ok',
+                        text: t('নতুন খালি টুর্নামেন্ট শুরু হয়েছে।', 'Started a fresh empty tournament.'),
+                      });
                     }
                     setConfirmReset(null);
                   }}
                   className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white cursor-pointer"
                 >
-                  নিশ্চিত করুন
+                  {t('নিশ্চিত করুন', 'Confirm')}
                 </button>
               </div>
             </div>
@@ -243,7 +290,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/30 hover:bg-purple-500/10 px-4 py-2.5 text-sm text-purple-200 cursor-pointer min-h-[42px]"
               >
                 <Sparkles className="w-4 h-4" />
-                নমুনা ডেটা লোড
+                {t('নমুনা ডেটা লোড', 'Load Sample Data')}
               </button>
               <button
                 type="button"
@@ -251,7 +298,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/30 hover:bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200 cursor-pointer min-h-[42px]"
               >
                 <RotateCcw className="w-4 h-4" />
-                নতুন করে শুরু করুন
+                {t('নতুন করে শুরু করুন', 'Start Fresh')}
               </button>
             </div>
           )}

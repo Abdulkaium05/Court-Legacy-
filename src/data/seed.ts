@@ -216,9 +216,9 @@ export function createSeedTournament(): TournamentState {
   return {
     version: 1,
     settings: {
-      title: 'Badminton Tournament',
-      subtitle: 'Play • Compete • Win',
-      tagline: 'Small Court... Big Passion!',
+      title: 'Court Legacy Championship',
+      subtitle: 'লড়াই · বন্ধুত্ব · গৌরব',
+      tagline: '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
       defaultDeuceRule: true,
       showPartnerInPoster: false,
     },
@@ -236,9 +236,9 @@ export function createEmptyTournament(): TournamentState {
   return {
     version: 1,
     settings: {
-      title: 'Badminton Tournament',
-      subtitle: 'Play • Compete • Win',
-      tagline: 'Small Court... Big Passion!',
+      title: 'Court Legacy Championship',
+      subtitle: 'লড়াই · বন্ধুত্ব · গৌরব',
+      tagline: '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
       defaultDeuceRule: true,
       showPartnerInPoster: true,
     },

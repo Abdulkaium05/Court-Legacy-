@@ -1,4 +1,4 @@
-export type AppTheme = 'dark' | 'sky' | 'emerald' | 'sunset';
+export type AppTheme = 'dark' | 'sky' | 'emerald' | 'sunset' | 'crimson' | 'ocean';
 
 export interface ThemeMeta {
   id: AppTheme;
@@ -41,5 +41,21 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     mode: 'dark',
     swatches: ['#0E0805', '#1F130C', '#F59E0B'],
     accentHex: '#F59E0B',
+  },
+  {
+    id: 'crimson',
+    label: 'ক্রিমসন নাইট',
+    subtitle: 'তীব্র ম্যাচ এনার্জি · ডিপ ওয়াইন ও রোজ',
+    mode: 'dark',
+    swatches: ['#0D0508', '#1F0C13', '#E11D48'],
+    accentHex: '#E11D48',
+  },
+  {
+    id: 'ocean',
+    label: 'মিডনাইট ওশান',
+    subtitle: 'কুল সাইবার কোর্ট · নেভি ও সায়ান',
+    mode: 'dark',
+    swatches: ['#040B16', '#0B182B', '#06B6D4'],
+    accentHex: '#06B6D4',
   },
 ];

@@ -1,27 +1,32 @@
 import React, { useEffect } from 'react';
 import {
   Award,
-  BookOpen,
   CalendarDays,
   Crown,
+  Globe,
   History,
   Home,
   Image as ImageIcon,
+  Info,
   LayoutGrid,
-  Lock,
+  LogIn,
   Palette,
   Settings,
+  ShieldCheck,
   Shuffle,
+  Sparkles,
   Trophy,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { AppTab } from '../types';
 import { THEME_OPTIONS, type AppTheme } from '../types/theme';
 import { PWAInstallButton } from './PWAControls';
 
 export type { AppTheme } from '../types/theme';
-export type AppMode = 'home' | 'tournament';
+export type AppMode = 'home' | 'players' | 'history' | 'badges' | 'about' | 'tournament' | 'admin';
 
 interface MoreMenuDrawerProps {
   open: boolean;
@@ -29,27 +34,34 @@ interface MoreMenuDrawerProps {
   theme: AppTheme;
   appMode: AppMode;
   activeTab: AppTab;
+  isSignedIn: boolean;
+  isAdmin: boolean;
+  pendingCount: number;
+  userLabel?: string;
   onClose: () => void;
   onSelectTheme: (theme: AppTheme) => void;
   onOpenThemePicker: () => void;
-  onNavigateHome: (sectionId?: string) => void;
+  onNavigateMode: (mode: AppMode) => void;
   onNavigateTournament: (tab: AppTab) => void;
   onOpenSettings: () => void;
-  onOpenAdmin: () => void;
+  onOpenAuth: () => void;
 }
 
 const TOURNAMENT_LINKS: Array<{
   id: AppTab;
-  label: string;
+  labelBn: string;
+  labelEn: string;
+  viewerLabelBn?: string;
+  viewerLabelEn?: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'draw', label: 'ড্র ও দল', icon: Shuffle },
-  { id: 'groups', label: 'গ্রুপ', icon: LayoutGrid },
-  { id: 'matches', label: 'ম্যাচ ও স্কোর', icon: CalendarDays },
-  { id: 'standings', label: 'পয়েন্ট টেবিল', icon: Trophy },
-  { id: 'knockout', label: 'নকআউট (সেমি ও ফাইনাল)', icon: Crown },
-  { id: 'leaderboard', label: 'সেরা খেলোয়াড়', icon: Award },
-  { id: 'poster', label: 'পোস্টার ভিউ ও PDF', icon: ImageIcon },
+  { id: 'draw', labelBn: 'ড্র ও দল', labelEn: 'Draw & Teams', viewerLabelBn: 'দলসমূহ', viewerLabelEn: 'Teams', icon: Shuffle },
+  { id: 'groups', labelBn: 'গ্রুপ', labelEn: 'Groups', icon: LayoutGrid },
+  { id: 'matches', labelBn: 'ম্যাচ ও স্কোর', labelEn: 'Matches & Scores', icon: CalendarDays },
+  { id: 'standings', labelBn: 'পয়েন্ট টেবিল', labelEn: 'Point Table', icon: Trophy },
+  { id: 'knockout', labelBn: 'নকআউট', labelEn: 'Knockout', icon: Crown },
+  { id: 'leaderboard', labelBn: 'সেরা খেলোয়াড়', labelEn: 'Top Players', icon: Award },
+  { id: 'poster', labelBn: 'পোস্টার ও PDF', labelEn: 'Poster & PDF', icon: ImageIcon },
 ];
 
 export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
@@ -58,14 +70,20 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   theme,
   appMode,
   activeTab,
+  isSignedIn,
+  isAdmin,
+  pendingCount,
+  userLabel,
   onClose,
   onSelectTheme,
   onOpenThemePicker,
-  onNavigateHome,
+  onNavigateMode,
   onNavigateTournament,
   onOpenSettings,
-  onOpenAdmin,
+  onOpenAuth,
 }) => {
+  const { lang, setLang, t, num } = useLanguage();
+
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -86,9 +104,9 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
 
   const isSky = theme === 'sky';
 
-  const handleHomeClick = (sectionId?: string) => {
+  const handleModeClick = (mode: AppMode) => {
     onClose();
-    onNavigateHome(sectionId);
+    onNavigateMode(mode);
   };
 
   const handleTournamentClick = (tab: AppTab) => {
@@ -101,9 +119,8 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
       className="no-print fixed inset-0 z-[80] flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="মোর মেনু"
+      aria-label={t('মোর মেনু', 'More Menu')}
     >
-      {/* Backdrop */}
       <div
         className={`absolute inset-0 backdrop-blur-sm animate-backdrop-fade ${
           isSky ? 'bg-slate-900/35' : 'bg-black/65'
@@ -111,7 +128,6 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
         onClick={onClose}
       />
 
-      {/* Slide-in Panel */}
       <aside
         className={`relative z-10 h-full w-[310px] max-w-[86vw] flex flex-col border-l shadow-2xl animate-drawer-slide-in ${
           isSky
@@ -119,7 +135,6 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
             : 'bg-[#0C0716] border-purple-500/30 text-[#F5F3FF]'
         }`}
       >
-        {/* Header */}
         <div
           className={`flex items-center justify-between px-5 py-4 border-b shrink-0 ${
             isSky ? 'border-sky-100 bg-sky-50/70' : 'border-purple-500/20 bg-[#0A0613]'
@@ -134,26 +149,105 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
               {brandName}
             </div>
             <div className={`text-[11px] mt-1 ${isSky ? 'text-slate-500' : 'text-purple-300/70'}`}>
-              নেভিগেশন ও মেনু
+              {t('নেভিগেশন ও মেনু', 'Navigation & Menu')}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="মেনু বন্ধ করুন"
+            aria-label={t('মেনু বন্ধ করুন', 'Close menu')}
             className="p-2 rounded-xl text-purple-200/75 hover:text-white hover:bg-purple-500/20 cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
-          {/* Quick 4-Theme Switcher */}
+          {/* Account Card */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenAuth();
+            }}
+            className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left cursor-pointer transition-colors ${
+              isSky
+                ? 'border-sky-200 bg-sky-50/70 hover:bg-sky-100/70'
+                : 'border-purple-500/30 bg-[#140D24] hover:border-purple-400/60'
+            }`}
+          >
+            <div className="w-9 h-9 rounded-xl bg-purple-600/90 text-white flex items-center justify-center shrink-0">
+              {isAdmin ? (
+                <ShieldCheck className="w-4 h-4" />
+              ) : isSignedIn ? (
+                <UserCheck className="w-4 h-4" />
+              ) : (
+                <LogIn className="w-4 h-4" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className={`text-sm font-bold truncate ${isSky ? 'text-slate-900' : 'text-white'}`}>
+                {isAdmin
+                  ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account')
+                  : isSignedIn
+                  ? userLabel || t('খেলোয়াড় প্রোফাইল', 'Player Profile')
+                  : t('সাইন-ইন / সাইন-আপ', 'Sign In / Sign Up')}
+              </div>
+              <div className={`text-[11px] truncate ${isSky ? 'text-slate-500' : 'text-purple-300/75'}`}>
+                {isAdmin
+                  ? t('পূর্ণ এডিট অ্যাক্সেস সক্রিয়', 'Full admin access active')
+                  : isSignedIn
+                  ? t('খেলোয়াড় প্রোফাইল দেখুন', 'View player profile')
+                  : t('মোবাইল ও পাসওয়ার্ড / Google', 'Phone & password / Google')}
+              </div>
+            </div>
+          </button>
+
+          {/* Language Switcher — Strictly Bangla & English ONLY */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-purple-300/80">
+              <Globe className="w-3.5 h-3.5" />
+              <span>{t('ভাষা / Language', 'Language / ভাষা')}</span>
+            </div>
+            <div
+              className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${
+                isSky ? 'bg-sky-50 border-sky-200' : 'bg-[#120B21] border-purple-500/25'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setLang('bn')}
+                className={`rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                  lang === 'bn'
+                    ? 'bg-purple-600 text-white'
+                    : isSky
+                    ? 'text-slate-700 hover:bg-sky-100'
+                    : 'text-purple-200/80 hover:text-white'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`rounded-lg py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                  lang === 'en'
+                    ? 'bg-purple-600 text-white'
+                    : isSky
+                    ? 'text-slate-700 hover:bg-sky-100'
+                    : 'text-purple-200/80 hover:text-white'
+                }`}
+              >
+                English
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Theme Switcher */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-300/80">
-                অ্যাপ থিম ({THEME_OPTIONS.length})
+                {t(`অ্যাপ থিম (${num(THEME_OPTIONS.length)})`, `App Theme (${THEME_OPTIONS.length})`)}
               </span>
               <button
                 type="button"
@@ -164,7 +258,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-300 hover:underline cursor-pointer"
               >
                 <Palette className="w-3 h-3" />
-                বড় ভিউ
+                {t('সব থিম', 'All')}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -204,24 +298,25 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
             </div>
           </div>
 
-          {/* Home Section */}
+          {/* Dedicated Pages */}
           <div className="space-y-1">
             <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300/70">
-              হোম ও আর্কাইভ
+              {t('পেইজসমূহ', 'Pages')}
             </div>
             {[
-              { label: 'হোমপেজ', icon: Home, section: undefined },
-              { label: 'স্মৃতি ও ব্লগ', icon: BookOpen, section: 'legacy-memories' },
-              { label: 'খেলোয়াড় তালিকা', icon: Users, section: 'legacy-players' },
-              { label: 'বিগত টুর্নামেন্ট আর্কাইভ', icon: History, section: 'legacy-archive' },
+              { mode: 'home' as AppMode, label: t('হোম (পোস্ট)', 'Home (Posts)'), icon: Home },
+              { mode: 'players' as AppMode, label: t('খেলোয়াড়', 'Players'), icon: Users },
+              { mode: 'history' as AppMode, label: t('টুর্নামেন্ট হিস্টরি', 'Tournament History'), icon: History },
+              { mode: 'badges' as AppMode, label: t('ব্যাচ ও এমব্লেম', 'Badges & Emblems'), icon: Sparkles },
+              { mode: 'about' as AppMode, label: t('অ্যাপ সম্পর্কে', 'About App'), icon: Info },
             ].map((item) => {
               const Icon = item.icon;
-              const active = appMode === 'home' && item.section === undefined;
+              const active = appMode === item.mode;
               return (
                 <button
-                  key={item.label}
+                  key={item.mode}
                   type="button"
-                  onClick={() => handleHomeClick(item.section)}
+                  onClick={() => handleModeClick(item.mode)}
                   className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors ${
                     active
                       ? 'bg-purple-600 text-white'
@@ -235,16 +330,43 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                 </button>
               );
             })}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleModeClick('admin')}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
+                  appMode === 'admin'
+                    ? 'bg-purple-600 text-white'
+                    : isSky
+                    ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                    : 'text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20'
+                }`}
+              >
+                <span className="inline-flex items-center gap-3">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  {t('অ্যাডমিন স্টুডিও', 'Admin Studio')}
+                </span>
+                {pendingCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold">
+                    {pendingCount}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Tournament Section */}
           <div className="space-y-1">
             <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300/70">
-              লাইভ টুর্নামেন্ট
+              {t('লাইভ টুর্নামেন্ট', 'Live Tournament')}
             </div>
             {TOURNAMENT_LINKS.map((item) => {
               const Icon = item.icon;
               const active = appMode === 'tournament' && activeTab === item.id;
+              const label =
+                !isAdmin && item.viewerLabelBn
+                  ? t(item.viewerLabelBn, item.viewerLabelEn ?? item.labelEn)
+                  : t(item.labelBn, item.labelEn);
               return (
                 <button
                   key={item.id}
@@ -267,7 +389,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                         : ''
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -276,7 +398,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
           {/* Utility Tools */}
           <div className="pt-4 border-t border-purple-500/20 space-y-2">
             <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-purple-300/70">
-              টুলস ও সেটিংস
+              {t('টুলস ও সেটিংস', 'Tools & Settings')}
             </div>
             <button
               type="button"
@@ -291,38 +413,25 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
               }`}
             >
               <Palette className="w-4 h-4 shrink-0" />
-              <span>থিম পরিবর্তন করুন</span>
+              <span>{t('থিম পরিবর্তন করুন', 'Change Theme')}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenSettings();
-              }}
-              className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors ${
-                isSky
-                  ? 'text-slate-700 hover:bg-sky-50 hover:text-sky-700'
-                  : 'text-purple-100/85 hover:bg-purple-500/15 hover:text-white'
-              }`}
-            >
-              <Settings className="w-4 h-4 shrink-0" />
-              <span>সেটিংস ও ব্যাকআপ</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAdmin();
-              }}
-              className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors ${
-                isSky
-                  ? 'text-slate-600 hover:bg-sky-50 hover:text-sky-700'
-                  : 'text-purple-200/75 hover:bg-purple-500/15 hover:text-white'
-              }`}
-            >
-              <Lock className="w-4 h-4 shrink-0" />
-              <span>অ্যাডমিন প্যানেল</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSettings();
+                }}
+                className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors ${
+                  isSky
+                    ? 'text-slate-700 hover:bg-sky-50 hover:text-sky-700'
+                    : 'text-purple-100/85 hover:bg-purple-500/15 hover:text-white'
+                }`}
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>{t('সেটিংস ও ব্যাকআপ', 'Settings & Backup')}</span>
+              </button>
+            )}
             <div className="pt-1 px-1">
               <PWAInstallButton />
             </div>

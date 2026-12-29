@@ -13,11 +13,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { Group, PlayerEntry, Team } from '../types';
 import { generateRandomTeams, toBanglaNum } from '../utils/tournament';
 import { SpinWheelModal } from './SpinWheelModal';
 
 interface DrawViewProps {
+  isAdmin: boolean;
   captains: PlayerEntry[];
   players: PlayerEntry[];
   teams: Team[];
@@ -243,6 +245,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
 };
 
 export const DrawView: React.FC<DrawViewProps> = ({
+  isAdmin,
   captains,
   players,
   teams,
@@ -263,6 +266,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
   onSwapPartners,
   onNavigateToGroups,
 }) => {
+  const { t, num } = useLanguage();
   const [spinModalTeams, setSpinModalTeams] = useState<Team[] | null>(null);
   const [drawMessage, setDrawMessage] = useState<string | null>(null);
   const [pendingConfirmRedraw, setPendingConfirmRedraw] = useState<'spin' | 'instant' | null>(null);
@@ -354,55 +358,69 @@ export const DrawView: React.FC<DrawViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Header summary */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-purple-500/20 pb-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            স্পিন ড্র ও দল তৈরি
+            {isAdmin ? t('স্পিন ড্র ও দল', 'Draw & Teams') : t('দলসমূহ', 'Teams')}
           </h2>
-          <p className="text-sm text-purple-200/75 mt-1">
-            স্পিন করে র‍্যান্ডম দল বানান অথবা নিজের পছন্দমতো ক্যাপ্টেন ও প্লেয়ার দিয়ে সরাসরি দল তৈরি ও এডিট করুন।
+          <p className="text-xs sm:text-sm text-purple-200/75 mt-1">
+            {isAdmin
+              ? t(
+                  'র‍্যান্ডম স্পিন ড্র অথবা ম্যানুয়ালি দল তৈরি করুন।',
+                  'Run a random spin draw or create teams manually.'
+                )
+              : t(
+                  'অংশগ্রহণকারী দল, ক্যাপ্টেন ও পার্টনার।',
+                  'Participating teams, captains, and partners.'
+                )}
           </p>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-purple-300/80 mt-2 font-medium">
-            <span>ক্যাপ্টেন {toBanglaNum(captains.length)}/১০</span>
-            <span aria-hidden="true">·</span>
-            <span>সাধারণ প্লেয়ার {toBanglaNum(players.length)}/১০</span>
-            <span aria-hidden="true">·</span>
-            <span>মোট দল {toBanglaNum(teams.length)}টি</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-purple-300/80 mt-1.5 font-medium">
+            {isAdmin && (
+              <>
+                <span>{t(`ক্যাপ্টেন ${num(captains.length)}/১০`, `Captains ${captains.length}/10`)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{t(`প্লেয়ার ${num(players.length)}/১০`, `Players ${players.length}/10`)}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span>{t(`মোট দল ${num(teams.length)}টি`, `${teams.length} teams`)}</span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowManualForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <UserPlus className="w-4 h-4 text-purple-300" />
-            ম্যানুয়াল দল যোগ
-          </button>
-          <button
-            type="button"
-            disabled={!canDraw}
-            onClick={() => requestDraw('instant')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <Zap className="w-4 h-4 text-purple-300" />
-            তাৎক্ষণিক ড্র
-          </button>
-          <button
-            type="button"
-            disabled={!canDraw}
-            onClick={() => requestDraw('spin')}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <Shuffle className="w-4 h-4" />
-            স্পিন ড্র শুরু করুন
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowManualForm((v) => !v)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              <UserPlus className="w-4 h-4 text-purple-300" />
+              ম্যানুয়াল দল যোগ
+            </button>
+            <button
+              type="button"
+              disabled={!canDraw}
+              onClick={() => requestDraw('instant')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              <Zap className="w-4 h-4 text-purple-300" />
+              তাৎক্ষণিক ড্র
+            </button>
+            <button
+              type="button"
+              disabled={!canDraw}
+              onClick={() => requestDraw('spin')}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            >
+              <Shuffle className="w-4 h-4" />
+              স্পিন ড্র শুরু করুন
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Manual Team Creation Form */}
-      {showManualForm && (
+      {isAdmin && showManualForm && (
         <form onSubmit={handleAddManualSubmit} className="court-panel rounded-2xl p-5 space-y-4 animate-slot-pop">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -532,82 +550,88 @@ export const DrawView: React.FC<DrawViewProps> = ({
         </div>
       )}
 
-      {/* Warnings & messages */}
-      {!canDraw && (
-        <div className="text-sm text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-xl px-4 py-3">
-          স্পিন ড্র চালু করতে কমপক্ষে ৪ জন ক্যাপ্টেন এবং ৪ জন সাধারণ প্লেয়ার যুক্ত করুন — অথবা উপরের “ম্যানুয়াল দল যোগ” ব্যবহার করুন।
-        </div>
-      )}
-      {countMismatch && (
-        <div className="text-sm text-purple-200 bg-purple-500/10 border border-purple-400/25 rounded-xl px-4 py-3">
-          ক্যাপ্টেন ({toBanglaNum(captains.length)}) ও প্লেয়ার ({toBanglaNum(players.length)}) সংখ্যা সমান নয় — ড্র দিলে প্রথম {toBanglaNum(minCount)} জন করে পেয়ার তৈরি হবে।
-        </div>
-      )}
-      {drawMessage && !spinModalTeams && (
-        <div className="text-sm text-emerald-200 bg-emerald-500/10 border border-emerald-400/30 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <span>{drawMessage}</span>
-          <button
-            type="button"
-            onClick={onNavigateToGroups}
-            className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold hover:text-white cursor-pointer"
-          >
-            গ্রুপ দেখুন <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+      {isAdmin && (
+        <>
+          {/* Warnings & messages */}
+          {!canDraw && (
+            <div className="text-sm text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-xl px-4 py-3">
+              স্পিন ড্র চালু করতে কমপক্ষে ৪ জন ক্যাপ্টেন এবং ৪ জন সাধারণ প্লেয়ার যুক্ত করুন — অথবা উপরের “ম্যানুয়াল দল যোগ” ব্যবহার করুন।
+            </div>
+          )}
+          {countMismatch && (
+            <div className="text-sm text-purple-200 bg-purple-500/10 border border-purple-400/25 rounded-xl px-4 py-3">
+              ক্যাপ্টেন ({toBanglaNum(captains.length)}) ও প্লেয়ার ({toBanglaNum(players.length)}) সংখ্যা সমান নয় — ড্র দিলে প্রথম {toBanglaNum(minCount)} জন করে পেয়ার তৈরি হবে।
+            </div>
+          )}
+          {drawMessage && !spinModalTeams && (
+            <div className="text-sm text-emerald-200 bg-emerald-500/10 border border-emerald-400/30 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <span>{drawMessage}</span>
+              <button
+                type="button"
+                onClick={onNavigateToGroups}
+                className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold hover:text-white cursor-pointer"
+              >
+                গ্রুপ দেখুন <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-      {/* Two input columns: Captains & Normal Players */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-        <RosterColumn
-          title="ক্যাপ্টেন তালিকা"
-          subtitle="প্রতি দলের নেতৃত্ব দেবেন (৪–১০ জন)"
-          placeholder="ক্যাপ্টেনের নাম লিখুন..."
-          items={captains}
-          onAdd={onAddCaptain}
-          onBulkAdd={onAddCaptainsBulk}
-          onRemove={onRemoveCaptain}
-          onRename={onUpdateCaptainName}
-        />
-        <RosterColumn
-          title="সাধারণ প্লেয়ার তালিকা"
-          subtitle="স্পিন ড্র-এর মাধ্যমে ক্যাপ্টেনের সাথে পেয়ার হবেন (৪–১০ জন)"
-          placeholder="প্লেয়ারের নাম লিখুন..."
-          items={players}
-          onAdd={onAddPlayer}
-          onBulkAdd={onAddPlayersBulk}
-          onRemove={onRemovePlayer}
-          onRename={onUpdatePlayerName}
-        />
-      </div>
+          {/* Two input columns: Captains & Normal Players */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+            <RosterColumn
+              title="ক্যাপ্টেন তালিকা"
+              subtitle="প্রতি দলের নেতৃত্ব দেবেন (৪–১০ জন)"
+              placeholder="ক্যাপ্টেনের নাম লিখুন..."
+              items={captains}
+              onAdd={onAddCaptain}
+              onBulkAdd={onAddCaptainsBulk}
+              onRemove={onRemoveCaptain}
+              onRename={onUpdateCaptainName}
+            />
+            <RosterColumn
+              title="সাধারণ প্লেয়ার তালিকা"
+              subtitle="স্পিন ড্র-এর মাধ্যমে ক্যাপ্টেনের সাথে পেয়ার হবেন (৪–১০ জন)"
+              placeholder="প্লেয়ারের নাম লিখুন..."
+              items={players}
+              onAdd={onAddPlayer}
+              onBulkAdd={onAddPlayersBulk}
+              onRemove={onRemovePlayer}
+              onRename={onUpdatePlayerName}
+            />
+          </div>
+        </>
+      )}
 
       {/* Drawn & Manually Created Teams */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-500/20 pb-3">
           <div>
-            <h3 className="text-xl font-bold text-white">তৈরি হওয়া দলসমূহ</h3>
-            <p className="text-xs text-purple-300/70 mt-0.5">
-              {swapSourceId
-                ? 'এখন অন্য আরেকটি দলে ক্লিক করে পার্টনার অদলবদল করুন।'
-                : 'যেকোনো দলের প্লেয়ার, নাম ও গ্রুপ এডিট করুন, পার্টনার অদলবদল করুন অথবা নতুন দল যোগ করুন।'}
-            </p>
+            <h3 className="text-lg font-bold text-white">
+              {t('তৈরি হওয়া দলসমূহ', 'Tournament Teams')}
+            </h3>
+            {isAdmin && swapSourceId && (
+              <p className="text-xs text-purple-300/80 mt-0.5">
+                {t('পার্টনার অদলবদল করতে অন্য একটি দলে ক্লিক করুন।', 'Click another team to swap partners.')}
+              </p>
+            )}
           </div>
           {teams.length > 0 && (
             <div className="flex items-center gap-3">
-              {swapSourceId && (
+              {isAdmin && swapSourceId && (
                 <button
                   type="button"
                   onClick={() => setSwapSourceId(null)}
                   className="text-xs text-purple-300 hover:text-white underline cursor-pointer"
                 >
-                  অদলবদল বাতিল
+                  {t('অদলবদল বাতিল', 'Cancel swap')}
                 </button>
               )}
               <button
                 type="button"
                 onClick={onNavigateToGroups}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-200 hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-purple-200 hover:text-white cursor-pointer"
               >
-                গ্রুপ ও শিডিউল সাজান
+                {isAdmin ? t('গ্রুপ সাজান', 'Manage Groups') : t('গ্রুপ দেখুন', 'View Groups')}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -616,9 +640,11 @@ export const DrawView: React.FC<DrawViewProps> = ({
 
         {teams.length === 0 ? (
           <div className="court-panel-subtle rounded-2xl p-10 text-center">
-            <RefreshCw className="w-8 h-8 text-purple-400/50 mx-auto mb-3" />
+            <RefreshCw className="w-7 h-7 text-purple-400/50 mx-auto mb-2" />
             <p className="text-sm text-purple-200/75">
-              এখনো কোনো দল তৈরি হয়নি। “স্পিন ড্র শুরু করুন” অথবা “ম্যানুয়াল দল যোগ” বাটনে চাপ দিন।
+              {isAdmin
+                ? t('এখনো কোনো দল তৈরি হয়নি।', 'No teams created yet.')
+                : t('এখনো কোনো দল ঘোষণা করা হয়নি।', 'No teams announced yet.')}
             </p>
           </div>
         ) : (
@@ -655,7 +681,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                         {team.groupId ? groupNameMap.get(team.groupId) ?? 'গ্রুপহীন' : 'গ্রুপহীন'}
                       </span>
                     </div>
-                    {!isEditing && (
+                    {isAdmin && !isEditing && (
                       <div className="flex items-center gap-0.5">
                         <button
                           type="button"
@@ -701,7 +727,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                     )}
                   </div>
 
-                  {isEditing ? (
+                  {isAdmin && isEditing ? (
                     <div className="space-y-2.5" onClick={(e) => e.stopPropagation()}>
                       <label className="block text-[11px] text-purple-300">
                         ক্যাপ্টেন
@@ -766,15 +792,15 @@ export const DrawView: React.FC<DrawViewProps> = ({
                   ) : (
                     <>
                       <div className="text-base font-bold text-white mb-2 truncate">{team.name}</div>
-                      <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-purple-500/15 text-xs">
-                        <div className="min-w-0">
-                          <div className="text-purple-300/65 mb-0.5">ক্যাপ্টেন</div>
-                          <div className="text-purple-50 font-semibold truncate">{team.captainName}</div>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-purple-300/65 mb-0.5">পার্টনার</div>
-                          <div className="text-purple-100 font-medium truncate">{team.playerName}</div>
-                        </div>
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-purple-500/15 text-xs">
+                        <span className="text-purple-100 truncate">
+                          <span className="text-purple-300/65">{t('ক্যাপ্টেন:', 'C:')}</span>{' '}
+                          <strong className="font-semibold text-white">{team.captainName}</strong>
+                        </span>
+                        <span className="text-purple-200 truncate">
+                          <span className="text-purple-300/65">{t('পার্টনার:', 'P:')}</span>{' '}
+                          {team.playerName}
+                        </span>
                       </div>
                     </>
                   )}

@@ -73,6 +73,7 @@ export interface TournamentSettings {
   tagline: string;
   defaultDeuceRule: boolean;
   showPartnerInPoster: boolean;
+  defaultMatchTime?: string; // HH:MM 24h format, defaults to '21:00' (9:00 PM)
 }
 
 export interface TournamentState {

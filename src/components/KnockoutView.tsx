@@ -17,11 +17,13 @@ import {
   type ChampionJourneyStep,
   type GeneratedPoster,
 } from '../utils/exportImage';
+import { useLanguage } from '../context/LanguageContext';
 import { computeGroupStandings, toBanglaNum } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { ScoreModal } from './ScoreModal';
 
 interface KnockoutViewProps {
+  isAdmin: boolean;
   settings: TournamentSettings;
   groups: Group[];
   teams: Team[];
@@ -55,6 +57,7 @@ const FORMAT_OPTIONS: Array<{ id: KnockoutFormat; label: string; desc: string }>
 ];
 
 export const KnockoutView: React.FC<KnockoutViewProps> = ({
+  isAdmin,
   settings,
   groups,
   teams,
@@ -68,6 +71,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   onResetScores,
   onPreviewPoster,
 }) => {
+  const { t, num } = useLanguage();
   const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
 
@@ -436,18 +440,20 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 <Download className="w-4 h-4" />
               </button>
             )}
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={() => setActiveSlot(slot)}
-              className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap cursor-pointer min-h-[38px]"
-            >
-              {data.completed ? 'স্কোর এডিট' : 'স্কোর দিন'}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={() => setActiveSlot(slot)}
+                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap cursor-pointer min-h-[38px]"
+              >
+                {data.completed ? 'স্কোর এডিট' : 'স্কোর দিন'}
+              </button>
+            )}
           </div>
         </div>
 
-        {knockout.format === 'custom' ? (
+        {isAdmin && knockout.format === 'custom' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-[11px] text-purple-300 space-y-1">
               <span>দল ১</span>
@@ -552,54 +558,57 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      {/* Simple Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-500/20 pb-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            সেমিফাইনাল ও ফাইনাল
+            {t('নকআউট পর্ব', 'Knockout Stage')}
           </h2>
-          <p className="text-sm text-purple-200/75 mt-1">
-            প্রতি গ্রুপের টপ ২ দল স্বয়ংক্রিয়ভাবে সেমিফাইনালে উঠবে — সেমিফাইনাল, ফাইনাল ও ব্র্যাকেটের আলাদা ছবি ডাউনলোড করতে পারবেন।
+          <p className="text-xs sm:text-sm text-purple-300/80 mt-1">
+            {t(
+              'প্রতি গ্রুপের শীর্ষ ২ দল সেমিফাইনালে উঠবে।',
+              'Top 2 teams from each group advance to the semifinals.'
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {(knockout.sf1.completed || knockout.sf2.completed || knockout.final.completed) && (
+          {isAdmin && (knockout.sf1.completed || knockout.sf2.completed || knockout.final.completed) && (
             <button
               type="button"
               onClick={onResetScores}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs text-purple-100 cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs text-purple-100 cursor-pointer min-h-[38px]"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              রিসেট
+              {t('রিসেট', 'Reset')}
             </button>
           )}
           <button
             type="button"
             disabled={exportingKey === 'semis'}
             onClick={handleDownloadSemisDay}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs font-medium text-purple-100 cursor-pointer min-h-[40px] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3 py-2 text-xs font-medium text-purple-100 cursor-pointer min-h-[38px] whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5 text-purple-300" />
-            সেমিফাইনাল ছবি
+            {t('সেমি ছবি', 'Semis PNG')}
           </button>
           <button
             type="button"
             disabled={exportingKey === 'finalday'}
             onClick={handleDownloadFinalDay}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-2 text-xs font-medium text-amber-200 cursor-pointer min-h-[40px] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-2 text-xs font-medium text-amber-200 cursor-pointer min-h-[38px] whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            ফাইনাল ছবি
+            {t('ফাইনাল ছবি', 'Final PNG')}
           </button>
           <button
             type="button"
             disabled={exportingKey === 'bracket'}
             onClick={handleDownloadBracket}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer min-h-[40px] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer min-h-[38px] whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            ব্র্যাকেট ছবি
+            {t('ব্র্যাকেট', 'Bracket')}
           </button>
         </div>
       </div>
@@ -734,66 +743,68 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         </section>
       )}
 
-      {/* Format Switcher & Group Source Selector */}
-      <div className="court-panel-subtle rounded-2xl p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B0714] border border-purple-500/20 overflow-x-auto max-w-full">
-            {FORMAT_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onSetFormat(opt.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  knockout.format === opt.id
-                    ? 'bg-purple-600 text-white'
-                    : 'text-purple-200/75 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+      {isAdmin && (
+        <div className="court-panel-subtle rounded-2xl p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B0714] border border-purple-500/20 overflow-x-auto max-w-full">
+              {FORMAT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onSetFormat(opt.id)}
+                  className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    knockout.format === opt.id
+                      ? 'bg-purple-600 text-white'
+                      : 'text-purple-200/75 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
-          {knockout.format !== 'custom' && sortedGroups.length >= 2 && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-purple-200">
-              <span>গ্রুপ ১:</span>
-              <select
-                value={g1?.id ?? ''}
-                onChange={(e) => onSetGroups(e.target.value, g2?.id ?? '')}
-                className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
-              >
-                {sortedGroups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-              <span>গ্রুপ ২:</span>
-              <select
-                value={g2?.id ?? ''}
-                onChange={(e) => onSetGroups(g1?.id ?? '', e.target.value)}
-                className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
-              >
-                {sortedGroups
-                  .filter((g) => g.id !== g1?.id)
-                  .map((g) => (
+            {knockout.format !== 'custom' && sortedGroups.length >= 2 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-purple-200">
+                <span>গ্রুপ ১:</span>
+                <select
+                  value={g1?.id ?? ''}
+                  onChange={(e) => onSetGroups(e.target.value, g2?.id ?? '')}
+                  className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {sortedGroups.map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.name}
                     </option>
                   ))}
-              </select>
-            </div>
-          )}
+                </select>
+                <span>গ্রুপ ২:</span>
+                <select
+                  value={g2?.id ?? ''}
+                  onChange={(e) => onSetGroups(g1?.id ?? '', e.target.value)}
+                  className="rounded-lg bg-[#0B0714] border border-purple-500/30 px-2.5 py-1.5 text-xs text-white"
+                >
+                  {sortedGroups
+                    .filter((g) => g.id !== g1?.id)
+                    .map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
         </div>
-        <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
-      </div>
+      )}
 
       {/* Group Stage Incomplete Warning Banner */}
       {groupsLocked && (
-        <div className="court-panel-subtle rounded-2xl border-amber-300/40 bg-amber-500/10 px-5 py-4 text-sm text-amber-200">
-          গ্রুপ স্টেজের সব খেলা শেষ না হওয়া পর্যন্ত নকআউট পর্বে কোনো টিমের নাম দেখানো হবে না। (
-          {g1?.name ?? 'গ্রুপ ১'}: {toBanglaNum(g1Progress.completed)}/{toBanglaNum(g1Progress.total)} সম্পন্ন ·{' '}
-          {g2?.name ?? 'গ্রুপ ২'}: {toBanglaNum(g2Progress.completed)}/{toBanglaNum(g2Progress.total)} সম্পন্ন)
+        <div className="court-panel-subtle rounded-2xl border-amber-300/40 bg-amber-500/10 px-5 py-3.5 text-xs sm:text-sm text-amber-200">
+          {t(
+            `গ্রুপ স্টেজের সব খেলা শেষ না হওয়া পর্যন্ত নকআউট পর্বে টিম দেখাবে না (${g1?.name ?? 'গ্রুপ ১'}: ${num(g1Progress.completed)}/${num(g1Progress.total)} · ${g2?.name ?? 'গ্রুপ ২'}: ${num(g2Progress.completed)}/${num(g2Progress.total)})।`,
+            `Knockout teams stay locked until all group matches finish (${g1?.name ?? 'Group 1'}: ${g1Progress.completed}/${g1Progress.total} · ${g2?.name ?? 'Group 2'}: ${g2Progress.completed}/${g2Progress.total}).`
+          )}
         </div>
       )}
 
@@ -835,7 +846,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         <div className="space-y-6">
           {renderSlotCard(
             'sf1',
-            'সেমিফাইনাল – ১',
+            t('সেমিফাইনাল – ১', 'Semifinal 1'),
             sf1Resolved.a,
             sf1Resolved.b,
             sf1Resolved.labelA,
@@ -843,7 +854,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           )}
           {renderSlotCard(
             'sf2',
-            'সেমিফাইনাল – ২',
+            t('সেমিফাইনাল – ২', 'Semifinal 2'),
             sf2Resolved.a,
             sf2Resolved.b,
             sf2Resolved.labelA,
@@ -854,18 +865,18 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         <div>
           {renderSlotCard(
             'final',
-            'ফাইনাল (GRAND FINAL)',
+            t('গ্র্যান্ড ফাইনাল', 'Grand Final'),
             finalResolved.a,
             finalResolved.b,
-            'সেমিফাইনাল ১ বিজয়ী',
-            'সেমিফাইনাল ২ বিজয়ী',
+            t('সেমিফাইনাল ১ বিজয়ী', 'SF1 Winner'),
+            t('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner'),
             true
           )}
         </div>
       </div>
 
       {/* Score Modal for Knockout matches */}
-      {activeSlot && activeData && activeTeams?.a && activeTeams?.b && (
+      {isAdmin && activeSlot && activeData && activeTeams?.a && activeTeams?.b && (
         <ScoreModal
           settings={settings}
           stageType={activeSlot === 'final' ? 'ফাইনাল' : 'সেমিফাইনাল'}

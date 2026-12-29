@@ -695,6 +695,295 @@ html[data-theme="sunset"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
   box-shadow: 0 8px 24px -8px rgba(217, 119, 6, 0.28) !important;
 }
 
+/* =========================================================
+   THEME 5: Crimson Night (ক্রিমসন নাইট — High Energy Wine & Rose)
+   ========================================================= */
+:root[data-theme="crimson"] {
+  color-scheme: dark;
+  --color-court-void: #0d0508;
+  --color-court-surface: #18090e;
+  --color-court-elevated: #240e16;
+  --color-court-hover: #32131f;
+  --color-court-border: rgba(244, 63, 94, 0.28);
+  --color-court-accent: #e11d48;
+  --color-court-lavender: #fb7185;
+  --color-court-ice: #ffe4e6;
+  --art-feather-start: #fff1f2;
+  --art-feather-mid: #fb7185;
+  --art-feather-end: #e11d48;
+  --art-cork-start: #ffe4e6;
+  --art-cork-end: #f43f5e;
+  --art-stitch: #881337;
+  --art-band: #be123c;
+  --art-net-start: #fb7185;
+  --art-net-end: #e11d48;
+}
+
+html[data-theme="crimson"] {
+  background-color: #0d0508;
+  color: #fff1f2;
+  --color-purple-50: #fff1f2;
+  --color-purple-100: #ffe4e6;
+  --color-purple-200: #fecdd3;
+  --color-purple-300: #fda4af;
+  --color-purple-400: #fb7185;
+  --color-purple-500: #f43f5e;
+  --color-purple-600: #e11d48;
+  --color-purple-700: #be123c;
+  --color-purple-800: #9f1239;
+  --color-purple-900: #881337;
+  --color-purple-950: #4c0519;
+  --color-fuchsia-400: #f472b6;
+  --color-fuchsia-500: #ec4899;
+  --color-fuchsia-600: #db2777;
+}
+
+html[data-theme="crimson"] body {
+  background-color: #0d0508;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% 0%, rgba(225, 29, 72, 0.22), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(244, 114, 182, 0.14), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(136, 19, 55, 0.26), transparent 65%);
+}
+
+html[data-theme="crimson"] .hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(225, 29, 72, 0.28), transparent 46%),
+    radial-gradient(circle at 8% 85%, rgba(190, 18, 60, 0.2), transparent 50%);
+}
+
+html[data-theme="crimson"] .poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(225, 29, 72, 0.3), transparent 38%),
+    radial-gradient(circle at 92% 14%, rgba(244, 63, 94, 0.22), transparent 35%),
+    radial-gradient(circle at 50% 98%, rgba(136, 19, 55, 0.34), transparent 46%);
+}
+
+html[data-theme="crimson"] .court-panel {
+  background: linear-gradient(180deg, rgba(28, 10, 17, 0.94) 0%, rgba(14, 5, 9, 0.97) 100%) !important;
+  border-color: rgba(244, 63, 94, 0.28) !important;
+}
+
+html[data-theme="crimson"] .court-panel-subtle {
+  background: rgba(24, 9, 14, 0.88) !important;
+  border-color: rgba(244, 63, 94, 0.2) !important;
+}
+
+html[data-theme="crimson"] [class*="bg-[#07050D"],
+html[data-theme="crimson"] [class*="bg-[#06030B"],
+html[data-theme="crimson"] [class*="bg-[#0C0716"],
+html[data-theme="crimson"] [class*="bg-[#0C0717"],
+html[data-theme="crimson"] [class*="bg-[#0A0614"],
+html[data-theme="crimson"] [class*="bg-[#090512"] {
+  background-color: rgba(14, 5, 9, 0.94) !important;
+}
+html[data-theme="crimson"] [class*="bg-[#0B0714"],
+html[data-theme="crimson"] [class*="bg-[#0D0818"],
+html[data-theme="crimson"] [class*="bg-[#0D0718"],
+html[data-theme="crimson"] [class*="bg-[#100B1B"],
+html[data-theme="crimson"] [class*="bg-[#100A1E"] {
+  background-color: #19090f !important;
+}
+html[data-theme="crimson"] [class*="bg-[#120B21"],
+html[data-theme="crimson"] [class*="bg-[#120A22"],
+html[data-theme="crimson"] [class*="bg-[#120A21"],
+html[data-theme="crimson"] [class*="bg-[#130C22"],
+html[data-theme="crimson"] [class*="bg-[#140D24"],
+html[data-theme="crimson"] [class*="bg-[#160F26"],
+html[data-theme="crimson"] [class*="bg-[#160D28"] {
+  background-color: #250d16 !important;
+}
+html[data-theme="crimson"] [class*="text-[#E9D5FF]"] { color: #ffe4e6 !important; }
+html[data-theme="crimson"] [class*="text-[#D8B4FE]"],
+html[data-theme="crimson"] [class*="text-[#C084FC]"],
+html[data-theme="crimson"] [class*="text-[#A78BFA]"] { color: #fda4af !important; }
+html[data-theme="crimson"] [class*="from-[#9333EA]"] { --tw-gradient-from: #e11d48 !important; }
+html[data-theme="crimson"] [class*="via-[#A855F7]"] { --tw-gradient-via: #f43f5e !important; }
+html[data-theme="crimson"] [class*="to-[#9333EA]"] { --tw-gradient-to: #e11d48 !important; }
+html[data-theme="crimson"] [class*="from-[#581C87]"],
+html[data-theme="crimson"] [class*="from-[#6B21A8]"] { --tw-gradient-from: #9f1239 !important; }
+html[data-theme="crimson"] [class*="via-[#7E22CE]"] { --tw-gradient-via: #e11d48 !important; }
+html[data-theme="crimson"] [class*="to-[#7E22CE]"],
+html[data-theme="crimson"] [class*="to-[#6B21A8]"],
+html[data-theme="crimson"] [class*="to-[#581C87]"],
+html[data-theme="crimson"] [class*="to-[#3B0764]"] { --tw-gradient-to: #881337 !important; }
+html[data-theme="crimson"] [class*="from-[#0D0818]"] { --tw-gradient-from: #220b14 !important; }
+html[data-theme="crimson"] [class*="from-[#2E1065]"] { --tw-gradient-from: #881337 !important; }
+html[data-theme="crimson"] [class*="to-[#0B0714]"] { --tw-gradient-to: #19090f !important; }
+html[data-theme="crimson"] [class*="shadow-[0_0_"] {
+  box-shadow: 0 12px 36px -10px rgba(225, 29, 72, 0.34) !important;
+}
+html[data-theme="crimson"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
+  box-shadow: 0 8px 24px -8px rgba(190, 18, 60, 0.28) !important;
+}
+
+/* =========================================================
+   THEME 6: Midnight Ocean (মিডনাইট ওশান — Deep Navy & Electric Cyan)
+   ========================================================= */
+:root[data-theme="ocean"] {
+  color-scheme: dark;
+  --color-court-void: #040b16;
+  --color-court-surface: #081426;
+  --color-court-elevated: #0e1f38;
+  --color-court-hover: #142c4d;
+  --color-court-border: rgba(6, 182, 212, 0.28);
+  --color-court-accent: #06b6d4;
+  --color-court-lavender: #22d3ee;
+  --color-court-ice: #cffafe;
+  --art-feather-start: #ecfeff;
+  --art-feather-mid: #22d3ee;
+  --art-feather-end: #0891b2;
+  --art-cork-start: #cffafe;
+  --art-cork-end: #06b6d4;
+  --art-stitch: #155e75;
+  --art-band: #0e7490;
+  --art-net-start: #22d3ee;
+  --art-net-end: #0284c7;
+}
+
+html[data-theme="ocean"] {
+  background-color: #040b16;
+  color: #ecfeff;
+  --color-purple-50: #ecfeff;
+  --color-purple-100: #cffafe;
+  --color-purple-200: #a5f3fc;
+  --color-purple-300: #67e8f9;
+  --color-purple-400: #22d3ee;
+  --color-purple-500: #06b6d4;
+  --color-purple-600: #0891b2;
+  --color-purple-700: #0e7490;
+  --color-purple-800: #155e75;
+  --color-purple-900: #164e63;
+  --color-purple-950: #083344;
+  --color-fuchsia-400: #38bdf8;
+  --color-fuchsia-500: #0ea5e9;
+  --color-fuchsia-600: #0284c7;
+}
+
+html[data-theme="ocean"] body {
+  background-color: #040b16;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% 0%, rgba(6, 182, 212, 0.22), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(56, 189, 248, 0.16), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(14, 116, 144, 0.24), transparent 65%);
+}
+
+html[data-theme="ocean"] .hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(6, 182, 212, 0.28), transparent 46%),
+    radial-gradient(circle at 8% 85%, rgba(2, 132, 199, 0.22), transparent 50%);
+}
+
+html[data-theme="ocean"] .poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(6, 182, 212, 0.3), transparent 38%),
+    radial-gradient(circle at 92% 14%, rgba(56, 189, 248, 0.22), transparent 35%),
+    radial-gradient(circle at 50% 98%, rgba(22, 78, 99, 0.36), transparent 46%);
+}
+
+html[data-theme="ocean"] .court-panel {
+  background: linear-gradient(180deg, rgba(10, 24, 44, 0.94) 0%, rgba(5, 13, 25, 0.97) 100%) !important;
+  border-color: rgba(6, 182, 212, 0.28) !important;
+}
+
+html[data-theme="ocean"] .court-panel-subtle {
+  background: rgba(8, 20, 38, 0.88) !important;
+  border-color: rgba(6, 182, 212, 0.2) !important;
+}
+
+html[data-theme="ocean"] [class*="bg-[#07050D"],
+html[data-theme="ocean"] [class*="bg-[#06030B"],
+html[data-theme="ocean"] [class*="bg-[#0C0716"],
+html[data-theme="ocean"] [class*="bg-[#0C0717"],
+html[data-theme="ocean"] [class*="bg-[#0A0614"],
+html[data-theme="ocean"] [class*="bg-[#090512"] {
+  background-color: rgba(5, 12, 24, 0.94) !important;
+}
+html[data-theme="ocean"] [class*="bg-[#0B0714"],
+html[data-theme="ocean"] [class*="bg-[#0D0818"],
+html[data-theme="ocean"] [class*="bg-[#0D0718"],
+html[data-theme="ocean"] [class*="bg-[#100B1B"],
+html[data-theme="ocean"] [class*="bg-[#100A1E"] {
+  background-color: #09172a !important;
+}
+html[data-theme="ocean"] [class*="bg-[#120B21"],
+html[data-theme="ocean"] [class*="bg-[#120A22"],
+html[data-theme="ocean"] [class*="bg-[#120A21"],
+html[data-theme="ocean"] [class*="bg-[#130C22"],
+html[data-theme="ocean"] [class*="bg-[#140D24"],
+html[data-theme="ocean"] [class*="bg-[#160F26"],
+html[data-theme="ocean"] [class*="bg-[#160D28"] {
+  background-color: #0e223d !important;
+}
+html[data-theme="ocean"] [class*="text-[#E9D5FF]"] { color: #cffafe !important; }
+html[data-theme="ocean"] [class*="text-[#D8B4FE]"],
+html[data-theme="ocean"] [class*="text-[#C084FC]"],
+html[data-theme="ocean"] [class*="text-[#A78BFA]"] { color: #67e8f9 !important; }
+html[data-theme="ocean"] [class*="from-[#9333EA]"] { --tw-gradient-from: #0891b2 !important; }
+html[data-theme="ocean"] [class*="via-[#A855F7]"] { --tw-gradient-via: #06b6d4 !important; }
+html[data-theme="ocean"] [class*="to-[#9333EA]"] { --tw-gradient-to: #0284c7 !important; }
+html[data-theme="ocean"] [class*="from-[#581C87]"],
+html[data-theme="ocean"] [class*="from-[#6B21A8]"] { --tw-gradient-from: #155e75 !important; }
+html[data-theme="ocean"] [class*="via-[#7E22CE]"] { --tw-gradient-via: #0891b2 !important; }
+html[data-theme="ocean"] [class*="to-[#7E22CE]"],
+html[data-theme="ocean"] [class*="to-[#6B21A8]"],
+html[data-theme="ocean"] [class*="to-[#581C87]"],
+html[data-theme="ocean"] [class*="to-[#3B0764]"] { --tw-gradient-to: #0c4a6e !important; }
+html[data-theme="ocean"] [class*="from-[#0D0818]"] { --tw-gradient-from: #0c1f38 !important; }
+html[data-theme="ocean"] [class*="from-[#2E1065]"] { --tw-gradient-from: #164e63 !important; }
+html[data-theme="ocean"] [class*="to-[#0B0714]"] { --tw-gradient-to: #09172a !important; }
+html[data-theme="ocean"] [class*="shadow-[0_0_"] {
+  box-shadow: 0 12px 36px -10px rgba(6, 182, 212, 0.34) !important;
+}
+html[data-theme="ocean"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
+  box-shadow: 0 8px 24px -8px rgba(8, 145, 178, 0.28) !important;
+}
+
+@keyframes emblem-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%, 100% {
+    transform: translateX(280%) skewX(-22deg);
+  }
+}
+
+@keyframes emblem-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+.emblem-sheen-sweep {
+  pointer-events: none;
+  position: absolute;
+  inset: -40% auto -40% 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  animation: emblem-sheen 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.emblem-premium:hover .emblem-sheen-sweep {
+  animation-duration: 1.6s;
+}
+
+.emblem-crest-float {
+  animation: emblem-float 3.6s ease-in-out infinite;
+}
+
+/* Preserve crisp light typography inside gradient emblems/badges even in sky theme */
+html[data-theme="sky"] .emblem-premium {
+  color: inherit;
+}
+
 @media print {
   html[data-theme="sky"] body {
     background: #ffffff !important;
@@ -709,7 +998,9 @@ html[data-theme="sunset"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
   .animate-pointer-tick,
   .animate-confetti,
   .animate-drawer-slide-in,
-  .animate-backdrop-fade {
+  .animate-backdrop-fade,
+  .emblem-sheen-sweep,
+  .emblem-crest-float {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

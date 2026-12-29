@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "ClubInfo": {
+      "title": "ClubInfo",
+      "description": "Public club chronicle metadata and hero copy for Court Legacy.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 100 },
+        "foundedYear": { "type": "integer", "minimum": 1900, "maximum": 2100 },
+        "currentSeason": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "heroTitle": { "type": "string", "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "introText": { "type": "string", "maxLength": 1500 },
+        "courtLocation": { "type": "string", "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "foundedYear",
+        "currentSeason",
+        "heroTitle",
+        "heroSubtitle",
+        "introText",
+        "courtLocation",
+        "tagline",
+        "updatedAt"
+      ]
+    },
+    "LegacyMemory": {
+      "title": "LegacyMemory",
+      "description": "Blog post or yearly memory published on the Home feed.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "integer", "minimum": 1900, "maximum": 2100 },
+        "season": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "dateLabel": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "story": { "type": "string", "maxLength": 8000 },
+        "highlight": { "type": "string", "maxLength": 200 },
+        "imageKey": { "type": "string", "enum": ["hero", "smash", "trophy"] },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "year",
+        "season",
+        "dateLabel",
+        "title",
+        "summary",
+        "story",
+        "highlight",
+        "imageKey",
+        "imageUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LegacyPlayer": {
+      "title": "LegacyPlayer",
+      "description": "Public club player directory profile with image URL and career stats.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 140 },
+        "joinedSeason": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "seasonsPlayed": { "type": "array", "items": { "type": "integer" } },
+        "titles": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "runnersUp": { "type": "integer", "minimum": 0, "maximum": 500 },
+        "favoriteShot": { "type": "string", "maxLength": 140 },
+        "bio": { "type": "string", "maxLength": 2000 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "joinedSeason",
+        "seasonsPlayed",
+        "titles",
+        "runnersUp",
+        "favoriteShot",
+        "bio",
+        "photoUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArchivedTournament": {
+      "title": "ArchivedTournament",
+      "description": "Past tournament record with winner, runner-up, participants, and standings snapshot.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "year": { "type": "integer", "minimum": 1900, "maximum": 2100 },
+        "season": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "dateRange": { "type": "string", "maxLength": 160 },
+        "champion": { "type": "string", "maxLength": 200 },
+        "runnerUp": { "type": "string", "maxLength": 200 },
+        "finalScore": { "type": "string", "maxLength": 80 },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "imageKey": { "type": "string", "enum": ["hero", "smash", "trophy"] },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "table": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "year",
+        "season",
+        "dateRange",
+        "champion",
+        "runnerUp",
+        "finalScore",
+        "participants",
+        "notes",
+        "imageKey",
+        "imageUrl",
+        "table",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LiveTournament": {
+      "title": "LiveTournament",
+      "description": "Single live tournament state document synced in real time to all viewers.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer" },
+        "settings": { "type": "object" },
+        "captains": { "type": "array", "items": { "type": "object" } },
+        "players": { "type": "array", "items": { "type": "object" } },
+        "teams": { "type": "array", "items": { "type": "object" } },
+        "groups": { "type": "array", "items": { "type": "object" } },
+        "matches": { "type": "array", "items": { "type": "object" } },
+        "knockout": { "type": "object" },
+        "lastDrawAt": { "type": ["integer", "null"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "version",
+        "settings",
+        "captains",
+        "players",
+        "teams",
+        "groups",
+        "matches",
+        "knockout",
+        "lastDrawAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerAccount": {
+      "title": "PlayerAccount",
+      "description": "Private player authentication profile requiring admin approval before active access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 25 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "favoriteShot": { "type": "string", "maxLength": 140 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "role": { "type": "string", "enum": ["player"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "phone",
+        "displayName",
+        "photoUrl",
+        "favoriteShot",
+        "bio",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/club/{clubId}": {
+      "schema": { "$ref": "#/entities/ClubInfo" },
+      "description": "Public club metadata (doc id: main). Admin-only write."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/LegacyMemory" },
+      "description": "Public blog posts and yearly memories. Admin-only write."
+    },
+    "/legacyPlayers/{playerId}": {
+      "schema": { "$ref": "#/entities/LegacyPlayer" },
+      "description": "Public club player archive with photo URLs. Admin-only write."
+    },
+    "/tournamentsHistory/{tourId}": {
+      "schema": { "$ref": "#/entities/ArchivedTournament" },
+      "description": "Public archived tournament history records. Admin-only write."
+    },
+    "/liveTournament/{docId}": {
+      "schema": { "$ref": "#/entities/LiveTournament" },
+      "description": "Public live tournament state (doc id: current) for real-time viewer sync. Admin-only write."
+    },
+    "/playerAccounts/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerAccount" },
+      "description": "PII-protected player accounts with admin approval status."
+    }
+  }
+}

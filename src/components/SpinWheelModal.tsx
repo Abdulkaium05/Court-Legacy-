@@ -66,6 +66,26 @@ const THEME_WHEEL_PALETTES: Record<
     halo: 'radial-gradient(circle,rgba(245,158,11,0.45) 0%,rgba(234,88,12,0.14) 58%,transparent 72%)',
     titleDropShadow: 'drop-shadow(0 4px 16px rgba(245,158,11,0.55))',
   },
+  crimson: {
+    slices: ['#9F1239', '#250A14', '#E11D48', '#4C0519', '#BE123C', '#18060D'],
+    confetti: ['#FB7185', '#FFE4E6', '#E11D48', '#FCD34D', '#FFFFFF', '#F472B6'],
+    rimBg: '#16060C',
+    rimStroke: '#FDA4AF',
+    sliceStroke: 'rgba(255,228,230,0.32)',
+    pointerStroke: '#4C0519',
+    halo: 'radial-gradient(circle,rgba(225,29,72,0.45) 0%,rgba(190,18,60,0.14) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(225,29,72,0.55))',
+  },
+  ocean: {
+    slices: ['#0E7490', '#061426', '#06B6D4', '#083344', '#0284C7', '#040E1C'],
+    confetti: ['#22D3EE', '#CFFAFE', '#06B6D4', '#38BDF8', '#FFFFFF', '#67E8F9'],
+    rimBg: '#040E1C',
+    rimStroke: '#67E8F9',
+    sliceStroke: 'rgba(207,250,254,0.32)',
+    pointerStroke: '#083344',
+    halo: 'radial-gradient(circle,rgba(6,182,212,0.45) 0%,rgba(2,132,199,0.14) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(6,182,212,0.55))',
+  },
 };
 
 export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
@@ -84,7 +104,9 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   const activeTheme = useMemo<AppTheme>(() => {
     if (typeof document === 'undefined') return 'dark';
     const val = document.documentElement.getAttribute('data-theme');
-    return val === 'sky' || val === 'emerald' || val === 'sunset' ? val : 'dark';
+    return val === 'sky' || val === 'emerald' || val === 'sunset' || val === 'crimson' || val === 'ocean'
+      ? val
+      : 'dark';
   }, []);
   const wheelPalette = THEME_WHEEL_PALETTES[activeTheme];
 

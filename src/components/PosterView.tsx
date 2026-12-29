@@ -4,6 +4,7 @@ import type { Group, Match, Team, TournamentSettings } from '../types';
 import { CourtNetSilhouette, ShuttlecockArt, VsShield } from './BadmintonArt';
 
 interface PosterViewProps {
+  isAdmin: boolean;
   settings: TournamentSettings;
   groups: Group[];
   teams: Team[];
@@ -12,6 +13,7 @@ interface PosterViewProps {
 }
 
 export const PosterView: React.FC<PosterViewProps> = ({
+  isAdmin,
   settings,
   groups,
   teams,
@@ -48,25 +50,27 @@ export const PosterView: React.FC<PosterViewProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateSettings({ showPartnerInPoster: !settings.showPartnerInPoster })
-              }
-              className="inline-flex items-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-sm text-purple-100 cursor-pointer min-h-[42px]"
-            >
-              {settings.showPartnerInPoster ? (
-                <>
-                  <EyeOff className="w-4 h-4 text-purple-300" />
-                  শুধু ক্যাপ্টেন নাম
-                </>
-              ) : (
-                <>
-                  <Eye className="w-4 h-4 text-purple-300" />
-                  পার্টনারসহ দেখান
-                </>
-              )}
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({ showPartnerInPoster: !settings.showPartnerInPoster })
+                }
+                className="inline-flex items-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-sm text-purple-100 cursor-pointer min-h-[42px]"
+              >
+                {settings.showPartnerInPoster ? (
+                  <>
+                    <EyeOff className="w-4 h-4 text-purple-300" />
+                    শুধু ক্যাপ্টেন নাম
+                  </>
+                ) : (
+                  <>
+                    <Eye className="w-4 h-4 text-purple-300" />
+                    পার্টনারসহ দেখান
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -78,16 +82,18 @@ export const PosterView: React.FC<PosterViewProps> = ({
           </div>
         </div>
 
-        <label className="block max-w-xl space-y-1.5 text-xs text-purple-200">
-          <span>টুর্নামেন্টের নাম (ছবি ও PDF-এর ওপরে দেখাবে)</span>
-          <input
-            type="text"
-            value={settings.title}
-            onChange={(e) => onUpdateSettings({ title: e.target.value })}
-            placeholder="যেমন: উইন্টার নাইট কাপ ২০২৬"
-            className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-4 py-2.5 text-sm font-medium text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400"
-          />
-        </label>
+        {isAdmin && (
+          <label className="block max-w-xl space-y-1.5 text-xs text-purple-200">
+            <span>টুর্নামেন্টের নাম (ছবি ও PDF-এর ওপরে দেখাবে)</span>
+            <input
+              type="text"
+              value={settings.title}
+              onChange={(e) => onUpdateSettings({ title: e.target.value })}
+              placeholder="যেমন: উইন্টার নাইট কাপ ২০২৬"
+              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-4 py-2.5 text-sm font-medium text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400"
+            />
+          </label>
+        )}
       </div>
 
       {/* Live Printable Poster Surface */}

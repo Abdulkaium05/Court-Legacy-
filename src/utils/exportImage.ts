@@ -377,13 +377,164 @@ const POSTER_PALETTES: Record<AppTheme, PosterPalette> = {
     stepFinalFill: '#F59E0B',
     connectorLine: 'rgba(252, 211, 77, 0.34)',
   },
+  crimson: {
+    bg: '#0D0508',
+    glow1: ['rgba(225, 29, 72, 0.32)', 'rgba(225, 29, 72, 0)'],
+    glow2: ['rgba(244, 114, 182, 0.22)', 'rgba(244, 114, 182, 0)'],
+    glow3: ['rgba(136, 19, 55, 0.36)', 'rgba(136, 19, 55, 0)'],
+    outerBorder: 'rgba(244, 63, 94, 0.38)',
+    titleColor: '#FFE4E6',
+    subtitleColor: '#FB7185',
+    dividerColor: 'rgba(253, 164, 175, 0.42)',
+    ribbonStart: '#9F1239',
+    ribbonMid: '#E11D48',
+    ribbonEnd: '#9F1239',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#F59E0B',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#FECDD3',
+    footerTagline: '#FB7185',
+    footerDate: 'rgba(254, 205, 211, 0.56)',
+    cardBg: 'rgba(24, 9, 14, 0.94)',
+    cardBorder: 'rgba(244, 63, 94, 0.42)',
+    cardDivider: 'rgba(244, 63, 94, 0.26)',
+    rowDivider: 'rgba(244, 63, 94, 0.14)',
+    rowHighlight: 'rgba(244, 63, 94, 0.14)',
+    pillBg: '#E11D48',
+    pillText: '#FFFFFF',
+    badgeBg: '#881337',
+    badgeSubText: 'rgba(255, 228, 230, 0.88)',
+    headerText: 'rgba(254, 205, 211, 0.92)',
+    mutedText: 'rgba(254, 205, 211, 0.72)',
+    primaryText: '#FFFFFF',
+    secondaryText: '#FFE4E6',
+    statNumText: '#E2E8F0',
+    winText: '#4ADE80',
+    winBg: 'rgba(16, 185, 129, 0.14)',
+    winBorder: 'rgba(52, 211, 153, 0.52)',
+    loseText: '#FDA4AF',
+    loseBg: 'rgba(244, 63, 94, 0.16)',
+    loseBorder: 'rgba(251, 113, 133, 0.5)',
+    goldText: '#FCD34D',
+    goldBg: 'rgba(251, 191, 36, 0.14)',
+    goldBorder: 'rgba(252, 211, 77, 0.65)',
+    goldSoftText: 'rgba(254, 243, 199, 0.86)',
+    neutralText: '#FDA4AF',
+    panelBg: 'rgba(16, 6, 10, 0.92)',
+    panelBorder: 'rgba(244, 63, 94, 0.30)',
+    vsBg: '#E11D48',
+    vsText: '#FFFFFF',
+    scorePillBg: '#4C0519',
+    scorePillBorder: 'rgba(251, 113, 133, 0.55)',
+    summaryBg: 'rgba(225, 29, 72, 0.22)',
+    summaryBorder: 'rgba(253, 164, 175, 0.36)',
+    summaryText: '#FFF1F2',
+    finalCardBg: 'rgba(76, 5, 25, 0.84)',
+    finalBadgeBg: '#92400E',
+    finalRowBg: 'rgba(245, 158, 11, 0.15)',
+    finalStepText: '#FDE68A',
+    rank1Bg: 'rgba(251, 191, 36, 0.10)',
+    rank2Bg: 'rgba(225, 29, 72, 0.12)',
+    rank3Bg: 'rgba(159, 18, 57, 0.10)',
+    bracketLine: 'rgba(251, 113, 133, 0.55)',
+    heroGradStart: 'rgba(180, 83, 9, 0.24)',
+    heroGradMid: 'rgba(245, 158, 11, 0.16)',
+    heroGradEnd: 'rgba(180, 83, 9, 0.24)',
+    statBoxBg: 'rgba(28, 10, 17, 0.92)',
+    statBoxBorder: 'rgba(244, 63, 94, 0.34)',
+    stepNumText: '#0D0508',
+    stepWinFill: '#10B981',
+    stepLoseFill: '#F43F5E',
+    stepFinalFill: '#F59E0B',
+    connectorLine: 'rgba(252, 211, 77, 0.34)',
+  },
+  ocean: {
+    bg: '#040B16',
+    glow1: ['rgba(6, 182, 212, 0.30)', 'rgba(6, 182, 212, 0)'],
+    glow2: ['rgba(56, 189, 248, 0.22)', 'rgba(56, 189, 248, 0)'],
+    glow3: ['rgba(14, 116, 144, 0.36)', 'rgba(14, 116, 144, 0)'],
+    outerBorder: 'rgba(6, 182, 212, 0.38)',
+    titleColor: '#CFFAFE',
+    subtitleColor: '#22D3EE',
+    dividerColor: 'rgba(103, 232, 249, 0.42)',
+    ribbonStart: '#155E75',
+    ribbonMid: '#06B6D4',
+    ribbonEnd: '#0284C7',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#F59E0B',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#A5F3FC',
+    footerTagline: '#22D3EE',
+    footerDate: 'rgba(165, 243, 252, 0.56)',
+    cardBg: 'rgba(9, 23, 42, 0.94)',
+    cardBorder: 'rgba(6, 182, 212, 0.42)',
+    cardDivider: 'rgba(6, 182, 212, 0.26)',
+    rowDivider: 'rgba(6, 182, 212, 0.14)',
+    rowHighlight: 'rgba(6, 182, 212, 0.14)',
+    pillBg: '#0891B2',
+    pillText: '#FFFFFF',
+    badgeBg: '#164E63',
+    badgeSubText: 'rgba(207, 250, 254, 0.88)',
+    headerText: 'rgba(165, 243, 252, 0.92)',
+    mutedText: 'rgba(165, 243, 252, 0.72)',
+    primaryText: '#FFFFFF',
+    secondaryText: '#CFFAFE',
+    statNumText: '#CBD5E1',
+    winText: '#4ADE80',
+    winBg: 'rgba(16, 185, 129, 0.14)',
+    winBorder: 'rgba(52, 211, 153, 0.52)',
+    loseText: '#FB7185',
+    loseBg: 'rgba(244, 63, 94, 0.12)',
+    loseBorder: 'rgba(251, 113, 133, 0.45)',
+    goldText: '#FCD34D',
+    goldBg: 'rgba(251, 191, 36, 0.14)',
+    goldBorder: 'rgba(252, 211, 77, 0.65)',
+    goldSoftText: 'rgba(254, 243, 199, 0.86)',
+    neutralText: '#67E8F9',
+    panelBg: 'rgba(6, 16, 30, 0.92)',
+    panelBorder: 'rgba(6, 182, 212, 0.30)',
+    vsBg: '#0891B2',
+    vsText: '#FFFFFF',
+    scorePillBg: '#083344',
+    scorePillBorder: 'rgba(34, 211, 238, 0.55)',
+    summaryBg: 'rgba(6, 182, 212, 0.20)',
+    summaryBorder: 'rgba(103, 232, 249, 0.36)',
+    summaryText: '#ECFEFF',
+    finalCardBg: 'rgba(8, 51, 68, 0.84)',
+    finalBadgeBg: '#92400E',
+    finalRowBg: 'rgba(245, 158, 11, 0.15)',
+    finalStepText: '#FDE68A',
+    rank1Bg: 'rgba(251, 191, 36, 0.10)',
+    rank2Bg: 'rgba(6, 182, 212, 0.12)',
+    rank3Bg: 'rgba(2, 132, 199, 0.10)',
+    bracketLine: 'rgba(34, 211, 238, 0.55)',
+    heroGradStart: 'rgba(180, 83, 9, 0.24)',
+    heroGradMid: 'rgba(245, 158, 11, 0.16)',
+    heroGradEnd: 'rgba(180, 83, 9, 0.24)',
+    statBoxBg: 'rgba(10, 26, 48, 0.92)',
+    statBoxBorder: 'rgba(6, 182, 212, 0.34)',
+    stepNumText: '#040B16',
+    stepWinFill: '#10B981',
+    stepLoseFill: '#F43F5E',
+    stepFinalFill: '#F59E0B',
+    connectorLine: 'rgba(252, 211, 77, 0.34)',
+  },
 };
 
 function getPosterPalette(override?: AppTheme): PosterPalette {
   if (override && POSTER_PALETTES[override]) return POSTER_PALETTES[override];
   if (typeof document !== 'undefined') {
     const attr = document.documentElement.getAttribute('data-theme');
-    if (attr === 'sky' || attr === 'emerald' || attr === 'sunset' || attr === 'dark') {
+    if (
+      attr === 'sky' ||
+      attr === 'emerald' ||
+      attr === 'sunset' ||
+      attr === 'crimson' ||
+      attr === 'ocean' ||
+      attr === 'dark'
+    ) {
       return POSTER_PALETTES[attr];
     }
   }
@@ -485,7 +636,7 @@ function drawPosterBackground(
   ctx.fillText(displayTitle, w / 2, 82, maxHeaderWidth);
 
   // Subtitle with dynamic side lines that never collide with text
-  const displaySubtitle = (settings.subtitle || '').trim() || 'Play • Compete • Win';
+  const displaySubtitle = (settings.subtitle || '').trim() || 'লড়াই · বন্ধুত্ব · গৌরব';
   fitDisplayText(ctx, displaySubtitle, 24, 15, Math.min(w - 220, 560), '600');
   ctx.fillStyle = palette.subtitleColor;
   const subMeasuredW = ctx.measureText(displaySubtitle).width;
@@ -542,7 +693,7 @@ function drawPosterFooter(
   settings: TournamentSettings,
   palette: PosterPalette
 ) {
-  const displayTagline = (settings.tagline || '').trim() || 'Small Court... Big Passion!';
+  const displayTagline = (settings.tagline || '').trim() || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = palette.footerTagline;

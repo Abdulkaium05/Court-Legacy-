@@ -7,7 +7,7 @@ export interface LegacyClubInfo {
   introText: string;
   courtLocation: string;
   tagline: string;
-  adminPassword: string; // Client-side mock password stored in localStorage
+  adminPassword?: string; // Deprecated local mock field, kept optional for legacy migration
 }
 
 export interface LegacyPlayer {
@@ -20,6 +20,8 @@ export interface LegacyPlayer {
   runnersUp: number;
   favoriteShot: string;
   bio: string;
+  photoUrl?: string; // Real photo via external image URL
+  badges?: string[]; // Optional admin-assigned special achievement badge IDs
 }
 
 export type MemoryImageKey = 'hero' | 'smash' | 'trophy';
@@ -34,6 +36,7 @@ export interface LegacyMemory {
   story: string;
   highlight: string;
   imageKey: MemoryImageKey;
+  imageUrl?: string; // Optional custom cover image URL
 }
 
 export interface ArchivedTableRow {
@@ -59,7 +62,24 @@ export interface ArchivedTournament {
   participants: string[];
   notes: string;
   imageKey: MemoryImageKey;
+  imageUrl?: string; // Optional custom cover image URL
   table: ArchivedTableRow[];
+}
+
+export type PlayerAccountStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PlayerAccount {
+  uid: string;
+  email: string;
+  phone?: string;
+  displayName: string;
+  photoUrl: string;
+  favoriteShot: string;
+  bio: string;
+  role: 'player';
+  status: PlayerAccountStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface LegacyState {

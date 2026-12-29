@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { createDefaultKnockout, createEmptyTournament, createSeedTournament } from '../data/seed';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   Group,
   KnockoutFormat,
@@ -14,6 +16,25 @@ import type {
 import { generateRoundRobinSchedule, uid } from '../utils/tournament';
 
 const STORAGE_KEY = 'badminton_tournament_state_v1';
+
+/** Recursively removes object properties with `undefined` values so Firestore writes never fail. */
+function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (val !== undefined) {
+        out[key] = stripUndefined(val);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
 
 function normalizeKnockout(raw: Partial<KnockoutState> | undefined, groups: Group[]): KnockoutState {
   const def = createDefaultKnockout(groups[0]?.id ?? null, groups[1]?.id ?? null);
@@ -31,6 +52,22 @@ function normalizeKnockout(raw: Partial<KnockoutState> | undefined, groups: Grou
   };
 }
 
+function normalizeRemoteTournament(parsed: Partial<TournamentState>): TournamentState {
+  const seed = createSeedTournament();
+  const groups = Array.isArray(parsed.groups) ? parsed.groups : [];
+  return {
+    version: 1,
+    settings: { ...seed.settings, ...(parsed.settings ?? {}) },
+    captains: Array.isArray(parsed.captains) ? parsed.captains : [],
+    players: Array.isArray(parsed.players) ? parsed.players : [],
+    teams: Array.isArray(parsed.teams) ? parsed.teams : [],
+    groups,
+    matches: Array.isArray(parsed.matches) ? parsed.matches : [],
+    knockout: normalizeKnockout(parsed.knockout, groups),
+    lastDrawAt: typeof parsed.lastDrawAt === 'number' ? parsed.lastDrawAt : null,
+  };
+}
+
 function loadInitialState(): TournamentState {
   if (typeof window === 'undefined') return createSeedTournament();
   try {
@@ -40,28 +77,48 @@ function loadInitialState(): TournamentState {
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.groups) || !Array.isArray(parsed.teams)) {
       return createSeedTournament();
     }
-    const seed = createSeedTournament();
-    const groups = Array.isArray(parsed.groups) ? parsed.groups : [];
-    return {
-      version: 1,
-      settings: { ...seed.settings, ...(parsed.settings ?? {}) },
-      captains: Array.isArray(parsed.captains) ? parsed.captains : [],
-      players: Array.isArray(parsed.players) ? parsed.players : [],
-      teams: Array.isArray(parsed.teams) ? parsed.teams : [],
-      groups,
-      matches: Array.isArray(parsed.matches) ? parsed.matches : [],
-      knockout: normalizeKnockout(parsed.knockout, groups),
-      lastDrawAt: parsed.lastDrawAt ?? null,
-    };
+    return normalizeRemoteTournament(parsed);
   } catch {
     return createSeedTournament();
   }
 }
 
-export function useTournamentStore() {
+export function useTournamentStore(isAdmin: boolean) {
   const [state, setState] = useState<TournamentState>(loadInitialState);
   const [lastSavedAt, setLastSavedAt] = useState<number>(Date.now());
+  const [isRemoteLive, setIsRemoteLive] = useState<boolean>(false);
+  const [cloudSaving, setCloudSaving] = useState<boolean>(false);
+  const dirtyRef = useRef<boolean>(false);
+  const writeTimerRef = useRef<number | null>(null);
+  const latestStateRef = useRef<TournamentState>(state);
+  latestStateRef.current = state;
 
+  // Real-time listener: every viewer & approved player sees live admin updates instantly
+  useEffect(() => {
+    const ref = doc(db, 'liveTournament', 'current');
+    const unsub = onSnapshot(
+      ref,
+      (snap) => {
+        if (snap.exists()) {
+          setIsRemoteLive(true);
+          if (dirtyRef.current && isAdmin) {
+            return;
+          }
+          const remote = normalizeRemoteTournament(snap.data() as Partial<TournamentState>);
+          setState(remote);
+          setLastSavedAt(Date.now());
+        } else {
+          setIsRemoteLive(false);
+        }
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, 'liveTournament/current');
+      }
+    );
+    return () => unsub();
+  }, [isAdmin]);
+
+  // Persist local cache immediately
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -71,26 +128,94 @@ export function useTournamentStore() {
     }
   }, [state]);
 
+  const pushLiveToFirestore = useCallback(
+    async (snapshot: TournamentState) => {
+      if (!isAdmin) return;
+      setCloudSaving(true);
+      try {
+        await setDoc(doc(db, 'liveTournament', 'current'), {
+          version: 1,
+          settings: {
+            title: String(snapshot.settings.title || 'Badminton Tournament').slice(0, 200),
+            subtitle: String(snapshot.settings.subtitle || '').slice(0, 300),
+            tagline: String(snapshot.settings.tagline || '').slice(0, 200),
+            defaultDeuceRule: Boolean(snapshot.settings.defaultDeuceRule),
+            showPartnerInPoster: Boolean(snapshot.settings.showPartnerInPoster),
+            defaultMatchTime: String(snapshot.settings.defaultMatchTime || '21:00').slice(0, 10),
+          },
+          captains: stripUndefined(snapshot.captains.slice(0, 100)),
+          players: stripUndefined(snapshot.players.slice(0, 100)),
+          teams: stripUndefined(snapshot.teams.slice(0, 100)),
+          groups: stripUndefined(snapshot.groups.slice(0, 40)),
+          matches: stripUndefined(snapshot.matches.slice(0, 300)),
+          knockout: stripUndefined(snapshot.knockout),
+          lastDrawAt: typeof snapshot.lastDrawAt === 'number' ? Math.round(snapshot.lastDrawAt) : null,
+          updatedAt: serverTimestamp(),
+        });
+        dirtyRef.current = false;
+        setIsRemoteLive(true);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, 'liveTournament/current');
+      } finally {
+        setCloudSaving(false);
+      }
+    },
+    [isAdmin]
+  );
+
+  // Wrapper around setState so only Admin actions trigger debounced cloud writes
+  const updateState = useCallback(
+    (updater: TournamentState | ((prev: TournamentState) => TournamentState)) => {
+      if (!isAdmin) return;
+      dirtyRef.current = true;
+      setState((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        if (writeTimerRef.current !== null) {
+          window.clearTimeout(writeTimerRef.current);
+        }
+        writeTimerRef.current = window.setTimeout(() => {
+          void pushLiveToFirestore(next);
+        }, 350);
+        return next;
+      });
+    },
+    [isAdmin, pushLiveToFirestore]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (writeTimerRef.current !== null) {
+        window.clearTimeout(writeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const publishLiveNow = useCallback(async () => {
+    if (!isAdmin) return;
+    dirtyRef.current = true;
+    await pushLiveToFirestore(latestStateRef.current);
+  }, [isAdmin, pushLiveToFirestore]);
+
   // Settings
   const updateSettings = useCallback((patch: Partial<TournamentSettings>) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       settings: { ...prev.settings, ...patch },
     }));
-  }, []);
+  }, [updateState]);
 
   // Captains & Players
   const addCaptain = useCallback((name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => {
+    updateState((prev) => {
       if (prev.captains.length >= 10) return prev;
       return { ...prev, captains: [...prev.captains, { id: uid('cap'), name: trimmed }] };
     });
-  }, []);
+  }, [updateState]);
 
   const addCaptainsBulk = useCallback((names: string[]) => {
-    setState((prev) => {
+    updateState((prev) => {
       const remaining = 10 - prev.captains.length;
       if (remaining <= 0) return prev;
       const toAdd: PlayerEntry[] = names
@@ -100,35 +225,35 @@ export function useTournamentStore() {
         .map((name) => ({ id: uid('cap'), name }));
       return { ...prev, captains: [...prev.captains, ...toAdd] };
     });
-  }, []);
+  }, [updateState]);
 
   const removeCaptain = useCallback((id: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       captains: prev.captains.filter((c) => c.id !== id),
     }));
-  }, []);
+  }, [updateState]);
 
   const updateCaptainName = useCallback((id: string, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       captains: prev.captains.map((c) => (c.id === id ? { ...c, name: trimmed } : c)),
     }));
-  }, []);
+  }, [updateState]);
 
   const addPlayer = useCallback((name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => {
+    updateState((prev) => {
       if (prev.players.length >= 10) return prev;
       return { ...prev, players: [...prev.players, { id: uid('plr'), name: trimmed }] };
     });
-  }, []);
+  }, [updateState]);
 
   const addPlayersBulk = useCallback((names: string[]) => {
-    setState((prev) => {
+    updateState((prev) => {
       const remaining = 10 - prev.players.length;
       if (remaining <= 0) return prev;
       const toAdd: PlayerEntry[] = names
@@ -138,27 +263,27 @@ export function useTournamentStore() {
         .map((name) => ({ id: uid('plr'), name }));
       return { ...prev, players: [...prev.players, ...toAdd] };
     });
-  }, []);
+  }, [updateState]);
 
   const removePlayer = useCallback((id: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       players: prev.players.filter((p) => p.id !== id),
     }));
-  }, []);
+  }, [updateState]);
 
   const updatePlayerName = useCallback((id: string, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       players: prev.players.map((p) => (p.id === id ? { ...p, name: trimmed } : p)),
     }));
-  }, []);
+  }, [updateState]);
 
   // Commit drawn teams (clears old matches & knockout when teams are re-drawn)
   const commitDrawnTeams = useCallback((teams: Team[], clearMatches = true) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       teams,
       matches: clearMatches ? [] : prev.matches,
@@ -167,7 +292,7 @@ export function useTournamentStore() {
         : prev.knockout,
       lastDrawAt: Date.now(),
     }));
-  }, []);
+  }, [updateState]);
 
   // Manual team creation
   const addManualTeam = useCallback(
@@ -175,7 +300,7 @@ export function useTournamentStore() {
       const capName = input.captainName.trim();
       const plrName = input.playerName.trim();
       if (!capName || !plrName) return;
-      setState((prev) => {
+      updateState((prev) => {
         const nextSeed = prev.teams.length > 0 ? Math.max(...prev.teams.map((t) => t.seedOrder)) + 1 : 1;
         const newTeam: Team = {
           id: uid('team'),
@@ -190,7 +315,7 @@ export function useTournamentStore() {
         return { ...prev, teams: [...prev.teams, newTeam] };
       });
     },
-    []
+    [updateState]
   );
 
   // Full manual edit for an existing team
@@ -199,7 +324,7 @@ export function useTournamentStore() {
       teamId: string,
       patch: { captainName?: string; playerName?: string; name?: string; groupId?: string | null }
     ) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         teams: prev.teams.map((t) => {
           if (t.id !== teamId) return t;
@@ -222,21 +347,21 @@ export function useTournamentStore() {
         }),
       }));
     },
-    []
+    [updateState]
   );
 
   const deleteTeam = useCallback((teamId: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       teams: prev.teams.filter((t) => t.id !== teamId),
       matches: prev.matches
         .filter((m) => m.teamAId !== teamId && m.teamBId !== teamId)
         .map((m, idx) => ({ ...m, matchNumber: idx + 1 })),
     }));
-  }, []);
+  }, [updateState]);
 
   const swapTeamPartners = useCallback((teamAId: string, teamBId: string) => {
-    setState((prev) => {
+    updateState((prev) => {
       const a = prev.teams.find((t) => t.id === teamAId);
       const b = prev.teams.find((t) => t.id === teamBId);
       if (!a || !b || a.id === b.id) return prev;
@@ -263,55 +388,55 @@ export function useTournamentStore() {
         }),
       };
     });
-  }, []);
+  }, [updateState]);
 
   const updateTeamName = useCallback((teamId: string, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       teams: prev.teams.map((t) => (t.id === teamId ? { ...t, name: trimmed } : t)),
     }));
-  }, []);
+  }, [updateState]);
 
   const assignTeamToGroup = useCallback((teamId: string, groupId: string | null) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       teams: prev.teams.map((t) => (t.id === teamId ? { ...t, groupId } : t)),
     }));
-  }, []);
+  }, [updateState]);
 
   // Groups
   const addGroup = useCallback((name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => {
+    updateState((prev) => {
       const nextOrder = prev.groups.length > 0 ? Math.max(...prev.groups.map((g) => g.order)) + 1 : 1;
       const group: Group = { id: uid('grp'), name: trimmed, order: nextOrder };
       return { ...prev, groups: [...prev.groups, group] };
     });
-  }, []);
+  }, [updateState]);
 
   const renameGroup = useCallback((groupId: string, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       groups: prev.groups.map((g) => (g.id === groupId ? { ...g, name: trimmed } : g)),
     }));
-  }, []);
+  }, [updateState]);
 
   const deleteGroup = useCallback((groupId: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       groups: prev.groups.filter((g) => g.id !== groupId),
       teams: prev.teams.map((t) => (t.groupId === groupId ? { ...t, groupId: null } : t)),
       matches: prev.matches.filter((m) => m.groupId !== groupId),
     }));
-  }, []);
+  }, [updateState]);
 
   const autoBalanceGroups = useCallback(() => {
-    setState((prev) => {
+    updateState((prev) => {
       if (prev.groups.length === 0 || prev.teams.length === 0) return prev;
       const sortedGroups = [...prev.groups].sort((a, b) => a.order - b.order);
       const updatedTeams = prev.teams.map((team, idx) => ({
@@ -320,47 +445,47 @@ export function useTournamentStore() {
       }));
       return { ...prev, teams: updatedTeams };
     });
-  }, []);
+  }, [updateState]);
 
   // Matches
   const addMatch = useCallback((input: Omit<Match, 'id' | 'matchNumber' | 'scoreA' | 'scoreB' | 'completed'>) => {
-    setState((prev) => {
+    updateState((prev) => {
       const nextNum =
         prev.matches.length > 0 ? Math.max(...prev.matches.map((m) => m.matchNumber)) + 1 : 1;
-      const match: Match = {
+      const match: Match = stripUndefined({
         ...input,
         id: uid('match'),
         matchNumber: nextNum,
         scoreA: null,
         scoreB: null,
         completed: false,
-      };
+      });
       return { ...prev, matches: [...prev.matches, match] };
     });
-  }, []);
+  }, [updateState]);
 
   const updateMatchMeta = useCallback(
     (matchId: string, patch: Partial<Pick<Match, 'dayLabel' | 'dateLabel' | 'timeLabel' | 'groupId' | 'teamAId' | 'teamBId'>>) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) => (m.id === matchId ? { ...m, ...patch } : m)),
+        matches: prev.matches.map((m) => (m.id === matchId ? stripUndefined({ ...m, ...patch }) : m)),
       }));
     },
-    []
+    [updateState]
   );
 
   const deleteMatch = useCallback((matchId: string) => {
-    setState((prev) => {
+    updateState((prev) => {
       const remaining = prev.matches
         .filter((m) => m.id !== matchId)
         .map((m, idx) => ({ ...m, matchNumber: idx + 1 }));
       return { ...prev, matches: remaining };
     });
-  }, []);
+  }, [updateState]);
 
   const saveMatchScore = useCallback(
     (matchId: string, scoreA: number, scoreB: number, deuceRule: boolean) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         matches: prev.matches.map((m) =>
           m.id === matchId
@@ -376,11 +501,11 @@ export function useTournamentStore() {
         ),
       }));
     },
-    []
+    [updateState]
   );
 
   const clearMatchScore = useCallback((matchId: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       matches: prev.matches.map((m) =>
         m.id === matchId
@@ -388,11 +513,11 @@ export function useTournamentStore() {
           : m
       ),
     }));
-  }, []);
+  }, [updateState]);
 
   const autoScheduleRoundRobin = useCallback(
     (matchesPerDay: number, startDateIso: string, replaceExisting: boolean) => {
-      setState((prev) => {
+      updateState((prev) => {
         const generated = generateRoundRobinSchedule(
           prev.groups,
           prev.teams,
@@ -414,12 +539,12 @@ export function useTournamentStore() {
         return { ...prev, matches: [...prev.matches, ...fresh] };
       });
     },
-    []
+    [updateState]
   );
 
   // Knockout Stage (Semifinals & Final)
   const setKnockoutFormat = useCallback((format: KnockoutFormat) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       knockout: {
         ...prev.knockout,
@@ -439,10 +564,10 @@ export function useTournamentStore() {
             : prev.knockout.final,
       },
     }));
-  }, []);
+  }, [updateState]);
 
   const setKnockoutGroups = useCallback((group1Id: string, group2Id: string) => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       knockout: {
         ...prev.knockout,
@@ -450,27 +575,27 @@ export function useTournamentStore() {
         group2Id,
       },
     }));
-  }, []);
+  }, [updateState]);
 
   const updateKnockoutMatch = useCallback(
     (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => {
-      setState((prev) => ({
+      updateState((prev) => ({
         ...prev,
         knockout: {
           ...prev.knockout,
-          [slot]: {
+          [slot]: stripUndefined({
             ...prev.knockout[slot],
             ...patch,
-          },
+          }),
         },
       }));
     },
-    []
+    [updateState]
   );
 
   const saveKnockoutScore = useCallback(
     (slot: 'sf1' | 'sf2' | 'final', scoreA: number, scoreB: number, deuceRule: boolean) => {
-      setState((prev) => {
+      updateState((prev) => {
         const updatedSlot: KnockoutMatch = {
           ...prev.knockout[slot],
           scoreA,
@@ -497,11 +622,11 @@ export function useTournamentStore() {
         };
       });
     },
-    []
+    [updateState]
   );
 
   const clearKnockoutScore = useCallback((slot: 'sf1' | 'sf2' | 'final') => {
-    setState((prev) => {
+    updateState((prev) => {
       const nextKnockout: KnockoutState = {
         ...prev.knockout,
         [slot]: {
@@ -524,10 +649,10 @@ export function useTournamentStore() {
         knockout: nextKnockout,
       };
     });
-  }, []);
+  }, [updateState]);
 
   const resetKnockoutScores = useCallback(() => {
-    setState((prev) => ({
+    updateState((prev) => ({
       ...prev,
       knockout: {
         ...prev.knockout,
@@ -536,16 +661,16 @@ export function useTournamentStore() {
         final: { ...prev.knockout.final, scoreA: null, scoreB: null, completed: false },
       },
     }));
-  }, []);
+  }, [updateState]);
 
   // Data management
   const loadSampleTournament = useCallback(() => {
-    setState(createSeedTournament());
-  }, []);
+    updateState(createSeedTournament());
+  }, [updateState]);
 
   const resetToEmpty = useCallback(() => {
-    setState(createEmptyTournament());
-  }, []);
+    updateState(createEmptyTournament());
+  }, [updateState]);
 
   const importStateJson = useCallback((jsonText: string): { ok: boolean; error?: string } => {
     try {
@@ -553,14 +678,15 @@ export function useTournamentStore() {
       if (!parsed || !Array.isArray(parsed.groups) || !Array.isArray(parsed.teams) || !Array.isArray(parsed.matches)) {
         return { ok: false, error: 'ফাইলের ফরম্যাট সঠিক নয়।' };
       }
-      setState({
+      updateState({
         version: 1,
         settings: {
-          title: parsed.settings?.title || 'Badminton Tournament',
-          subtitle: parsed.settings?.subtitle || 'Play • Compete • Win',
-          tagline: parsed.settings?.tagline || 'Small Court... Big Passion!',
+          title: parsed.settings?.title || 'Court Legacy Championship',
+          subtitle: parsed.settings?.subtitle || 'লড়াই · বন্ধুত্ব · গৌরব',
+          tagline: parsed.settings?.tagline || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
           defaultDeuceRule: parsed.settings?.defaultDeuceRule ?? true,
           showPartnerInPoster: parsed.settings?.showPartnerInPoster ?? false,
+          defaultMatchTime: parsed.settings?.defaultMatchTime || '21:00',
         },
         captains: Array.isArray(parsed.captains) ? parsed.captains : [],
         players: Array.isArray(parsed.players) ? parsed.players : [],
@@ -574,7 +700,7 @@ export function useTournamentStore() {
     } catch {
       return { ok: false, error: 'JSON ফাইল পড়া যায়নি।' };
     }
-  }, []);
+  }, [updateState]);
 
   const exportStateJson = useCallback((): string => {
     return JSON.stringify(state, null, 2);
@@ -583,6 +709,9 @@ export function useTournamentStore() {
   return {
     state,
     lastSavedAt,
+    isRemoteLive,
+    cloudSaving,
+    publishLiveNow,
     updateSettings,
     addCaptain,
     addCaptainsBulk,

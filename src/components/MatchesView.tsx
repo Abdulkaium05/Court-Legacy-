@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, CalendarPlus, CheckCircle2, Download, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
 import {
   generateDayMatchesPoster,
@@ -7,11 +8,11 @@ import {
   generateSingleMatchPoster,
   type GeneratedPoster,
 } from '../utils/exportImage';
-import { toBanglaNum } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { ScoreModal } from './ScoreModal';
 
 interface MatchesViewProps {
+  isAdmin: boolean;
   settings: TournamentSettings;
   groups: Group[];
   teams: Team[];
@@ -26,6 +27,7 @@ interface MatchesViewProps {
 }
 
 export const MatchesView: React.FC<MatchesViewProps> = ({
+  isAdmin,
   settings,
   groups,
   teams,
@@ -38,6 +40,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   onAutoSchedule,
   onPreviewPoster,
 }) => {
+  const { t, num } = useLanguage();
   const [groupFilter, setGroupFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
   const [showManualForm, setShowManualForm] = useState(false);
@@ -92,7 +95,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
       groupId: effectiveGroupId,
       dayLabel: mDayLabel.trim() || 'Group Stage',
       dateLabel: mDateLabel.trim() || 'TBD',
-      timeLabel: mTimeLabel.trim() || undefined,
+      ...(mTimeLabel.trim() ? { timeLabel: mTimeLabel.trim() } : {}),
       teamAId: mTeamA,
       teamBId: mTeamB,
       deuceRule: defaultDeuceRule,
@@ -118,21 +121,20 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-500/20 pb-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            ম্যাচ শিডিউল ও স্কোর
+            {t('ম্যাচ ও স্কোর', 'Matches & Scores')}
           </h2>
-          <p className="text-sm text-purple-200/75 mt-1">
-            প্রতি ম্যাচের স্কোর (২১-পয়েন্ট), প্রতিদিনের ম্যাচ অথবা সব ম্যাচের স্কোরবোর্ড ছবি ডাউনলোড করুন।
-          </p>
-          <div className="text-xs text-purple-300/80 mt-2">
-            মোট ম্যাচ {toBanglaNum(matches.length)} · সম্পন্ন {toBanglaNum(completedCount)} · বাকি{' '}
-            {toBanglaNum(matches.length - completedCount)}
+          <div className="text-xs sm:text-sm text-purple-300/80 mt-1">
+            {t(
+              `মোট ${num(matches.length)} · সম্পন্ন ${num(completedCount)} · বাকি ${num(matches.length - completedCount)}`,
+              `Total ${matches.length} · Done ${completedCount} · Pending ${matches.length - completedCount}`
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={exportingKey === 'all' || matches.length === 0}
@@ -145,38 +147,42 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                 setExportingKey(null);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 px-4 py-2.5 text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 px-3.5 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
           >
             <Download className="w-4 h-4 text-purple-300" />
-            {exportingKey === 'all' ? 'তৈরি হচ্ছে...' : 'সব ম্যাচের ছবি'}
+            {exportingKey === 'all' ? t('তৈরি হচ্ছে...', 'Exporting...') : t('স্কোরবোর্ড ছবি', 'Export PNG')}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowAutoForm((v) => !v);
-              setShowManualForm(false);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <CalendarPlus className="w-4 h-4 text-purple-300" />
-            অটো রাউন্ড-রবিন
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowManualForm((v) => !v);
-              setShowAutoForm(false);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
-          >
-            <Plus className="w-4 h-4" />
-            নতুন ম্যাচ যোগ
-          </button>
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAutoForm((v) => !v);
+                  setShowManualForm(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3.5 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+              >
+                <CalendarPlus className="w-4 h-4 text-purple-300" />
+                {t('অটো শিডিউল', 'Auto Schedule')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowManualForm((v) => !v);
+                  setShowAutoForm(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+              >
+                <Plus className="w-4 h-4" />
+                {t('নতুন ম্যাচ', 'Add Match')}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
       {/* Auto Round-Robin Panel */}
-      {showAutoForm && (
+      {isAdmin && showAutoForm && (
         <form onSubmit={handleAutoRun} className="court-panel rounded-2xl p-5 space-y-4">
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-purple-300" />
@@ -232,7 +238,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
       )}
 
       {/* Manual Match Creator */}
-      {showManualForm && (
+      {isAdmin && showManualForm && (
         <form onSubmit={handleManualAdd} className="court-panel rounded-2xl p-5 space-y-4">
           <h3 className="text-base font-bold text-white">নতুন ম্যাচ শিডিউল করুন</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -342,15 +348,15 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
       {matches.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 overflow-x-auto max-w-full">
-            <button
-              type="button"
-              onClick={() => setGroupFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                groupFilter === 'all' ? 'bg-purple-600 text-white' : 'text-purple-200/75 hover:text-white'
-              }`}
-            >
-              সব গ্রুপ
-            </button>
+              <button
+                type="button"
+                onClick={() => setGroupFilter('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  groupFilter === 'all' ? 'bg-purple-600 text-white' : 'text-purple-200/75 hover:text-white'
+                }`}
+              >
+                {t('সব গ্রুপ', 'All Groups')}
+              </button>
             {sortedGroups.map((g) => (
               <button
                 key={g.id}
@@ -367,9 +373,9 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
           <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20">
             {([
-              ['all', 'সব ম্যাচ'],
-              ['pending', 'বাকি'],
-              ['completed', 'সম্পন্ন'],
+              ['all', t('সব', 'All')],
+              ['pending', t('বাকি', 'Pending')],
+              ['completed', t('সম্পন্ন', 'Done')],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -386,37 +392,32 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
         </div>
       )}
 
-      {/* Poster-styled Day Schedule Panels with Per-Day Image Download */}
+      {/* Clean Day Schedule Panels */}
       {dayBuckets.length === 0 ? (
-        <div className="court-panel-subtle rounded-2xl p-10 text-center space-y-3">
-          <Calendar className="w-8 h-8 text-purple-400/50 mx-auto" />
+        <div className="court-panel-subtle rounded-2xl p-10 text-center space-y-2">
+          <Calendar className="w-7 h-7 text-purple-400/50 mx-auto" />
           <p className="text-sm text-purple-200/75">
             {matches.length === 0
-              ? 'কোনো ম্যাচ শিডিউল করা হয়নি। “অটো রাউন্ড-রবিন” অথবা “নতুন ম্যাচ যোগ” বাটনে ক্লিক করুন।'
-              : 'এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।'}
+              ? isAdmin
+                ? t('কোনো ম্যাচ শিডিউল করা হয়নি।', 'No matches scheduled yet.')
+                : t('এখনো কোনো ম্যাচ শিডিউল করা হয়নি।', 'No matches scheduled yet.')
+              : t('এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।', 'No matches match this filter.')}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
           {dayBuckets.map((bucket) => (
-            <div key={bucket.key} className="court-panel rounded-2xl p-5">
-              {/* Day Header + Purple Ribbon + Daily Poster Download Button */}
-              <div className="pb-4 mb-4 border-b border-purple-500/20 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 text-center space-y-2">
-                    <div className="inline-flex items-center gap-2 text-lg sm:text-xl font-semibold text-white">
-                      <Calendar className="w-5 h-5 text-purple-300 shrink-0" />
-                      <span>{bucket.dateLabel}</span>
-                    </div>
-                    <div>
-                      <span className="ribbon-banner inline-block bg-gradient-to-r from-[#9333EA] via-[#A855F7] to-[#9333EA] px-7 py-1 text-xs sm:text-sm font-bold text-white tracking-wide">
-                        {bucket.dayLabel}
-                      </span>
-                    </div>
+            <div key={bucket.key} className="court-panel rounded-2xl p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-purple-500/20">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-white truncate">
+                    <Calendar className="w-4 h-4 text-purple-300 shrink-0" />
+                    <span className="truncate">{bucket.dateLabel}</span>
+                  </div>
+                  <div className="text-xs text-purple-300/75 mt-0.5">
+                    {bucket.dayLabel} · {num(bucket.items.length)} {t('টি ম্যাচ', 'matches')}
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-purple-300/75 pt-1">
-                  <span>ধাপ: গ্রুপ ম্যাচ ({toBanglaNum(bucket.items.length)}টি)</span>
                   <button
                     type="button"
                     disabled={exportingKey === bucket.key}
@@ -443,12 +444,11 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                         setExportingKey(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/40 bg-purple-900/35 hover:bg-purple-800/50 px-3 py-1.5 text-xs font-medium text-purple-100 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-lg border border-purple-400/35 bg-purple-900/25 hover:bg-purple-800/45 px-2.5 py-1.5 text-xs font-medium text-purple-100 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Download className="w-3.5 h-3.5 text-purple-300" />
-                    {exportingKey === bucket.key ? 'তৈরি হচ্ছে...' : 'এই দিনের ছবি'}
+                    {exportingKey === bucket.key ? '...' : t('ছবি', 'PNG')}
                   </button>
-                </div>
               </div>
 
               {/* Match rows */}
@@ -474,8 +474,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-3 pr-2 sm:pr-3">
                         <button
                           type="button"
-                          onClick={() => setActiveMatchId(match.id)}
-                          className="self-stretch px-2.5 sm:px-3.5 py-3.5 bg-gradient-to-b from-[#581C87]/90 to-[#3B0764]/90 text-xs font-bold text-purple-50 whitespace-nowrap flex flex-col items-center justify-center cursor-pointer"
+                          onClick={() => isAdmin && setActiveMatchId(match.id)}
+                          className={`self-stretch px-2.5 sm:px-3.5 py-3.5 bg-gradient-to-b from-[#581C87]/90 to-[#3B0764]/90 text-xs font-bold text-purple-50 whitespace-nowrap flex flex-col items-center justify-center ${
+                            isAdmin ? 'cursor-pointer' : 'cursor-default'
+                          }`}
                         >
                           <span>Match {match.matchNumber}</span>
                           {grp && (
@@ -487,8 +489,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() => setActiveMatchId(match.id)}
-                          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left cursor-pointer min-w-0"
+                          onClick={() => isAdmin && setActiveMatchId(match.id)}
+                          className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left min-w-0 ${
+                            isAdmin ? 'cursor-pointer' : 'cursor-default'
+                          }`}
                         >
                           <div className="text-right min-w-0">
                             <div
@@ -567,32 +571,36 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                               <Download className="w-3.5 h-3.5" />
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => setActiveMatchId(match.id)}
-                            className={`px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] transition-colors ${
-                              match.completed
-                                ? 'text-emerald-300 hover:bg-emerald-500/15 inline-flex items-center gap-1'
-                                : 'bg-purple-600 hover:bg-purple-500 text-white'
-                            }`}
-                          >
-                            {match.completed ? (
-                              <>
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">এডিট</span>
-                              </>
-                            ) : (
-                              'স্কোর দিন'
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteMatch(match.id)}
-                            aria-label={`Match ${match.matchNumber} মুছুন`}
-                            className="p-2 rounded-lg text-rose-300/60 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer min-h-[38px] min-w-[34px] flex items-center justify-center"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setActiveMatchId(match.id)}
+                                className={`px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] transition-colors ${
+                                  match.completed
+                                    ? 'text-emerald-300 hover:bg-emerald-500/15 inline-flex items-center gap-1'
+                                    : 'bg-purple-600 hover:bg-purple-500 text-white'
+                                }`}
+                              >
+                                {match.completed ? (
+                                  <>
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">এডিট</span>
+                                  </>
+                                ) : (
+                                  'স্কোর দিন'
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteMatch(match.id)}
+                                aria-label={`Match ${match.matchNumber} মুছুন`}
+                                className="p-2 rounded-lg text-rose-300/60 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer min-h-[38px] min-w-[34px] flex items-center justify-center"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -611,7 +619,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
       )}
 
       {/* Score Input Modal */}
-      {activeMatch && activeTeamA && activeTeamB && (
+      {isAdmin && activeMatch && activeTeamA && activeTeamB && (
         <ScoreModal
           settings={settings}
           stageType="গ্রুপ ম্যাচ"

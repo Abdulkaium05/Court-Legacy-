@@ -1,0 +1,1631 @@
+import React, { useState } from 'react';
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  CloudUpload,
+  Edit3,
+  History,
+  Phone,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import {
+  ACHIEVEMENT_BADGES,
+  getPlayerEarnedBadges,
+  getPlayerSeasonEmblems,
+  SEASON_EMBLEMS,
+  TIER_META,
+} from '../data/badges';
+import { LEGACY_IMAGE_LABELS, LEGACY_IMAGES } from '../data/legacyMock';
+import { isValidImageUrl } from '../firebase';
+import { isSyntheticPhoneEmail } from '../hooks/useFirebaseAuth';
+import type {
+  ArchivedTournament,
+  LegacyClubInfo,
+  LegacyMemory,
+  LegacyPlayer,
+  LegacyState,
+  MemoryImageKey,
+  PlayerAccount,
+} from '../types/legacy';
+import { toBanglaNum } from '../utils/tournament';
+import { AvatarImage } from './AvatarImage';
+import { AchievementBadgeChip, SeasonEmblemBar } from './BadgeEmblem';
+
+type AdminTab = 'approvals' | 'posts' | 'players' | 'badges' | 'history' | 'club';
+
+interface AdminStudioPageProps {
+  isAdmin: boolean;
+  legacy: LegacyState;
+  hasRemoteData: boolean;
+  remoteCounts: { memories: number; players: number; tournaments: number };
+  syncing: boolean;
+  isRemoteLive: boolean;
+  playerAccounts: PlayerAccount[];
+  pendingCount: number;
+  onOpenAuth: () => void;
+  onApprovePlayer: (uid: string) => Promise<{ ok: boolean; error?: string }>;
+  onRejectPlayer: (uid: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteAccount: (uid: string) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateClub: (patch: Partial<LegacyClubInfo>) => Promise<{ ok: boolean; error?: string }>;
+  onAddMemory: (input: Omit<LegacyMemory, 'id'>) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateMemory: (id: string, patch: Partial<LegacyMemory>) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteMemory: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  onAddPlayer: (input: Omit<LegacyPlayer, 'id'>) => Promise<{ ok: boolean; error?: string }>;
+  onUpdatePlayer: (id: string, patch: Partial<LegacyPlayer>) => Promise<{ ok: boolean; error?: string }>;
+  onDeletePlayer: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  onAddTournament: (input: Omit<ArchivedTournament, 'id'>) => Promise<{ ok: boolean; error?: string }>;
+  onUpdateTournament: (id: string, patch: Partial<ArchivedTournament>) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteTournament: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  onArchiveLiveTournament: () => Promise<string>;
+  onPublishSeed: () => Promise<{ ok: boolean; error?: string }>;
+  onPublishLiveTournament: () => Promise<void>;
+}
+
+const IMAGE_KEY_OPTIONS: MemoryImageKey[] = ['hero', 'smash', 'trophy'];
+
+export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
+  isAdmin,
+  legacy,
+  hasRemoteData,
+  remoteCounts,
+  syncing,
+  isRemoteLive,
+  playerAccounts,
+  pendingCount,
+  onOpenAuth,
+  onApprovePlayer,
+  onRejectPlayer,
+  onDeleteAccount,
+  onUpdateClub,
+  onAddMemory,
+  onUpdateMemory,
+  onDeleteMemory,
+  onAddPlayer,
+  onUpdatePlayer,
+  onDeletePlayer,
+  onAddTournament,
+  onUpdateTournament,
+  onDeleteTournament,
+  onArchiveLiveTournament,
+  onPublishSeed,
+  onPublishLiveTournament,
+}) => {
+  const { lang, t, num } = useLanguage();
+  const [tab, setTab] = useState<AdminTab>('posts');
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [badgeTargetPlayerId, setBadgeTargetPlayerId] = useState<string | null>(null);
+  const [badgePlayerSearch, setBadgePlayerSearch] = useState('');
+  const [badgeBusyKey, setBadgeBusyKey] = useState<string | null>(null);
+
+  // Post form state (create or edit)
+  const [editingMemId, setEditingMemId] = useState<string | null>(null);
+  const [mTitle, setMTitle] = useState('');
+  const [mYear, setMYear] = useState(String(new Date().getFullYear()));
+  const [mSeason, setMSeason] = useState(String(legacy.club.currentSeason));
+  const [mDateLabel, setMDateLabel] = useState('');
+  const [mHighlight, setMHighlight] = useState('');
+  const [mSummary, setMSummary] = useState('');
+  const [mStory, setMStory] = useState('');
+  const [mImageKey, setMImageKey] = useState<MemoryImageKey>('hero');
+  const [mImageUrl, setMImageUrl] = useState('');
+
+  // Player form state (create or edit)
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [pName, setPName] = useState('');
+  const [pRole, setPRole] = useState('');
+  const [pJoined, setPJoined] = useState(String(legacy.club.currentSeason));
+  const [pSeasons, setPSeasons] = useState(String(legacy.club.currentSeason));
+  const [pTitles, setPTitles] = useState('0');
+  const [pRunnersUp, setPRunnersUp] = useState('0');
+  const [pShot, setPShot] = useState('');
+  const [pBio, setPBio] = useState('');
+  const [pPhotoUrl, setPPhotoUrl] = useState('');
+  const [pBadges, setPBadges] = useState<string[]>([]);
+
+  // Tournament history form state (create or edit)
+  const [editingTourId, setEditingTourId] = useState<string | null>(null);
+  const [tName, setTName] = useState('');
+  const [tYear, setTYear] = useState(String(new Date().getFullYear()));
+  const [tSeason, setTSeason] = useState(String(legacy.club.currentSeason));
+  const [tDateRange, setTDateRange] = useState('');
+  const [tChampion, setTChampion] = useState('');
+  const [tRunnerUp, setTRunnerUp] = useState('');
+  const [tFinalScore, setTFinalScore] = useState('');
+  const [tParticipants, setTParticipants] = useState('');
+  const [tNotes, setTNotes] = useState('');
+  const [tImageKey, setTImageKey] = useState<MemoryImageKey>('trophy');
+  const [tImageUrl, setTImageUrl] = useState('');
+
+  // Club settings form state
+  const [clubDraft, setClubDraft] = useState<LegacyClubInfo>(legacy.club);
+
+  const notify = (ok: boolean, text: string) => {
+    setToast({ ok, text });
+    window.setTimeout(() => setToast(null), 4000);
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="max-w-lg mx-auto py-12">
+        <div className="court-panel rounded-3xl p-8 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center">
+            <ShieldCheck className="w-7 h-7 text-purple-300" />
+          </div>
+          <h1 className="text-2xl font-bold text-white">অ্যাডমিন অ্যাক্সেস প্রয়োজন</h1>
+          <p className="text-sm text-purple-200/80 leading-relaxed">
+            পোস্ট, খেলোয়াড়, টুর্নামেন্ট হিস্টরি ও প্লেয়ার অ্যাপ্রুভাল শুধুমাত্র অনুমোদিত অ্যাডমিন
+            অ্যাকাউন্ট দিয়ে পরিচালনা করা যাবে।
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-3 text-sm font-semibold text-white cursor-pointer"
+          >
+            <UserCheck className="w-4 h-4" />
+            অ্যাডমিন সাইন-ইন করুন
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const resetPostForm = () => {
+    setEditingMemId(null);
+    setMTitle('');
+    setMYear(String(new Date().getFullYear()));
+    setMSeason(String(legacy.club.currentSeason));
+    setMDateLabel('');
+    setMHighlight('');
+    setMSummary('');
+    setMStory('');
+    setMImageKey('hero');
+    setMImageUrl('');
+  };
+
+  const startEditMemory = (mem: LegacyMemory) => {
+    setEditingMemId(mem.id);
+    setMTitle(mem.title);
+    setMYear(String(mem.year));
+    setMSeason(String(mem.season));
+    setMDateLabel(mem.dateLabel);
+    setMHighlight(mem.highlight);
+    setMSummary(mem.summary);
+    setMStory(mem.story);
+    setMImageKey(mem.imageKey);
+    setMImageUrl(mem.imageUrl || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSavePost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mTitle.trim()) return;
+    if (mImageUrl.trim() && !isValidImageUrl(mImageUrl)) {
+      notify(false, 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      return;
+    }
+    const payload = {
+      title: mTitle.trim(),
+      year: Number(mYear) || new Date().getFullYear(),
+      season: Number(mSeason) || legacy.club.currentSeason,
+      dateLabel: mDateLabel.trim() || `${mYear}`,
+      highlight: mHighlight.trim() || `সিজন ${mSeason}`,
+      summary: mSummary.trim() || mStory.trim().slice(0, 140),
+      story: mStory.trim() || mSummary.trim(),
+      imageKey: mImageKey,
+      imageUrl: mImageUrl.trim(),
+    };
+
+    const res = editingMemId
+      ? await onUpdateMemory(editingMemId, payload)
+      : await onAddMemory(payload);
+
+    if (res.ok) {
+      notify(true, editingMemId ? 'পোস্ট আপডেট হয়েছে।' : 'নতুন পোস্ট প্রকাশিত হয়েছে!');
+      resetPostForm();
+    } else {
+      notify(false, res.error || 'পোস্ট সেভ করা যায়নি।');
+    }
+  };
+
+  const resetPlayerForm = () => {
+    setEditingPlayerId(null);
+    setPName('');
+    setPRole('');
+    setPJoined(String(legacy.club.currentSeason));
+    setPSeasons(String(legacy.club.currentSeason));
+    setPTitles('0');
+    setPRunnersUp('0');
+    setPShot('');
+    setPBio('');
+    setPPhotoUrl('');
+    setPBadges([]);
+  };
+
+  const startEditPlayer = (pl: LegacyPlayer) => {
+    setEditingPlayerId(pl.id);
+    setPName(pl.name);
+    setPRole(pl.role);
+    setPJoined(String(pl.joinedSeason));
+    setPSeasons(pl.seasonsPlayed.join(', '));
+    setPTitles(String(pl.titles));
+    setPRunnersUp(String(pl.runnersUp));
+    setPShot(pl.favoriteShot);
+    setPBio(pl.bio);
+    setPPhotoUrl(pl.photoUrl || '');
+    setPBadges(Array.isArray(pl.badges) ? [...pl.badges] : []);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const togglePlayerBadge = (badgeId: string) => {
+    setPBadges((prev) =>
+      prev.includes(badgeId) ? prev.filter((id) => id !== badgeId) : [...prev, badgeId]
+    );
+  };
+
+  const selectedBadgePlayer =
+    legacy.players.find((p) => p.id === badgeTargetPlayerId) ?? legacy.players[0] ?? null;
+
+  const filteredBadgePlayers = legacy.players.filter((p) => {
+    const q = badgePlayerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q);
+  });
+
+  const handleToggleAssignedBadge = async (player: LegacyPlayer, badgeId: string) => {
+    const key = `${player.id}:b:${badgeId}`;
+    if (badgeBusyKey) return;
+    setBadgeBusyKey(key);
+    const current = Array.isArray(player.badges) ? player.badges : [];
+    const has = current.includes(badgeId);
+    const next = has ? current.filter((id) => id !== badgeId) : [...current, badgeId];
+    const badgeDef = ACHIEVEMENT_BADGES.find((b) => b.id === badgeId);
+    const badgeName = badgeDef ? (lang === 'en' ? badgeDef.titleEn : badgeDef.titleBn) : badgeId;
+    const res = await onUpdatePlayer(player.id, { badges: next });
+    setBadgeBusyKey(null);
+    if (res.ok) {
+      notify(
+        true,
+        has
+          ? t(`${player.name} থেকে "${badgeName}" সরানো হয়েছে।`, `Removed "${badgeName}" from ${player.name}.`)
+          : t(`${player.name}-কে "${badgeName}" প্রদান করা হয়েছে!`, `Awarded "${badgeName}" to ${player.name}!`)
+      );
+    } else {
+      notify(false, res.error || t('ব্যাচ আপডেট করা যায়নি।', 'Failed to update badge.'));
+    }
+  };
+
+  const handleToggleAssignedSeason = async (player: LegacyPlayer, seasonNum: number) => {
+    const key = `${player.id}:s:${seasonNum}`;
+    if (badgeBusyKey) return;
+    const current = Array.from(new Set(player.seasonsPlayed)).sort((a, b) => a - b);
+    const has = current.includes(seasonNum);
+    if (has && current.length <= 1) {
+      notify(false, t('অন্তত ১টি সিজন এমব্লেম রাখতে হবে।', 'A player must keep at least 1 season emblem.'));
+      return;
+    }
+    setBadgeBusyKey(key);
+    const next = has
+      ? current.filter((s) => s !== seasonNum)
+      : [...current, seasonNum].sort((a, b) => a - b);
+    const res = await onUpdatePlayer(player.id, { seasonsPlayed: next });
+    setBadgeBusyKey(null);
+    if (res.ok) {
+      notify(
+        true,
+        has
+          ? t(`${player.name} থেকে সিজন S${num(seasonNum)} সরানো হয়েছে।`, `Removed Season S${seasonNum} from ${player.name}.`)
+          : t(`${player.name}-কে সিজন S${num(seasonNum)} এমব্লেম দেওয়া হয়েছে!`, `Awarded Season S${seasonNum} emblem to ${player.name}!`)
+      );
+    } else {
+      notify(false, res.error || t('সিজন আপডেট করা যায়নি।', 'Failed to update season.'));
+    }
+  };
+
+  const handleClearManualBadges = async (player: LegacyPlayer) => {
+    if (badgeBusyKey) return;
+    setBadgeBusyKey(`${player.id}:clear`);
+    const res = await onUpdatePlayer(player.id, { badges: [] });
+    setBadgeBusyKey(null);
+    notify(
+      res.ok,
+      res.ok
+        ? t(`${player.name}-এর ম্যানুয়াল ব্যাচগুলো পরিষ্কার করা হয়েছে।`, `Cleared manual badges for ${player.name}.`)
+        : res.error || t('পরিবর্তন ব্যর্থ হয়েছে।', 'Update failed.')
+    );
+  };
+
+  const handleSavePlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pName.trim()) return;
+    if (pPhotoUrl.trim() && !isValidImageUrl(pPhotoUrl)) {
+      notify(false, 'খেলোয়াড়ের ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      return;
+    }
+    const seasonsArr = pSeasons
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => !Number.isNaN(n) && n >= 1);
+    const payload = {
+      name: pName.trim(),
+      role: pRole.trim() || 'খেলোয়াড়',
+      joinedSeason: Number(pJoined) || 1,
+      seasonsPlayed: seasonsArr.length > 0 ? seasonsArr : [Number(pJoined) || 1],
+      titles: Math.max(0, Number(pTitles) || 0),
+      runnersUp: Math.max(0, Number(pRunnersUp) || 0),
+      favoriteShot: pShot.trim() || 'অলরাউন্ড',
+      bio: pBio.trim() || 'Court Legacy ক্লাবের নিয়মিত খেলোয়াড়।',
+      photoUrl: pPhotoUrl.trim(),
+      badges: pBadges,
+    };
+
+    const res = editingPlayerId
+      ? await onUpdatePlayer(editingPlayerId, payload)
+      : await onAddPlayer(payload);
+
+    if (res.ok) {
+      notify(true, editingPlayerId ? 'খেলোয়াড়ের তথ্য আপডেট হয়েছে।' : 'নতুন খেলোয়াড় যুক্ত হয়েছে!');
+      resetPlayerForm();
+    } else {
+      notify(false, res.error || 'খেলোয়াড় সেভ করা যায়নি।');
+    }
+  };
+
+  const resetTourForm = () => {
+    setEditingTourId(null);
+    setTName('');
+    setTYear(String(new Date().getFullYear()));
+    setTSeason(String(legacy.club.currentSeason));
+    setTDateRange('');
+    setTChampion('');
+    setTRunnerUp('');
+    setTFinalScore('');
+    setTParticipants('');
+    setTNotes('');
+    setTImageKey('trophy');
+    setTImageUrl('');
+  };
+
+  const startEditTour = (tour: ArchivedTournament) => {
+    setEditingTourId(tour.id);
+    setTName(tour.name);
+    setTYear(String(tour.year));
+    setTSeason(String(tour.season));
+    setTDateRange(tour.dateRange);
+    setTChampion(tour.champion);
+    setTRunnerUp(tour.runnerUp);
+    setTFinalScore(tour.finalScore);
+    setTParticipants(tour.participants.join(', '));
+    setTNotes(tour.notes);
+    setTImageKey(tour.imageKey);
+    setTImageUrl(tour.imageUrl || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveTour = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tName.trim()) return;
+    if (tImageUrl.trim() && !isValidImageUrl(tImageUrl)) {
+      notify(false, 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      return;
+    }
+    const existingTour = editingTourId
+      ? legacy.tournaments.find((t) => t.id === editingTourId)
+      : undefined;
+
+    const payload = {
+      name: tName.trim(),
+      year: Number(tYear) || new Date().getFullYear(),
+      season: Number(tSeason) || legacy.club.currentSeason,
+      dateRange: tDateRange.trim() || `${tYear}`,
+      champion: tChampion.trim() || 'অনির্ধারিত',
+      runnerUp: tRunnerUp.trim() || 'অনির্ধারিত',
+      finalScore: tFinalScore.trim() || '-',
+      participants: tParticipants
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      notes: tNotes.trim(),
+      imageKey: tImageKey,
+      imageUrl: tImageUrl.trim(),
+      table: existingTour?.table ?? [],
+    };
+
+    const res = editingTourId
+      ? await onUpdateTournament(editingTourId, payload)
+      : await onAddTournament(payload);
+
+    if (res.ok) {
+      notify(true, editingTourId ? 'টুর্নামেন্ট হিস্টরি আপডেট হয়েছে।' : 'নতুন হিস্টরি সংরক্ষিত হয়েছে!');
+      resetTourForm();
+    } else {
+      notify(false, res.error || 'টুর্নামেন্ট সেভ করা যায়নি।');
+    }
+  };
+
+  const TABS: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }> = [
+    { id: 'posts', label: t('পোস্ট ও স্মৃতি', 'Posts'), icon: BookOpen },
+    { id: 'players', label: t('খেলোয়াড়', 'Players'), icon: Users },
+    { id: 'badges', label: t('ব্যাচ ও টাইটেল', 'Badges & Titles'), icon: Award },
+    { id: 'history', label: t('টুর্নামেন্ট হিস্টরি', 'History'), icon: History },
+    { id: 'approvals', label: t('অ্যাপ্রুভাল', 'Approvals'), icon: UserCheck, badge: pendingCount > 0 ? pendingCount : undefined },
+    { id: 'club', label: t('ক্লাব ও সিঙ্ক', 'Club & Sync'), icon: Settings },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Studio Header */}
+      <section className="court-panel rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Court Legacy অ্যাডমিন স্টুডিও</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">কন্টেন্ট ও প্লেয়ার ম্যানেজমেন্ট</h1>
+          <p className="text-xs sm:text-sm text-purple-200/80">
+            আপনার প্রতিটি পরিবর্তন সাথে সাথে সব দর্শক ও অনুমোদিত খেলোয়াড়ের কাছে লাইভ আপডেট হবে।
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {!hasRemoteData && (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={async () => {
+                const res = await onPublishSeed();
+                notify(
+                  res.ok,
+                  res.ok
+                    ? 'প্রাথমিক সব ডেটা সফলভাবে Firebase-এ প্রকাশিত হয়েছে!'
+                    : res.error || 'সিঙ্ক করা যায়নি।'
+                );
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 cursor-pointer"
+            >
+              <CloudUpload className="w-4 h-4" />
+              {syncing ? 'প্রকাশ হচ্ছে...' : 'প্রাথমিক ডেটা Firebase-এ সিঙ্ক করুন'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={async () => {
+              await onPublishLiveTournament();
+              notify(true, 'লাইভ টুর্নামেন্ট ডেটা Firebase-এ সিঙ্ক হয়েছে!');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-xs sm:text-sm font-medium text-purple-100 cursor-pointer"
+          >
+            <CloudUpload className="w-4 h-4 text-purple-300" />
+            {isRemoteLive ? 'লাইভ ডেটা আপডেট' : 'লাইভ টুর্নামেন্ট সিঙ্ক'}
+          </button>
+        </div>
+      </section>
+
+      {toast && (
+        <div
+          className={`rounded-2xl border px-4 py-3 text-sm font-medium ${
+            toast.ok
+              ? 'bg-emerald-500/12 border-emerald-400/40 text-emerald-200'
+              : 'bg-rose-500/12 border-rose-400/40 text-rose-200'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#100B1B] border border-purple-500/20 overflow-x-auto">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                active ? 'bg-purple-600 text-white' : 'text-purple-200/80 hover:text-white hover:bg-purple-500/10'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{t.label}</span>
+              {t.badge !== undefined && (
+                <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold">
+                  {t.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: POSTS & MEMORIES */}
+      {tab === 'posts' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <form onSubmit={handleSavePost} className="xl:col-span-6 court-panel rounded-3xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">
+                {editingMemId ? 'পোস্ট এডিট করুন' : 'নতুন পোস্ট লিখুন'}
+              </h2>
+              {editingMemId && (
+                <button
+                  type="button"
+                  onClick={resetPostForm}
+                  className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  বাতিল
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">পোস্টের শিরোনাম *</label>
+              <input
+                type="text"
+                required
+                value={mTitle}
+                onChange={(e) => setMTitle(e.target.value)}
+                placeholder="যেমন: সিজন ৫: স্মরণীয় ফাইনাল রাত"
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">বছর</label>
+                <input
+                  type="number"
+                  value={mYear}
+                  onChange={(e) => setMYear(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">সিজন</label>
+                <input
+                  type="number"
+                  value={mSeason}
+                  onChange={(e) => setMSeason(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">তারিখ</label>
+                <input
+                  type="text"
+                  value={mDateLabel}
+                  onChange={(e) => setMDateLabel(e.target.value)}
+                  placeholder="ডিসেম্বর ২০২৬"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">কভার ছবির লিংক (Image URL)</label>
+                <input
+                  type="url"
+                  value={mImageUrl}
+                  onChange={(e) => setMImageUrl(e.target.value)}
+                  placeholder="https://example.com/cover.jpg"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">ডিফল্ট থিম ছবি (লিংক না দিলে)</label>
+                <select
+                  value={mImageKey}
+                  onChange={(e) => setMImageKey(e.target.value as MemoryImageKey)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                >
+                  {IMAGE_KEY_OPTIONS.map((k) => (
+                    <option key={k} value={k}>
+                      {LEGACY_IMAGE_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {(isValidImageUrl(mImageUrl) || mImageKey) && (
+              <div className="rounded-xl overflow-hidden border border-purple-500/25 aspect-[16/7] bg-[#0B0714]">
+                <img
+                  src={isValidImageUrl(mImageUrl) ? mImageUrl.trim() : LEGACY_IMAGES[mImageKey]}
+                  alt="Cover preview"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">বিশেষ হাইলাইট</label>
+              <input
+                type="text"
+                value={mHighlight}
+                onChange={(e) => setMHighlight(e.target.value)}
+                placeholder="যেমন: ফাইনাল স্কোর ২৩–২১ (ডিউস)"
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">সংক্ষিপ্ত সারাংশ</label>
+              <textarea
+                rows={2}
+                value={mSummary}
+                onChange={(e) => setMSummary(e.target.value)}
+                placeholder="হোমপেজ কার্ডে যে ছোট বিবরণ দেখাবে..."
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">সম্পূর্ণ গল্প / ব্লগ পোস্ট</label>
+              <textarea
+                rows={5}
+                value={mStory}
+                onChange={(e) => setMStory(e.target.value)}
+                placeholder="পুরো স্মৃতি বা পোস্টের বিস্তারিত লিখুন..."
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {editingMemId ? 'পরিবর্তন সেভ করুন' : 'পোস্ট প্রকাশ করুন'}
+            </button>
+          </form>
+
+          <div className="xl:col-span-6 space-y-3">
+            <h2 className="text-base font-bold text-white px-1">
+              প্রকাশিত পোস্ট ({toBanglaNum(legacy.memories.length)})
+            </h2>
+            {legacy.memories.map((mem) => (
+              <div
+                key={mem.id}
+                className="court-panel rounded-2xl p-4 flex items-center gap-4"
+              >
+                <img
+                  src={isValidImageUrl(mem.imageUrl) ? mem.imageUrl!.trim() : LEGACY_IMAGES[mem.imageKey]}
+                  alt={mem.title}
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-16 rounded-xl object-cover border border-purple-500/25 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs text-purple-300/80">
+                    {mem.year} · সিজন {toBanglaNum(mem.season)}
+                  </div>
+                  <div className="text-sm font-bold text-white truncate">{mem.title}</div>
+                  <div className="text-xs text-purple-200/70 truncate">{mem.summary}</div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditMemory(mem)}
+                    className="p-2 rounded-lg border border-purple-500/30 text-purple-200 hover:text-white hover:bg-purple-600/30 cursor-pointer"
+                    title="এডিট"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await onDeleteMemory(mem.id);
+                      notify(res.ok, res.ok ? 'পোস্ট মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                    }}
+                    className="p-2 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    title="ডিলিট"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: PLAYERS MANAGEMENT */}
+      {tab === 'players' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <form onSubmit={handleSavePlayer} className="xl:col-span-5 court-panel rounded-3xl p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">
+                {editingPlayerId ? 'খেলোয়াড় এডিট করুন' : 'নতুন খেলোয়াড় যোগ করুন'}
+              </h2>
+              {editingPlayerId && (
+                <button
+                  type="button"
+                  onClick={resetPlayerForm}
+                  className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  বাতিল
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-4">
+              <AvatarImage src={pPhotoUrl} alt={pName || 'P'} sizeClass="w-16 h-16" textClass="text-2xl" />
+              <div className="flex-1">
+                <label className="block text-xs text-purple-200 mb-1">
+                  খেলোয়াড়ের ছবির লিংক (Image URL)
+                </label>
+                <input
+                  type="url"
+                  value={pPhotoUrl}
+                  onChange={(e) => setPPhotoUrl(e.target.value)}
+                  placeholder="https://example.com/player.jpg"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">নাম *</label>
+                <input
+                  type="text"
+                  required
+                  value={pName}
+                  onChange={(e) => setPName(e.target.value)}
+                  placeholder="যেমন: রাফি"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">ভূমিকা / পরিচয়</label>
+                <input
+                  type="text"
+                  value={pRole}
+                  onChange={(e) => setPRole(e.target.value)}
+                  placeholder="ক্যাপ্টেন · অলরাউন্ডার"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">যোগদান সিজন</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={pJoined}
+                  onChange={(e) => setPJoined(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">শিরোপা</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={pTitles}
+                  onChange={(e) => setPTitles(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">রানার্স আপ</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={pRunnersUp}
+                  onChange={(e) => setPRunnersUp(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">সিজনসমূহ</label>
+                <input
+                  type="text"
+                  value={pSeasons}
+                  onChange={(e) => setPSeasons(e.target.value)}
+                  placeholder="1, 2, 3"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">পছন্দের শট</label>
+              <input
+                type="text"
+                value={pShot}
+                onChange={(e) => setPShot(e.target.value)}
+                placeholder="ক্রস-কোর্ট জাম্প স্ম্যাশ"
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">খেলোয়াড়ের হিস্টরি / বায়ো</label>
+              <textarea
+                rows={3}
+                value={pBio}
+                onChange={(e) => setPBio(e.target.value)}
+                placeholder="খেলার ধরন, অর্জন বা বিশেষ স্মৃতি..."
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-purple-200">
+                  <Award className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{t('বিশেষ টাইটেল ও ব্যাচ প্রদান করুন', 'Assign Honor Titles & Badges')}</span>
+                </label>
+                <span className="text-[11px] text-purple-300/70">
+                  {t(`${num(pBadges.length)}টি নির্বাচিত`, `${pBadges.length} selected`)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {ACHIEVEMENT_BADGES.map((b) => {
+                  const selected = pBadges.includes(b.id);
+                  const tierLabel = lang === 'en' ? TIER_META[b.tier].labelEn : TIER_META[b.tier].labelBn;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => togglePlayerBadge(b.id)}
+                      title={`${lang === 'en' ? b.descEn : b.descBn} (${tierLabel} · ${b.prestigeScore} VP)`}
+                      className={`emblem-premium px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all ${
+                        selected
+                          ? 'ring-2 ring-white/40 scale-[1.02]'
+                          : 'border-purple-500/25 bg-[#0B0714] text-purple-200/80 hover:border-purple-400/60'
+                      }`}
+                      style={
+                        selected
+                          ? {
+                              background: `linear-gradient(135deg, ${b.colorFrom}, ${b.colorTo})`,
+                              borderColor: b.border,
+                              color: b.text,
+                            }
+                          : undefined
+                      }
+                    >
+                      {lang === 'en' ? b.titleEn : b.titleBn}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-purple-300/70 leading-relaxed">
+                {t(
+                  'চ্যাম্পিয়ন, প্রতিষ্ঠাতা, প্রাক্তন কিংবদন্তি, পরিশ্রমী, প্রতিভাবানসহ যেকোনো ব্যাচ ও টাইটেল এখানে সিলেক্ট করে দিতে পারবেন।',
+                  'You can manually award any of the 24 badges and titles here, including champion, alumni, hardworking, and talented titles.'
+                )}
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {editingPlayerId ? 'আপডেট সেভ করুন' : 'খেলোয়াড় যুক্ত করুন'}
+            </button>
+          </form>
+
+          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {legacy.players.map((pl) => {
+              const earnedCount = getPlayerEarnedBadges(pl).length;
+              return (
+              <div
+                key={pl.id}
+                className="court-panel rounded-2xl p-4 flex items-center gap-3.5"
+              >
+                <AvatarImage src={pl.photoUrl} alt={pl.name} sizeClass="w-12 h-12" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-white truncate">{pl.name}</div>
+                  <div className="text-xs text-purple-300/80 truncate">{pl.role}</div>
+                  <div className="text-[11px] text-amber-300 mt-0.5 flex flex-wrap items-center gap-x-2">
+                    <span>শিরোপা: {pl.titles} · রানার্স আপ: {pl.runnersUp}</span>
+                    <span className="inline-flex items-center gap-0.5 text-purple-200/85">
+                      <Award className="w-3 h-3 text-amber-300" />
+                      {toBanglaNum(earnedCount)} ব্যাচ
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBadgeTargetPlayerId(pl.id);
+                      setTab('badges');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="p-1.5 rounded-lg border border-amber-400/40 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                    title={t('ব্যাচ ও টাইটেল দিন', 'Award Badges & Titles')}
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startEditPlayer(pl)}
+                    className="p-1.5 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
+                    title="এডিট"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await onDeletePlayer(pl.id);
+                      notify(res.ok, res.ok ? 'খেলোয়াড় মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                    }}
+                    className="p-1.5 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    title="ডিলিট"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2B: DEDICATED BADGE & TITLE AWARD STUDIO */}
+      {tab === 'badges' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          {/* Player Selector Column */}
+          <div className="xl:col-span-4 court-panel rounded-3xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-white flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-purple-300" />
+                <span>{t('খেলোয়াড় নির্বাচন করুন', 'Select Player')}</span>
+              </h2>
+              <span className="text-xs text-purple-300/75 font-mono-tabular">
+                {num(legacy.players.length)}
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-purple-300/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={badgePlayerSearch}
+                onChange={(e) => setBadgePlayerSearch(e.target.value)}
+                placeholder={t('নাম খুঁজুন...', 'Search player...')}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 pl-9 pr-3 py-2 text-sm text-white placeholder:text-purple-300/45"
+              />
+            </div>
+
+            <div className="max-h-[460px] overflow-y-auto space-y-2 pr-1">
+              {filteredBadgePlayers.length === 0 ? (
+                <div className="rounded-xl border border-purple-500/20 bg-[#0B0714] p-5 text-center text-xs text-purple-200/70">
+                  {t('কোনো খেলোয়াড় পাওয়া যায়নি।', 'No players found.')}
+                </div>
+              ) : (
+                filteredBadgePlayers.map((pl) => {
+                  const active = selectedBadgePlayer?.id === pl.id;
+                  const earnedCount = getPlayerEarnedBadges(pl).length;
+                  return (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      onClick={() => setBadgeTargetPlayerId(pl.id)}
+                      className={`w-full rounded-2xl border p-3 flex items-center gap-3 text-left cursor-pointer transition-colors ${
+                        active
+                          ? 'border-amber-400/60 bg-amber-500/12 ring-1 ring-amber-400/30'
+                          : 'border-purple-500/20 bg-[#0B0714] hover:border-purple-400/45'
+                      }`}
+                    >
+                      <AvatarImage src={pl.photoUrl} alt={pl.name} sizeClass="w-10 h-10" textClass="text-sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-white truncate">{pl.name}</div>
+                        <div className="text-[11px] text-purple-300/75 truncate">
+                          {num(earnedCount)} {t('ব্যাচ', 'badges')} · {num(pl.seasonsPlayed.length)}{' '}
+                          {t('সিজন', 'seasons')}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Badge & Season Emblem Assignment Column */}
+          <div className="xl:col-span-8 space-y-5">
+            {!selectedBadgePlayer ? (
+              <div className="court-panel rounded-3xl p-10 text-center text-sm text-purple-200/75">
+                {t('ব্যাচ দিতে প্রথমে একজন খেলোয়াড় যোগ বা নির্বাচন করুন।', 'Add or select a player to assign badges.')}
+              </div>
+            ) : (
+              (() => {
+                const manualBadges = Array.isArray(selectedBadgePlayer.badges)
+                  ? selectedBadgePlayer.badges
+                  : [];
+                const earnedEntries = getPlayerEarnedBadges(selectedBadgePlayer);
+                const earnedEmblems = getPlayerSeasonEmblems(selectedBadgePlayer);
+                const totalVP =
+                  earnedEntries.reduce((sum, e) => sum + e.def.prestigeScore * (e.count ?? 1), 0) +
+                  earnedEmblems.reduce((sum, s) => sum + s.prestigeScore, 0);
+
+                return (
+                  <div className="court-panel rounded-3xl p-5 sm:p-6 space-y-6">
+                    {/* Selected Player Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-purple-500/20">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <AvatarImage
+                          src={selectedBadgePlayer.photoUrl}
+                          alt={selectedBadgePlayer.name}
+                          sizeClass="w-14 h-14"
+                          textClass="text-xl"
+                        />
+                        <div className="min-w-0">
+                          <h2 className="text-xl font-bold text-white truncate">
+                            {selectedBadgePlayer.name}
+                          </h2>
+                          <div className="text-xs text-purple-300/80 flex flex-wrap items-center gap-x-2">
+                            <span>{selectedBadgePlayer.role}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono-tabular font-bold text-amber-300">
+                              {num(totalVP)} VP
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {num(earnedEntries.length)} {t('মোট ব্যাচ', 'total badges')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {manualBadges.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={Boolean(badgeBusyKey)}
+                          onClick={() => void handleClearManualBadges(selectedBadgePlayer)}
+                          className="self-start sm:self-auto text-xs font-medium text-rose-300 hover:text-rose-200 border border-rose-500/35 rounded-xl px-3 py-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          {t('ম্যানুয়াল ব্যাচ মুছুন', 'Clear Manual Badges')}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* All 24 Achievement Badges & Titles */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                          <Award className="w-4 h-4 text-amber-300" />
+                          <span>
+                            {t(
+                              'সকল ব্যাচ ও টাইটেল (ক্লিক করলেই সেভ হবে)',
+                              'All Badges & Titles (Click to Toggle Live)'
+                            )}
+                          </span>
+                        </h3>
+                        <span className="text-[11px] text-purple-300/75">
+                          {num(manualBadges.length)}/{num(ACHIEVEMENT_BADGES.length)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {ACHIEVEMENT_BADGES.map((badge) => {
+                          const isManual = manualBadges.includes(badge.id);
+                          const isAuto = !isManual && earnedEntries.some((e) => e.def.id === badge.id);
+                          const tierInfo = TIER_META[badge.tier];
+                          return (
+                            <button
+                              key={badge.id}
+                              type="button"
+                              disabled={Boolean(badgeBusyKey)}
+                              onClick={() => void handleToggleAssignedBadge(selectedBadgePlayer, badge.id)}
+                              className={`rounded-2xl border p-3 text-left space-y-2 cursor-pointer transition-all disabled:opacity-60 ${
+                                isManual
+                                  ? 'border-amber-400/70 bg-amber-500/12 ring-1 ring-amber-400/35'
+                                  : isAuto
+                                  ? 'border-emerald-400/45 bg-emerald-500/10'
+                                  : 'border-purple-500/20 bg-[#0B0714] hover:border-purple-400/50'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <AchievementBadgeChip badge={badge} compact />
+                                {isManual ? (
+                                  <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                                ) : isAuto ? (
+                                  <span className="text-[10px] font-semibold text-emerald-300 shrink-0">
+                                    {t('অটো', 'Auto')}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span style={{ color: tierInfo.accent }} className="font-semibold">
+                                  {lang === 'en' ? tierInfo.labelEn : tierInfo.labelBn}
+                                </span>
+                                <span className="font-mono-tabular text-purple-200/80">
+                                  {num(badge.prestigeScore)} VP
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* All 16 Season Title-Bar Emblems (2018-2033) */}
+                    <div className="space-y-3 pt-4 border-t border-purple-500/20">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-white">
+                          {t(
+                            'সিজন এমব্লেম প্রদান (২০১৮–২০৩৩)',
+                            'Assign Season Emblems (2018–2033)'
+                          )}
+                        </h3>
+                        <span className="text-[11px] text-purple-300/75">
+                          {num(selectedBadgePlayer.seasonsPlayed.length)}/{num(SEASON_EMBLEMS.length)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {SEASON_EMBLEMS.map((emblem) => {
+                          const hasSeason = selectedBadgePlayer.seasonsPlayed.includes(emblem.season);
+                          return (
+                            <div
+                              key={emblem.season}
+                              className={`rounded-2xl p-1 border transition-all ${
+                                hasSeason
+                                  ? 'border-amber-400/75 bg-amber-500/12 ring-1 ring-amber-400/30'
+                                  : 'border-purple-500/20 opacity-65 hover:opacity-100'
+                              }`}
+                            >
+                              <SeasonEmblemBar
+                                emblem={emblem}
+                                size="sm"
+                                onClick={() =>
+                                  void handleToggleAssignedSeason(selectedBadgePlayer, emblem.season)
+                                }
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: TOURNAMENT HISTORY */}
+      {tab === 'history' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <form onSubmit={handleSaveTour} className="xl:col-span-5 court-panel rounded-3xl p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-white">
+                {editingTourId ? 'হিস্টরি এডিট করুন' : 'নতুন টুর্নামেন্ট আর্কাইভ'}
+              </h2>
+              {editingTourId && (
+                <button
+                  type="button"
+                  onClick={resetTourForm}
+                  className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  বাতিল
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const msg = await onArchiveLiveTournament();
+                notify(true, msg);
+              }}
+              className="w-full rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/20 px-4 py-2.5 text-xs font-semibold text-amber-200 cursor-pointer"
+            >
+              ⚡ চলমান লাইভ টুর্নামেন্টের ১-ক্লিক স্ন্যাপশট সংরক্ষণ করুন
+            </button>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">টুর্নামেন্টের নাম *</label>
+              <input
+                type="text"
+                required
+                value={tName}
+                onChange={(e) => setTName(e.target.value)}
+                placeholder="Winter Cup — Season 5"
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">বছর</label>
+                <input
+                  type="number"
+                  value={tYear}
+                  onChange={(e) => setTYear(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">সিজন</label>
+                <input
+                  type="number"
+                  value={tSeason}
+                  onChange={(e) => setTSeason(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">তারিখ</label>
+                <input
+                  type="text"
+                  value={tDateRange}
+                  onChange={(e) => setTDateRange(e.target.value)}
+                  placeholder="ডিসেম্বর ২০২৬"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">বিজয়ী (Champion)</label>
+                <input
+                  type="text"
+                  value={tChampion}
+                  onChange={(e) => setTChampion(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">রানার্স আপ</label>
+                <input
+                  type="text"
+                  value={tRunnerUp}
+                  onChange={(e) => setTRunnerUp(e.target.value)}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">ফাইনাল স্কোর</label>
+                <input
+                  type="text"
+                  value={tFinalScore}
+                  onChange={(e) => setTFinalScore(e.target.value)}
+                  placeholder="21 – 18"
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">কভার ছবির লিংক (URL)</label>
+                <input
+                  type="url"
+                  value={tImageUrl}
+                  onChange={(e) => setTImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">অংশগ্রহণকারী (কমা দিয়ে)</label>
+              <input
+                type="text"
+                value={tParticipants}
+                onChange={(e) => setTParticipants(e.target.value)}
+                placeholder="নাবিল, রাফি, আব্দুল হাই..."
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">মন্তব্য / নোট</label>
+              <textarea
+                rows={2}
+                value={tNotes}
+                onChange={(e) => setTNotes(e.target.value)}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              {editingTourId ? 'পরিবর্তন সেভ করুন' : 'আর্কাইভে যোগ করুন'}
+            </button>
+          </form>
+
+          <div className="xl:col-span-7 space-y-3">
+            {legacy.tournaments.map((tour) => (
+              <div
+                key={tour.id}
+                className="court-panel rounded-2xl p-4 flex items-center gap-4"
+              >
+                <img
+                  src={isValidImageUrl(tour.imageUrl) ? tour.imageUrl!.trim() : LEGACY_IMAGES[tour.imageKey]}
+                  alt={tour.name}
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-16 rounded-xl object-cover border border-purple-500/25 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs text-purple-300/80">
+                    সিজন {toBanglaNum(tour.season)} · {tour.year}
+                  </div>
+                  <div className="text-sm font-bold text-white truncate">{tour.name}</div>
+                  <div className="text-xs text-amber-300 truncate">
+                    🏆 {tour.champion} vs {tour.runnerUp} ({tour.finalScore})
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => startEditTour(tour)}
+                    className="p-2 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await onDeleteTournament(tour.id);
+                      notify(res.ok, res.ok ? 'হিস্টরি মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                    }}
+                    className="p-2 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: PLAYER SIGNUP APPROVAL QUEUE */}
+      {tab === 'approvals' && (
+        <div className="space-y-4">
+          <div className="court-panel-subtle rounded-2xl p-4 text-xs sm:text-sm text-purple-200/85 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              মোট নিবন্ধিত প্লেয়ার: <strong className="text-white">{playerAccounts.length}</strong> ·
+              অপেক্ষমান: <strong className="text-amber-300">{pendingCount}</strong>
+            </span>
+            <span className="text-xs text-purple-300/75">
+              অ্যাপ্রুভ করা প্লেয়াররাই কেবল লগইন করে খেলোয়াড় প্রোফাইল ব্যবহার করতে পারবেন।
+            </span>
+          </div>
+
+          {playerAccounts.length === 0 ? (
+            <div className="court-panel-subtle rounded-2xl p-10 text-center text-sm text-purple-200/65">
+              এখনো কোনো প্লেয়ার সাইন-আপ করেননি।
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {playerAccounts.map((acc) => (
+                <div key={acc.uid} className="court-panel rounded-2xl p-5 space-y-4">
+                  <div className="flex items-start gap-3.5">
+                    <AvatarImage src={acc.photoUrl} alt={acc.displayName} sizeClass="w-14 h-14" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-bold text-white truncate">
+                          {acc.displayName}
+                        </h3>
+                        {acc.status === 'pending' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-full">
+                            <Clock className="w-3 h-3" /> অপেক্ষমান
+                          </span>
+                        )}
+                        {acc.status === 'approved' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 rounded-full">
+                            <CheckCircle2 className="w-3 h-3" /> অনুমোদিত
+                          </span>
+                        )}
+                        {acc.status === 'rejected' && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-300 bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 rounded-full">
+                            <XCircle className="w-3 h-3" /> বাতিল
+                          </span>
+                        )}
+                      </div>
+                      {acc.phone && (
+                        <div className="inline-flex items-center gap-1 text-xs text-purple-200/90 mt-0.5 font-mono-tabular">
+                          <Phone className="w-3 h-3 text-purple-300 shrink-0" />
+                          <span>{acc.phone}</span>
+                        </div>
+                      )}
+                      {acc.email && !isSyntheticPhoneEmail(acc.email) && (
+                        <div className="text-xs text-purple-300/75 truncate">{acc.email}</div>
+                      )}
+                      {acc.favoriteShot && (
+                        <div className="text-xs text-purple-200/80 mt-1">
+                          পছন্দের শট: {acc.favoriteShot}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {acc.bio && (
+                    <p className="text-xs text-purple-100/75 leading-relaxed">{acc.bio}</p>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-purple-500/15">
+                    {acc.status !== 'approved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await onApprovePlayer(acc.uid);
+                          notify(
+                            res.ok,
+                            res.ok ? `${acc.displayName}-কে অনুমোদন করা হয়েছে!` : res.error || 'ব্যর্থ।'
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> অ্যাপ্রুভ করুন
+                      </button>
+                    )}
+                    {acc.status === 'approved' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBadgeTargetPlayerId(`acct_${acc.uid}`);
+                          setTab('badges');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/12 text-amber-200 hover:bg-amber-500/20 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        <Award className="w-3.5 h-3.5" /> {t('ব্যাচ দিন', 'Give Badges')}
+                      </button>
+                    )}
+                    {acc.status !== 'rejected' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await onRejectPlayer(acc.uid);
+                          notify(res.ok, res.ok ? 'আবেদন বাতিল করা হয়েছে।' : res.error || 'ব্যর্থ।');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/15 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> বাতিল করুন
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await onDeleteAccount(acc.uid);
+                        notify(res.ok, res.ok ? 'অ্যাকাউন্ট মুছে ফেলা হয়েছে।' : res.error || 'ব্যর্থ।');
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 text-rose-300 hover:bg-rose-500/15 px-3 py-1.5 text-xs cursor-pointer ml-auto"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> ডিলিট
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: CLUB INFO & FIREBASE SYNC */}
+      {tab === 'club' && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const res = await onUpdateClub(clubDraft);
+            notify(res.ok, res.ok ? 'ক্লাবের তথ্য Firebase-এ সেভ হয়েছে!' : res.error || 'সেভ করা যায়নি।');
+          }}
+          className="court-panel rounded-3xl p-6 space-y-5 max-w-2xl"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-500/20">
+            <h2 className="text-lg font-bold text-white">ক্লাব তথ্য ও Firebase অবস্থা</h2>
+            <span className="text-xs text-purple-300/80">
+              পোস্ট: {remoteCounts.memories} · খেলোয়াড়: {remoteCounts.players} · হিস্টরি:{' '}
+              {remoteCounts.tournaments}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">ক্লাবের নাম</label>
+              <input
+                type="text"
+                value={clubDraft.brandName}
+                onChange={(e) => setClubDraft({ ...clubDraft, brandName: e.target.value })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">কোর্টের অবস্থান</label>
+              <input
+                type="text"
+                value={clubDraft.courtLocation}
+                onChange={(e) => setClubDraft({ ...clubDraft, courtLocation: e.target.value })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">যাত্রা শুরুর বছর</label>
+              <input
+                type="number"
+                value={clubDraft.foundedYear}
+                onChange={(e) =>
+                  setClubDraft({ ...clubDraft, foundedYear: Number(e.target.value) })
+                }
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">বর্তমান সিজন</label>
+              <input
+                type="number"
+                value={clubDraft.currentSeason}
+                onChange={(e) =>
+                  setClubDraft({ ...clubDraft, currentSeason: Number(e.target.value) })
+                }
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <label className="block text-xs text-purple-200 mb-1">ট্যাগলাইন</label>
+              <input
+                type="text"
+                value={clubDraft.tagline}
+                onChange={(e) => setClubDraft({ ...clubDraft, tagline: e.target.value })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs text-purple-200 mb-1">হিরো শিরোনাম</label>
+            <input
+              type="text"
+              value={clubDraft.heroTitle}
+              onChange={(e) => setClubDraft({ ...clubDraft, heroTitle: e.target.value })}
+              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-purple-200 mb-1">পরিচিতি লেখা</label>
+            <textarea
+              rows={3}
+              value={clubDraft.introText}
+              onChange={(e) => setClubDraft({ ...clubDraft, introText: e.target.value })}
+              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
+          >
+            ক্লাব তথ্য সেভ করুন
+          </button>
+        </form>
+      )}
+    </div>
+  );
+};

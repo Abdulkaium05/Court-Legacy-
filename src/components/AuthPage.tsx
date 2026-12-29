@@ -1,0 +1,1141 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock,
+  Eye,
+  EyeOff,
+  Lock,
+  LogIn,
+  LogOut,
+  Palette,
+  Phone,
+  ShieldAlert,
+  ShieldCheck,
+  UserPlus,
+  XCircle,
+} from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { LEGACY_IMAGES } from '../data/legacyMock';
+import { ADMIN_EMAIL, isValidImageUrl } from '../firebase';
+import {
+  isSyntheticPhoneEmail,
+  isValidPhoneInput,
+  type AuthState,
+} from '../hooks/useFirebaseAuth';
+import type { AppTheme } from '../types/theme';
+import { AvatarImage } from './AvatarImage';
+
+interface AuthPageProps {
+  auth: AuthState;
+  brandName: string;
+  foundedYear: number;
+  currentSeason: number;
+  tagline: string;
+  theme: AppTheme;
+  initialTab?: 'login' | 'signup' | 'admin';
+  onContinueAsViewer: () => void;
+  onEnterApp: () => void;
+  onOpenAdminStudio: () => void;
+  onOpenThemePicker: () => void;
+}
+
+export const AuthPage: React.FC<AuthPageProps> = ({
+  auth,
+  brandName,
+  foundedYear,
+  currentSeason,
+  tagline,
+  theme,
+  initialTab = 'login',
+  onContinueAsViewer,
+  onEnterApp,
+  onOpenAdminStudio,
+  onOpenThemePicker,
+}) => {
+  const {
+    user,
+    isAdmin,
+    playerAccount,
+    playerLoading,
+    authError,
+    clearAuthError,
+    signInWithGoogle,
+    signInWithPhonePassword,
+    signUpWithPhonePassword,
+    registerPlayerAccount,
+    signOutUser,
+  } = auth;
+
+  const { lang, setLang, t, num } = useLanguage();
+  const isSky = theme === 'sky';
+  const [mode, setMode] = useState<'login' | 'signup' | 'admin'>(initialTab);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [adminSigningIn, setAdminSigningIn] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Login form state
+  const [loginPhone, setLoginPhone] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+
+  // Signup / Complete profile form state
+  const [fullName, setFullName] = useState(user?.displayName || '');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [photoUrl, setPhotoUrl] = useState(user?.photoURL || '');
+  const [favoriteShot, setFavoriteShot] = useState('');
+  const [bio, setBio] = useState('');
+
+  const switchMode = (next: 'login' | 'signup' | 'admin') => {
+    setMode(next);
+    setFeedback(null);
+    clearAuthError();
+  };
+
+  const handleAdminGoogleSignIn = async () => {
+    setFeedback(null);
+    clearAuthError();
+    setAdminSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } finally {
+      setAdminSigningIn(false);
+    }
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    clearAuthError();
+    if (!isValidPhoneInput(loginPhone)) {
+      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      return;
+    }
+    setSubmitting(true);
+    const res = await signInWithPhonePassword(loginPhone, loginPassword);
+    setSubmitting(false);
+    if (!res.ok) {
+      setFeedback({ ok: false, text: res.error || 'লগইন করা যায়নি।' });
+    }
+  };
+
+  const handleSignupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    clearAuthError();
+
+    if (!fullName.trim()) {
+      setFeedback({ ok: false, text: 'আপনার পুরো নাম লিখুন।' });
+      return;
+    }
+    if (!isValidPhoneInput(signupPhone)) {
+      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      return;
+    }
+    if (signupPassword.length < 6) {
+      setFeedback({ ok: false, text: 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।' });
+      return;
+    }
+    if (signupPassword !== confirmPassword) {
+      setFeedback({ ok: false, text: 'দুইটি পাসওয়ার্ড এক রকম হয়নি।' });
+      return;
+    }
+    if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
+      setFeedback({ ok: false, text: 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await signUpWithPhonePassword({
+      displayName: fullName,
+      phone: signupPhone,
+      password: signupPassword,
+      photoUrl,
+      favoriteShot,
+      bio,
+    });
+    setSubmitting(false);
+
+    if (res.ok) {
+      setFeedback({
+        ok: true,
+        text: 'সাইন-আপ সম্পন্ন হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি প্লেয়ার হিসেবে প্রবেশ করতে পারবেন।',
+      });
+    } else {
+      setFeedback({ ok: false, text: res.error || 'সাইন-আপ করা যায়নি।' });
+    }
+  };
+
+  const handleCompleteGoogleProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    if (!fullName.trim()) {
+      setFeedback({ ok: false, text: 'আপনার পুরো নাম লিখুন।' });
+      return;
+    }
+    if (signupPhone.trim() && !isValidPhoneInput(signupPhone)) {
+      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      return;
+    }
+    if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
+      setFeedback({ ok: false, text: 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await registerPlayerAccount({
+      displayName: fullName,
+      phone: signupPhone,
+      photoUrl,
+      favoriteShot,
+      bio,
+    });
+    setSubmitting(false);
+    if (res.ok) {
+      setFeedback({
+        ok: true,
+        text: 'আপনার আবেদন জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ করতে পারবেন।',
+      });
+    } else {
+      setFeedback({ ok: false, text: res.error || 'আবেদন জমা দেওয়া যায়নি।' });
+    }
+  };
+
+  const inputClass = isSky
+    ? 'w-full rounded-xl bg-white border border-sky-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-sky-500'
+    : 'w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2.5 text-sm text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400';
+
+  const labelClass = isSky
+    ? 'block text-xs font-medium text-slate-700 mb-1'
+    : 'block text-xs font-medium text-purple-200 mb-1';
+
+  const subtleBtnClass = isSky
+    ? 'inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50/80 hover:bg-sky-100 px-4 py-2.5 text-sm font-medium text-sky-900 cursor-pointer transition-colors'
+    : 'inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 cursor-pointer transition-colors';
+
+  const yearsPlaying = Math.max(1, new Date().getFullYear() - foundedYear + 1);
+
+  return (
+    <div
+      className={`min-h-dvh flex flex-col ${
+        isSky ? 'text-slate-900' : 'text-[#F5F3FF]'
+      }`}
+    >
+      {/* Top minimal bar */}
+      <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div
+          className={`font-script text-2xl sm:text-3xl ${
+            isSky ? 'text-sky-600' : 'text-[#E9D5FF]'
+          }`}
+        >
+          {brandName}
+        </div>
+        <div className="flex items-center gap-2">
+          <div
+            className={`inline-flex items-center rounded-xl border p-0.5 text-xs font-semibold ${
+              isSky
+                ? 'border-sky-200 bg-white/90'
+                : 'border-purple-500/30 bg-[#140D24]/90'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setLang('bn')}
+              className={`px-2 py-1 rounded-lg cursor-pointer transition-colors ${
+                lang === 'bn'
+                  ? 'bg-purple-600 text-white'
+                  : isSky
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-purple-200/75 hover:text-white'
+              }`}
+            >
+              বাংলা
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2 py-1 rounded-lg cursor-pointer transition-colors ${
+                lang === 'en'
+                  ? 'bg-purple-600 text-white'
+                  : isSky
+                  ? 'text-slate-600 hover:text-slate-900'
+                  : 'text-purple-200/75 hover:text-white'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onContinueAsViewer}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+              isSky
+                ? 'border-sky-200 bg-white/90 hover:bg-sky-50 text-sky-700'
+                : 'border-purple-500/30 bg-[#140D24]/90 hover:bg-purple-900/40 text-purple-100'
+            }`}
+          >
+            <Eye className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">{t('ভিউয়ার মোড', 'Viewer Mode')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenThemePicker}
+            aria-label={t('থিম পরিবর্তন করুন', 'Change theme')}
+            className={`inline-flex items-center justify-center rounded-xl border w-9 h-9 sm:w-10 sm:h-10 cursor-pointer transition-colors ${
+              isSky
+                ? 'border-sky-200 bg-white/90 hover:bg-sky-50 text-sky-700'
+                : 'border-purple-500/30 bg-[#140D24]/90 hover:bg-purple-900/40 text-purple-100'
+            }`}
+          >
+            <Palette className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-8 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+          {/* Left Editorial Showcase (visible on desktop) */}
+          <div className="hidden lg:flex lg:col-span-6 flex-col gap-6">
+            <div className="space-y-3">
+              <div
+                className={`text-xs font-semibold tracking-wide flex items-center gap-2 ${
+                  isSky ? 'text-sky-700' : 'text-purple-300'
+                }`}
+              >
+                <span>{t(`যাত্রা শুরু ${num(foundedYear)}`, `Est. ${foundedYear}`)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{t(`সিজন ${num(currentSeason)} চলছে`, `Season ${currentSeason}`)}</span>
+                <span aria-hidden="true">·</span>
+                <span>{t(`${num(yearsPlaying)} বছরের ঐতিহ্য`, `${yearsPlaying} years legacy`)}</span>
+              </div>
+              <h1
+                className={`text-4xl xl:text-5xl font-bold leading-tight text-balance ${
+                  isSky ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                {t('আমাদের মাঠ, আমাদের স্মৃতি, আমাদের লড়াই।', 'Our court, our memories, our battle.')}
+              </h1>
+              <p
+                className={`text-sm leading-relaxed max-w-lg ${
+                  isSky ? 'text-slate-600' : 'text-purple-200/80'
+                }`}
+              >
+                {t(
+                  `${num(foundedYear)} সাল থেকে শুরু হওয়া আমাদের ব্যাডমিন্টন ক্লাবের প্রতিটি সিজন, খেলোয়াড়দের প্রোফাইল, পোস্ট ও লাইভ টুর্নামেন্টের স্কোর দেখতে ভিউয়ার হিসেবে প্রবেশ করুন — অথবা খেলোয়াড় হিসেবে সাইন-আপ করুন।`,
+                  `Explore every season since ${foundedYear}, player profiles, stories, and live tournament scores as a viewer — or sign up as a player.`
+                )}
+              </p>
+            </div>
+
+            <div className="relative rounded-3xl overflow-hidden border border-purple-500/30 aspect-[16/10] bg-[#0D0818]">
+              <img
+                src={LEGACY_IMAGES.hero}
+                alt="Court Legacy রাতের ব্যাডমিন্টন কোর্ট"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#07050D]/85 via-[#07050D]/20 to-transparent" />
+              <div className="photo-scrim-text absolute bottom-5 left-5 right-5">
+                <div className="font-script text-2xl text-[#E9D5FF]">{tagline}</div>
+                <div className="text-xs text-purple-200/85 mt-1">
+                  সাধারণ দর্শকদের কোনো লগইন লাগবে না — সরাসরি লাইভ টুর্নামেন্ট ও পোস্ট দেখুন।
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Focused Auth Card */}
+          <div className="lg:col-span-6 w-full max-w-md mx-auto">
+            <div className="court-panel rounded-3xl p-5 sm:p-7 space-y-5">
+              {/* Mobile intro heading */}
+              <div className="lg:hidden text-center space-y-1">
+                <div
+                  className={`text-[11px] font-semibold ${
+                    isSky ? 'text-sky-700' : 'text-purple-300'
+                  }`}
+                >
+                  {t(
+                    `শুরু ${num(foundedYear)} · সিজন ${num(currentSeason)}`,
+                    `Est. ${num(foundedYear)} · Season ${num(currentSeason)}`
+                  )}
+                </div>
+                <h1
+                  className={`text-xl font-bold ${isSky ? 'text-slate-900' : 'text-white'}`}
+                >
+                  {t(`${brandName}-এ স্বাগতম`, `Welcome to ${brandName}`)}
+                </h1>
+              </div>
+
+              {(feedback || authError) && (
+                <div
+                  className={`rounded-xl px-4 py-3 text-xs leading-relaxed border ${
+                    feedback?.ok
+                      ? isSky
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                        : 'bg-emerald-500/12 border-emerald-400/40 text-emerald-200'
+                      : isSky
+                      ? 'bg-rose-50 border-rose-300 text-rose-800'
+                      : 'bg-rose-500/12 border-rose-400/40 text-rose-200'
+                  }`}
+                >
+                  {feedback?.text || authError}
+                </div>
+              )}
+
+              {/* STATE A: Signed Out — Login / Sign Up / Admin Tabs */}
+              {!user && (
+                <>
+                  <div
+                    className={`grid grid-cols-3 gap-1 p-1 rounded-2xl border ${
+                      isSky
+                        ? 'bg-sky-50 border-sky-200'
+                        : 'bg-[#0B0714] border-purple-500/25'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      className={`py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                        mode === 'login'
+                          ? 'bg-purple-600 text-white'
+                          : isSky
+                          ? 'text-slate-600 hover:text-slate-900'
+                          : 'text-purple-200/75 hover:text-white'
+                      }`}
+                    >
+                      {t('লগইন', 'Login')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('signup')}
+                      className={`py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                        mode === 'signup'
+                          ? 'bg-purple-600 text-white'
+                          : isSky
+                          ? 'text-slate-600 hover:text-slate-900'
+                          : 'text-purple-200/75 hover:text-white'
+                      }`}
+                    >
+                      {t('সাইন-আপ', 'Sign Up')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode('admin')}
+                      className={`inline-flex items-center justify-center gap-1 py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                        mode === 'admin'
+                          ? 'bg-emerald-600 text-white'
+                          : isSky
+                          ? 'text-emerald-700 hover:text-emerald-900'
+                          : 'text-emerald-300/85 hover:text-emerald-100'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('অ্যাডমিন', 'Admin')}</span>
+                    </button>
+                  </div>
+
+                  {mode === 'admin' ? (
+                    <div className="space-y-4 py-1">
+                      <div
+                        className={`rounded-2xl border p-5 space-y-3 text-center ${
+                          isSky
+                            ? 'border-emerald-200 bg-emerald-50/70'
+                            : 'border-emerald-400/30 bg-emerald-500/8'
+                        }`}
+                      >
+                        <div
+                          className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
+                            isSky
+                              ? 'bg-white border-emerald-300 text-emerald-600'
+                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                          }`}
+                        >
+                          <ShieldCheck className="w-7 h-7" />
+                        </div>
+                        <div className="space-y-1">
+                          <h2
+                            className={`text-lg font-bold ${
+                              isSky ? 'text-slate-900' : 'text-white'
+                            }`}
+                          >
+                            নিরাপদ অ্যাডমিন পোর্টাল
+                          </h2>
+                          <p
+                            className={`text-xs leading-relaxed ${
+                              isSky ? 'text-slate-600' : 'text-purple-200/80'
+                            }`}
+                          >
+                            শুধুমাত্র অনুমোদিত ক্লাব মালিকের ভেরিফায়েড Google অ্যাকাউন্ট দিয়ে এই
+                            প্যানেলে প্রবেশ করা যাবে।
+                          </p>
+                        </div>
+
+                        <div
+                          className={`rounded-xl border px-3 py-2 text-xs font-mono-tabular truncate ${
+                            isSky
+                              ? 'border-emerald-200 bg-white text-emerald-800'
+                              : 'border-emerald-400/25 bg-[#0B0714] text-emerald-200'
+                          }`}
+                        >
+                          {ADMIN_EMAIL}
+                        </div>
+                      </div>
+
+                      <div
+                        className={`rounded-2xl border p-4 space-y-2 ${
+                          isSky
+                            ? 'border-sky-200 bg-sky-50/60'
+                            : 'border-purple-500/20 bg-[#0B0714]/70'
+                        }`}
+                      >
+                        <div
+                          className={`text-[11px] font-semibold uppercase tracking-wider ${
+                            isSky ? 'text-sky-800' : 'text-purple-300/80'
+                          }`}
+                        >
+                          অ্যাডমিন নিয়ন্ত্রণসমূহ
+                        </div>
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                          {[
+                            'পোস্ট ও হিস্টরি প্রকাশ',
+                            'খেলোয়াড় ও ব্যাচ প্রদান',
+                            'প্লেয়ার সাইন-আপ অ্যাপ্রুভাল',
+                            'লাইভ স্কোর ও ড্র পরিচালনা',
+                          ].map((perm) => (
+                            <li
+                              key={perm}
+                              className={`flex items-center gap-1.5 ${
+                                isSky ? 'text-slate-700' : 'text-purple-100/90'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <span>{perm}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={adminSigningIn}
+                        onClick={() => void handleAdminGoogleSignIn()}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
+                      >
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
+                        <span>
+                          {adminSigningIn ? 'যাচাই করা হচ্ছে...' : 'Google দিয়ে অ্যাডমিন লগইন'}
+                        </span>
+                      </button>
+
+                      <div
+                        className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed ${
+                          isSky
+                            ? 'border-amber-200 bg-amber-50 text-amber-900'
+                            : 'border-amber-400/25 bg-amber-500/8 text-amber-200/90'
+                        }`}
+                      >
+                        <ShieldAlert className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
+                        <span>
+                          অন্য কোনো অ্যাকাউন্ট দিয়ে লগইন করলে এডিট অ্যাক্সেস পাওয়া যাবে না; আপনি
+                          শুধুমাত্র ভিউয়ার বা অনুমোদিত প্লেয়ার হিসেবে দেখতে পারবেন।
+                        </span>
+                      </div>
+                    </div>
+                  ) : mode === 'login' ? (
+                    <form onSubmit={handleLoginSubmit} className="space-y-4">
+                      <div>
+                        <label htmlFor="login-phone" className={labelClass}>
+                          মোবাইল নম্বর
+                        </label>
+                        <div className="relative">
+                          <Phone
+                            className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                              isSky ? 'text-sky-500' : 'text-purple-300/70'
+                            }`}
+                          />
+                          <input
+                            id="login-phone"
+                            type="tel"
+                            inputMode="tel"
+                            required
+                            autoComplete="tel"
+                            value={loginPhone}
+                            onChange={(e) => setLoginPhone(e.target.value)}
+                            placeholder="017XXXXXXXX"
+                            className={`${inputClass} pl-10`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="login-password" className={labelClass}>
+                          পাসওয়ার্ড
+                        </label>
+                        <div className="relative">
+                          <Lock
+                            className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                              isSky ? 'text-sky-500' : 'text-purple-300/70'
+                            }`}
+                          />
+                          <input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            placeholder="আপনার পাসওয়ার্ড"
+                            className={`${inputClass} pl-10 pr-10`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                            className={`absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
+                              isSky ? 'text-slate-500' : 'text-purple-300/70'
+                            }`}
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
+                      >
+                        <LogIn className="w-4 h-4" />
+                        {submitting ? 'লগইন হচ্ছে...' : 'লগইন করুন'}
+                      </button>
+
+                      <div className="relative flex items-center py-1">
+                        <div
+                          className={`flex-grow border-t ${
+                            isSky ? 'border-sky-200' : 'border-purple-500/25'
+                          }`}
+                        />
+                        <span
+                          className={`px-3 text-[11px] ${
+                            isSky ? 'text-slate-500' : 'text-purple-300/70'
+                          }`}
+                        >
+                          অথবা
+                        </span>
+                        <div
+                          className={`flex-grow border-t ${
+                            isSky ? 'border-sky-200' : 'border-purple-500/25'
+                          }`}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => switchMode('admin')}
+                        className={`${subtleBtnClass} w-full`}
+                      >
+                        <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
+                        <span>অ্যাডমিন পোর্টালে যান</span>
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleSignupSubmit} className="space-y-3.5">
+                      <div className="flex items-center gap-3">
+                        <AvatarImage
+                          src={photoUrl}
+                          alt={fullName || 'P'}
+                          sizeClass="w-12 h-12"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <label htmlFor="signup-photo" className={labelClass}>
+                            ছবির লিংক (ঐচ্ছিক, Image URL)
+                          </label>
+                          <input
+                            id="signup-photo"
+                            type="url"
+                            value={photoUrl}
+                            onChange={(e) => setPhotoUrl(e.target.value)}
+                            placeholder="https://example.com/photo.jpg"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="signup-name" className={labelClass}>
+                          আপনার পুরো নাম *
+                        </label>
+                        <input
+                          id="signup-name"
+                          type="text"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="যেমন: রাফি আহমেদ"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="signup-phone" className={labelClass}>
+                          মোবাইল নম্বর *
+                        </label>
+                        <div className="relative">
+                          <Phone
+                            className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                              isSky ? 'text-sky-500' : 'text-purple-300/70'
+                            }`}
+                          />
+                          <input
+                            id="signup-phone"
+                            type="tel"
+                            inputMode="tel"
+                            required
+                            autoComplete="tel"
+                            value={signupPhone}
+                            onChange={(e) => setSignupPhone(e.target.value)}
+                            placeholder="017XXXXXXXX"
+                            className={`${inputClass} pl-10`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="signup-pass" className={labelClass}>
+                            পাসওয়ার্ড *
+                          </label>
+                          <div className="relative">
+                            <input
+                              id="signup-pass"
+                              type={showPassword ? 'text' : 'password'}
+                              required
+                              minLength={6}
+                              autoComplete="new-password"
+                              value={signupPassword}
+                              onChange={(e) => setSignupPassword(e.target.value)}
+                              placeholder="কমপক্ষে ৬ অক্ষর"
+                              className={`${inputClass} pr-9`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((v) => !v)}
+                              aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                              className={`absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer ${
+                                isSky ? 'text-slate-500' : 'text-purple-300/70'
+                              }`}
+                            >
+                              {showPassword ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <label htmlFor="signup-confirm" className={labelClass}>
+                            পাসওয়ার্ড নিশ্চিত *
+                          </label>
+                          <input
+                            id="signup-confirm"
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            autoComplete="new-password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            placeholder="আবার লিখুন"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="signup-shot" className={labelClass}>
+                          পছন্দের শট (ঐচ্ছিক)
+                        </label>
+                        <input
+                          id="signup-shot"
+                          type="text"
+                          value={favoriteShot}
+                          onChange={(e) => setFavoriteShot(e.target.value)}
+                          placeholder="যেমন: জাম্প স্ম্যাশ / নেট ড্রপ"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="signup-bio" className={labelClass}>
+                          সংক্ষিপ্ত পরিচয় (ঐচ্ছিক)
+                        </label>
+                        <textarea
+                          id="signup-bio"
+                          rows={2}
+                          value={bio}
+                          onChange={(e) => setBio(e.target.value)}
+                          placeholder="আপনার খেলার ধরন সম্পর্কে সংক্ষেপে লিখুন..."
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        {submitting ? 'আবেদন জমা হচ্ছে...' : 'অ্যাপ্রুভালের জন্য সাইন-আপ করুন'}
+                      </button>
+
+                      <p
+                        className={`text-[11px] leading-relaxed text-center ${
+                          isSky ? 'text-slate-500' : 'text-purple-300/75'
+                        }`}
+                      >
+                        সাইন-আপের পর অ্যাডমিন অনুমোদন দিলে আপনার প্লেয়ার অ্যাকাউন্ট সক্রিয় হবে।
+                      </p>
+                    </form>
+                  )}
+
+                  {/* Viewer Bypass Button (No Login Required) */}
+                  <div
+                    className={`pt-4 border-t ${
+                      isSky ? 'border-sky-200' : 'border-purple-500/20'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={onContinueAsViewer}
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold cursor-pointer transition-colors ${
+                        isSky
+                          ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                          : 'border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200'
+                      }`}
+                    >
+                      <Eye className="w-4 h-4 shrink-0" />
+                      <span>{t('লগইন ছাড়াই ভিউয়ার হিসেবে দেখুন', 'Continue as Viewer (No Login)')}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {/* STATE B: Signed in as Admin */}
+              {user && isAdmin && (
+                <div className="space-y-4">
+                  <div
+                    className={`rounded-2xl border p-4 flex items-center gap-3.5 ${
+                      isSky
+                        ? 'border-emerald-300 bg-emerald-50'
+                        : 'border-emerald-400/35 bg-emerald-500/10'
+                    }`}
+                  >
+                    <AvatarImage
+                      src={user.photoURL}
+                      alt={user.displayName || 'Admin'}
+                      sizeClass="w-12 h-12"
+                    />
+                    <div className="min-w-0">
+                      <div
+                        className={`flex items-center gap-1.5 text-sm font-bold ${
+                          isSky ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="truncate">{user.displayName || 'অ্যাডমিন'}</span>
+                      </div>
+                      <div
+                        className={`text-xs truncate ${
+                          isSky ? 'text-emerald-700' : 'text-emerald-200/90'
+                        }`}
+                      >
+                        {ADMIN_EMAIL}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={onEnterApp}
+                      className="rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                    >
+                      হোমপেজে যান
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenAdminStudio}
+                      className={subtleBtnClass}
+                    >
+                      অ্যাডমিন স্টুডিও
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs text-rose-400 hover:underline py-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    লগআউট করুন
+                  </button>
+                </div>
+              )}
+
+              {/* STATE C: Checking Player Account */}
+              {user && !isAdmin && playerLoading && (
+                <div
+                  className={`py-8 text-center text-sm ${
+                    isSky ? 'text-slate-600' : 'text-purple-200/80'
+                  }`}
+                >
+                  অ্যাকাউন্টের অবস্থা যাচাই করা হচ্ছে...
+                </div>
+              )}
+
+              {/* STATE D: New Google/Auth User Without Firestore Profile */}
+              {user && !isAdmin && !playerLoading && !playerAccount && (
+                <form onSubmit={handleCompleteGoogleProfile} className="space-y-3.5">
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                      isSky
+                        ? 'border-sky-200 bg-sky-50 text-sky-900'
+                        : 'border-purple-500/25 bg-[#0B0714] text-purple-200'
+                    }`}
+                  >
+                    <div className="font-semibold">প্লেয়ার নিবন্ধন সম্পূর্ণ করুন</div>
+                    {user.email && !isSyntheticPhoneEmail(user.email) && (
+                      <div className="opacity-80 truncate">{user.email}</div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="complete-name" className={labelClass}>
+                      আপনার নাম *
+                    </label>
+                    <input
+                      id="complete-name"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="যেমন: রাফি আহমেদ"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="complete-phone" className={labelClass}>
+                      মোবাইল নম্বর (ঐচ্ছিক)
+                    </label>
+                    <input
+                      id="complete-phone"
+                      type="tel"
+                      value={signupPhone}
+                      onChange={(e) => setSignupPhone(e.target.value)}
+                      placeholder="017XXXXXXXX"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="complete-photo" className={labelClass}>
+                      প্রোফাইল ছবির লিংক (ঐচ্ছিক)
+                    </label>
+                    <input
+                      id="complete-photo"
+                      type="url"
+                      value={photoUrl}
+                      onChange={(e) => setPhotoUrl(e.target.value)}
+                      placeholder="https://example.com/photo.jpg"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="complete-shot" className={labelClass}>
+                      পছন্দের শট
+                    </label>
+                    <input
+                      id="complete-shot"
+                      type="text"
+                      value={favoriteShot}
+                      onChange={(e) => setFavoriteShot(e.target.value)}
+                      placeholder="যেমন: জাম্প স্ম্যাশ"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="flex gap-2.5 pt-1">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex-1 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                    >
+                      {submitting ? 'জমা হচ্ছে...' : 'জমা দিন'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void signOutUser()}
+                      className={subtleBtnClass}
+                    >
+                      বাতিল
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* STATE E: Pending Approval */}
+              {user && !isAdmin && playerAccount?.status === 'pending' && (
+                <div className="space-y-4">
+                  <div
+                    className={`rounded-2xl border p-5 text-center space-y-2.5 ${
+                      isSky
+                        ? 'border-amber-300 bg-amber-50'
+                        : 'border-amber-400/40 bg-amber-500/10'
+                    }`}
+                  >
+                    <Clock className="w-9 h-9 text-amber-500 mx-auto" />
+                    <h2
+                      className={`text-base font-bold ${
+                        isSky ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      অ্যাডমিন অনুমোদনের অপেক্ষায়
+                    </h2>
+                    <p
+                      className={`text-xs leading-relaxed ${
+                        isSky ? 'text-amber-900' : 'text-amber-100/90'
+                      }`}
+                    >
+                      ধন্যবাদ, <strong>{playerAccount.displayName}</strong>! আপনার প্লেয়ার
+                      অ্যাকাউন্টটি অ্যাডমিন অনুমোদন করলেই আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ করতে
+                      পারবেন। চাইলে এখনই ভিউয়ার হিসেবে সব পোস্ট ও লাইভ খেলা দেখতে পারেন।
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onContinueAsViewer}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4" />
+                    ভিউয়ার হিসেবে দেখুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className={`${subtleBtnClass} w-full`}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    লগআউট করুন
+                  </button>
+                </div>
+              )}
+
+              {/* STATE F: Rejected */}
+              {user && !isAdmin && playerAccount?.status === 'rejected' && (
+                <div className="space-y-4">
+                  <div
+                    className={`rounded-2xl border p-5 text-center space-y-2.5 ${
+                      isSky
+                        ? 'border-rose-300 bg-rose-50'
+                        : 'border-rose-400/40 bg-rose-500/10'
+                    }`}
+                  >
+                    <XCircle className="w-9 h-9 text-rose-500 mx-auto" />
+                    <h2
+                      className={`text-base font-bold ${
+                        isSky ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      আবেদন অনুমোদিত হয়নি
+                    </h2>
+                    <p
+                      className={`text-xs leading-relaxed ${
+                        isSky ? 'text-rose-900' : 'text-rose-100/90'
+                      }`}
+                    >
+                      আপনার প্লেয়ার সাইন-আপ আবেদনটি অ্যাডমিন অনুমোদন করেননি। প্রয়োজনে ক্লাব
+                      অ্যাডমিনের সাথে যোগাযোগ করুন।
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onContinueAsViewer}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4" />
+                    ভিউয়ার হিসেবে দেখুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className={`${subtleBtnClass} w-full`}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    লগআউট করুন
+                  </button>
+                </div>
+              )}
+
+              {/* STATE G: Approved Player */}
+              {user && !isAdmin && playerAccount?.status === 'approved' && (
+                <div className="space-y-4">
+                  <div
+                    className={`rounded-2xl border p-4 flex items-center gap-3.5 ${
+                      isSky
+                        ? 'border-emerald-300 bg-emerald-50'
+                        : 'border-emerald-400/35 bg-emerald-500/10'
+                    }`}
+                  >
+                    <AvatarImage
+                      src={playerAccount.photoUrl || user.photoURL}
+                      alt={playerAccount.displayName}
+                      sizeClass="w-12 h-12"
+                    />
+                    <div className="min-w-0">
+                      <div
+                        className={`flex items-center gap-1.5 text-sm font-bold ${
+                          isSky ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <span className="truncate">{playerAccount.displayName}</span>
+                      </div>
+                      <div
+                        className={`text-xs ${
+                          isSky ? 'text-emerald-700' : 'text-emerald-200/90'
+                        }`}
+                      >
+                        অনুমোদিত খেলোয়াড় · লাইভ ভিউ সক্রিয়
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onEnterApp}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
+                  >
+                    অ্যাপে প্রবেশ করুন
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className={`${subtleBtnClass} w-full`}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    লগআউট করুন
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
