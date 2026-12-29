@@ -1,4 +1,5 @@
 import type {
+  GameSetScore,
   Group,
   KnockoutState,
   Match,
@@ -950,20 +951,28 @@ export async function generateSingleMatchPoster(
     teamB: Team;
     scoreA: number;
     scoreB: number;
+    sets?: GameSetScore[];
   }
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
   const palette = getPosterPalette();
 
+  const hasSets = Array.isArray(input.sets) && input.sets.length >= 2;
+  const setsList = hasSets ? input.sets! : [];
+  const totalRallyA = hasSets ? setsList.reduce((s, g) => s + g.a, 0) : input.scoreA;
+  const totalRallyB = hasSets ? setsList.reduce((s, g) => s + g.b, 0) : input.scoreB;
+  const rallyDiff = totalRallyA - totalRallyB;
+
   const w = 1080;
-  const h = 760;
+  const h = hasSets ? 865 : 760;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  const sub = [input.matchTitle, input.dateLabel, input.timeLabel].filter(Boolean).join(' · ');
-  drawPosterBackground(ctx, w, h, settings, input.stageType, palette, sub);
+  const subParts = [input.matchTitle, input.dateLabel, input.timeLabel].filter(Boolean);
+  if (hasSets) subParts.push('ট্রিপল ম্যাচ (বেস্ট অফ ৩)');
+  drawPosterBackground(ctx, w, h, settings, input.stageType, palette, subParts.join(' · '));
 
   const aWon = input.scoreA > input.scoreB;
   const bWon = input.scoreB > input.scoreA;
@@ -974,7 +983,7 @@ export async function generateSingleMatchPoster(
   const cx = 64;
   const cy = 264;
   const cw = w - cx * 2;
-  const ch = 340;
+  const ch = hasSets ? 445 : 340;
   ctx.fillStyle = palette.cardBg;
   roundRectPath(ctx, cx, cy, cw, ch, 26);
   ctx.fill();
@@ -982,7 +991,7 @@ export async function generateSingleMatchPoster(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Team A panel
+  // Team A & B panels
   const panelW = 350;
   const panelH = 190;
   const py = cy + 44;
@@ -1011,7 +1020,13 @@ export async function generateSingleMatchPoster(
 
     ctx.fillStyle = won ? palette.winText : palette.secondaryText;
     ctx.font = `700 58px ${FONT_MONO}`;
-    ctx.fillText(String(score), px + panelW / 2, py + 154);
+    ctx.fillText(String(score), px + panelW / 2, py + (hasSets ? 148 : 154));
+
+    if (hasSets) {
+      ctx.fillStyle = palette.mutedText;
+      ctx.font = `500 12px ${FONT_SANS}`;
+      ctx.fillText('গেম জয়', px + panelW / 2, py + 178);
+    }
   };
 
   drawTeamPanel(cx + 38, input.teamA, input.scoreA, aWon);
@@ -1026,13 +1041,67 @@ export async function generateSingleMatchPoster(
   ctx.font = `700 22px ${FONT_SANS}`;
   ctx.fillText('VS', w / 2, py + panelH / 2 + 1);
 
+  // Per-game score cards for Triple Match (shows ALL played games clearly)
+  if (hasSets) {
+    const setsRowY = cy + 258;
+    const innerW = cw - 76;
+    const gap = 18;
+    const boxW = (innerW - gap * (setsList.length - 1)) / setsList.length;
+    const boxH = 88;
+
+    setsList.forEach((g, idx) => {
+      const bx = cx + 38 + idx * (boxW + gap);
+      ctx.fillStyle = palette.panelBg;
+      roundRectPath(ctx, bx, setsRowY, boxW, boxH, 16);
+      ctx.fill();
+      ctx.strokeStyle = palette.panelBorder;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = palette.mutedText;
+      ctx.font = `600 14px ${FONT_SANS}`;
+      ctx.fillText(
+        idx === 2 ? 'গেম ৩ (ফয়সালা)' : `গেম ${idx + 1}`,
+        bx + boxW / 2,
+        setsRowY + 24
+      );
+
+      const gAWon = g.a > g.b;
+      const gBWon = g.b > g.a;
+      ctx.font = `700 32px ${FONT_MONO}`;
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = gAWon ? palette.winText : palette.secondaryText;
+      ctx.fillText(String(g.a), bx + boxW / 2 - 16, setsRowY + 58);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = palette.neutralText;
+      ctx.font = `700 24px ${FONT_MONO}`;
+      ctx.fillText('–', bx + boxW / 2, setsRowY + 57);
+
+      ctx.textAlign = 'left';
+      ctx.font = `700 32px ${FONT_MONO}`;
+      ctx.fillStyle = gBWon ? palette.winText : palette.secondaryText;
+      ctx.fillText(String(g.b), bx + boxW / 2 + 16, setsRowY + 58);
+    });
+  }
+
   // Bottom result summary strip
-  const resText =
-    input.stageType === 'গ্রুপ ম্যাচ'
-      ? `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  ব্যবধান: +${margin}  ·  ম্যাচ পয়েন্ট: +2 / 0`
-      : `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  পয়েন্ট ব্যবধান: +${margin}`;
+  const winnerRallyDiff = aWon ? rallyDiff : -rallyDiff;
+  const diffStr = winnerRallyDiff >= 0 ? `+${winnerRallyDiff}` : `${winnerRallyDiff}`;
+  const resText = hasSets
+    ? input.stageType === 'গ্রুপ ম্যাচ'
+      ? `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})  ·  +2 / 0 pts`
+      : `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})`
+    : input.stageType === 'গ্রুপ ম্যাচ'
+    ? `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  ব্যবধান: +${margin}  ·  ম্যাচ পয়েন্ট: +2 / 0`
+    : `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  পয়েন্ট ব্যবধান: +${margin}`;
+
+  const summaryY = hasSets ? cy + 368 : cy + 258;
   ctx.fillStyle = palette.summaryBg;
-  roundRectPath(ctx, cx + 38, cy + 258, cw - 76, 52, 14);
+  roundRectPath(ctx, cx + 38, summaryY, cw - 76, 52, 14);
   ctx.fill();
   ctx.strokeStyle = palette.summaryBorder;
   ctx.lineWidth = 1;
@@ -1040,8 +1109,8 @@ export async function generateSingleMatchPoster(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = palette.summaryText;
-  ctx.font = `600 18px ${FONT_SANS}`;
-  ctx.fillText(resText, w / 2, cy + 285);
+  fitDisplayText(ctx, resText, 18, 13, cw - 108, '600');
+  ctx.fillText(resText, w / 2, summaryY + 27, cw - 108);
 
   drawPosterFooter(ctx, w, h, settings, palette);
 
@@ -1068,6 +1137,7 @@ export async function generateDayMatchesPoster(
       fallbackB?: string;
       scoreA: number | null;
       scoreB: number | null;
+      sets?: GameSetScore[];
       completed: boolean;
       timeLabel?: string;
     }>;
@@ -1076,9 +1146,10 @@ export async function generateDayMatchesPoster(
   await waitForFontsSafe();
   const palette = getPosterPalette();
 
+  const anySets = input.rows.some((r) => Array.isArray(r.sets) && r.sets.length >= 2);
   const w = 1200;
   const padX = 56;
-  const rowH = 72;
+  const rowH = anySets ? 92 : 72;
   const rowGap = 16;
   const count = Math.max(1, input.rows.length);
   const h = Math.max(660, 260 + count * (rowH + rowGap) + 145);
@@ -1102,6 +1173,7 @@ export async function generateDayMatchesPoster(
   const cardW = w - padX * 2;
 
   for (const r of input.rows) {
+    const hasRowSets = Array.isArray(r.sets) && r.sets.length >= 2;
     ctx.fillStyle = palette.cardBg;
     roundRectPath(ctx, padX, y, cardW, rowH, 16);
     ctx.fill();
@@ -1129,6 +1201,7 @@ export async function generateDayMatchesPoster(
     const aWon = r.completed && r.scoreA !== null && r.scoreB !== null && r.scoreA > r.scoreB;
     const bWon = r.completed && r.scoreA !== null && r.scoreB !== null && r.scoreB > r.scoreA;
     const centerX = padX + 160 + (cardW - 160) / 2;
+    const sideOffset = hasRowSets ? 130 : 92;
 
     // Team A
     ctx.textAlign = 'right';
@@ -1136,31 +1209,45 @@ export async function generateDayMatchesPoster(
     ctx.font = `600 20px ${FONT_SANS}`;
     ctx.fillText(
       r.teamA ? r.teamA.captainName : r.fallbackA ?? 'অপেক্ষমাণ',
-      centerX - 92,
+      centerX - sideOffset,
       y + rowH / 2 - (r.teamA ? 8 : 0)
     );
     if (r.teamA) {
       ctx.fillStyle = palette.mutedText;
       ctx.font = `400 13px ${FONT_SANS}`;
-      ctx.fillText(r.teamA.playerName, centerX - 92, y + rowH / 2 + 13);
+      ctx.fillText(r.teamA.playerName, centerX - sideOffset, y + rowH / 2 + 13);
     }
 
     // Center score or VS
     if (r.completed && r.scoreA !== null && r.scoreB !== null) {
+      const pillW = hasRowSets ? 228 : 136;
+      const pillTop = hasRowSets ? y + 11 : y + 14;
+      const pillH = hasRowSets ? rowH - 22 : rowH - 28;
       ctx.fillStyle = palette.scorePillBg;
-      roundRectPath(ctx, centerX - 68, y + 14, 136, rowH - 28, 12);
+      roundRectPath(ctx, centerX - pillW / 2, pillTop, pillW, pillH, 12);
       ctx.fill();
       ctx.strokeStyle = palette.scorePillBorder;
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
       ctx.textAlign = 'center';
-      ctx.font = `700 23px ${FONT_MONO}`;
-      ctx.fillStyle = palette.primaryText;
-      ctx.fillText(`${r.scoreA} – ${r.scoreB}`, centerX, y + rowH / 2 + 1);
+      if (hasRowSets) {
+        ctx.font = `700 22px ${FONT_MONO}`;
+        ctx.fillStyle = palette.primaryText;
+        ctx.fillText(`${r.scoreA} – ${r.scoreB}`, centerX, pillTop + 23);
+
+        const setsText = r.sets!.map((s) => `${s.a}–${s.b}`).join(' · ');
+        ctx.font = `600 13px ${FONT_MONO}`;
+        ctx.fillStyle = palette.subLabelColor;
+        ctx.fillText(setsText, centerX, pillTop + 50, pillW - 16);
+      } else {
+        ctx.font = `700 23px ${FONT_MONO}`;
+        ctx.fillStyle = palette.primaryText;
+        ctx.fillText(`${r.scoreA} – ${r.scoreB}`, centerX, y + rowH / 2 + 1);
+      }
     } else {
       ctx.fillStyle = palette.vsBg;
-      roundRectPath(ctx, centerX - 40, y + 17, 80, rowH - 34, 10);
+      roundRectPath(ctx, centerX - 40, y + (rowH - 38) / 2, 80, 38, 10);
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.font = `700 16px ${FONT_SANS}`;
@@ -1174,13 +1261,13 @@ export async function generateDayMatchesPoster(
     ctx.font = `600 20px ${FONT_SANS}`;
     ctx.fillText(
       r.teamB ? r.teamB.captainName : r.fallbackB ?? 'অপেক্ষমাণ',
-      centerX + 92,
+      centerX + sideOffset,
       y + rowH / 2 - (r.teamB ? 8 : 0)
     );
     if (r.teamB) {
       ctx.fillStyle = palette.mutedText;
       ctx.font = `400 13px ${FONT_SANS}`;
-      ctx.fillText(r.teamB.playerName, centerX + 92, y + rowH / 2 + 13);
+      ctx.fillText(r.teamB.playerName, centerX + sideOffset, y + rowH / 2 + 13);
     }
 
     y += rowH + rowGap;
@@ -1217,6 +1304,7 @@ export async function generateScoreboardPoster(
       teamB: teamMap.get(m.teamBId) ?? null,
       scoreA: m.scoreA,
       scoreB: m.scoreB,
+      sets: m.sets,
       completed: m.completed,
       timeLabel: m.timeLabel,
     })),
@@ -1361,8 +1449,17 @@ export async function generateKnockoutPoster(
   await waitForFontsSafe();
   const palette = getPosterPalette();
 
+  const anyKoSets =
+    (Array.isArray(knockout.sf1.sets) && knockout.sf1.sets.length >= 2) ||
+    (Array.isArray(knockout.sf2.sets) && knockout.sf2.sets.length >= 2) ||
+    (Array.isArray(knockout.final.sets) && knockout.final.sets.length >= 2);
   const w = 1200;
-  const h = champion ? 820 : 720;
+  const boxH = anyKoSets ? 188 : 162;
+  const sf1Y = 250;
+  const sf2Y = sf1Y + boxH + (anyKoSets ? 28 : 33);
+  const finalY = Math.round((sf1Y + sf2Y) / 2);
+  const champY = sf2Y + boxH + 34;
+  const h = champion ? champY + 170 : sf2Y + boxH + 100;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -1375,7 +1472,7 @@ export async function generateKnockoutPoster(
     settings,
     'সেমিফাইনাল ও ফাইনাল',
     palette,
-    'নকআউট পর্বের ফলাফল ও ব্র্যাকেট'
+    anyKoSets ? 'নকআউট পর্বের ফলাফল ও ব্র্যাকেট · ট্রিপল ম্যাচ' : 'নকআউট পর্বের ফলাফল ও ব্র্যাকেট'
   );
 
   const drawMatchBox = (
@@ -1390,9 +1487,11 @@ export async function generateKnockoutPoster(
     scoreA: number | null,
     scoreB: number | null,
     completed: boolean,
+    sets?: GameSetScore[],
     isFinal = false
   ) => {
-    const bh = 162;
+    const bh = boxH;
+    const hasSets = completed && Array.isArray(sets) && sets.length >= 2;
     ctx.fillStyle = isFinal ? palette.finalCardBg : palette.cardBg;
     roundRectPath(ctx, x, y, bw, bh, 18);
     ctx.fill();
@@ -1432,11 +1531,19 @@ export async function generateKnockoutPoster(
     const bWon = completed && scoreA !== null && scoreB !== null && scoreB > scoreA;
     drawSide(y + 48, teamA, fallbackA, scoreA, aWon);
     drawSide(y + 102, teamB, fallbackB, scoreB, bWon);
+
+    if (hasSets) {
+      const setsStr = sets!.map((g, i) => `G${i + 1}: ${g.a}–${g.b}`).join('  ·  ');
+      ctx.textAlign = 'center';
+      ctx.fillStyle = palette.subLabelColor;
+      ctx.font = `600 13px ${FONT_MONO}`;
+      ctx.fillText(setsStr, x + bw / 2, y + bh - 20, bw - 32);
+    }
   };
 
   drawMatchBox(
     70,
-    255,
+    sf1Y,
     470,
     'সেমিফাইনাল - ১',
     sf1Teams.a,
@@ -1445,11 +1552,12 @@ export async function generateKnockoutPoster(
     sf1Teams.labelB,
     knockout.sf1.scoreA,
     knockout.sf1.scoreB,
-    knockout.sf1.completed
+    knockout.sf1.completed,
+    knockout.sf1.sets
   );
   drawMatchBox(
     70,
-    450,
+    sf2Y,
     470,
     'সেমিফাইনাল - ২',
     sf2Teams.a,
@@ -1458,23 +1566,27 @@ export async function generateKnockoutPoster(
     sf2Teams.labelB,
     knockout.sf2.scoreA,
     knockout.sf2.scoreB,
-    knockout.sf2.completed
+    knockout.sf2.completed,
+    knockout.sf2.sets
   );
 
+  const sf1MidY = sf1Y + boxH / 2;
+  const sf2MidY = sf2Y + boxH / 2;
+  const finalMidY = finalY + boxH / 2;
   ctx.strokeStyle = palette.bracketLine;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(540, 336);
-  ctx.lineTo(600, 336);
-  ctx.lineTo(600, 531);
-  ctx.lineTo(540, 531);
-  ctx.moveTo(600, 434);
-  ctx.lineTo(660, 434);
+  ctx.moveTo(540, sf1MidY);
+  ctx.lineTo(600, sf1MidY);
+  ctx.lineTo(600, sf2MidY);
+  ctx.lineTo(540, sf2MidY);
+  ctx.moveTo(600, finalMidY);
+  ctx.lineTo(660, finalMidY);
   ctx.stroke();
 
   drawMatchBox(
     660,
-    353,
+    finalY,
     470,
     'ফাইনাল (GRAND FINAL)',
     finalTeams.a,
@@ -1484,12 +1596,13 @@ export async function generateKnockoutPoster(
     knockout.final.scoreA,
     knockout.final.scoreB,
     knockout.final.completed,
+    knockout.final.sets,
     true
   );
 
   if (champion) {
     ctx.fillStyle = palette.goldBg;
-    roundRectPath(ctx, 260, 646, 680, 74, 18);
+    roundRectPath(ctx, 260, champY, 680, 74, 18);
     ctx.fill();
     ctx.strokeStyle = palette.goldBorder;
     ctx.lineWidth = 2;
@@ -1498,7 +1611,7 @@ export async function generateKnockoutPoster(
     ctx.textAlign = 'center';
     ctx.fillStyle = palette.goldText;
     ctx.font = `700 26px ${FONT_SANS}`;
-    ctx.fillText(`চ্যাম্পিয়ন: ${champion.captainName} ও ${champion.playerName}`, w / 2, 683);
+    ctx.fillText(`চ্যাম্পিয়ন: ${champion.captainName} ও ${champion.playerName}`, w / 2, champY + 37);
   }
 
   drawPosterFooter(ctx, w, h, settings, palette);
@@ -1514,6 +1627,8 @@ export interface ChampionJourneyStep {
   opponentName: string;
   championScore: number;
   opponentScore: number;
+  rallyDiff?: number;
+  sets?: GameSetScore[];
   won: boolean;
   dateLabel?: string;
 }
@@ -1704,20 +1819,21 @@ export async function generateChampionJourneyPoster(
     ctx.font = `700 22px ${FONT_SANS}`;
     ctx.fillText(`বনাম ${step.opponentName}`, cardX + 74, ry + 59, cardW - 310);
 
-    // Score + Margin pill
-    const margin = step.championScore - step.opponentScore;
+    // Score + All set scores (for triple match) + True rally-point margin
+    const hasStepSets = Array.isArray(step.sets) && step.sets.length >= 2;
+    const margin =
+      step.rallyDiff !== undefined ? step.rallyDiff : step.championScore - step.opponentScore;
     const marginTxt = margin >= 0 ? `+${margin}` : `${margin}`;
     ctx.textAlign = 'right';
     ctx.fillStyle = isFinalRow ? palette.goldText : step.won ? palette.winText : palette.loseText;
     ctx.font = `700 28px ${FONT_MONO}`;
-    ctx.fillText(`${step.championScore} – ${step.opponentScore}`, cardX + cardW - 28, ry + 36);
+    ctx.fillText(`${step.championScore} – ${step.opponentScore}`, cardX + cardW - 28, ry + 32);
 
-    ctx.font = `600 14px ${FONT_SANS}`;
-    ctx.fillText(
-      `${step.won ? 'জয়' : 'হার'} (${marginTxt} ব্যবধান)`,
-      cardX + cardW - 28,
-      ry + 64
-    );
+    ctx.font = `600 13px ${FONT_SANS}`;
+    const detailText = hasStepSets
+      ? `${step.sets!.map((s) => `${s.a}–${s.b}`).join(', ')} · (${marginTxt})`
+      : `${step.won ? 'জয়' : 'হার'} (${marginTxt} ব্যবধান)`;
+    ctx.fillText(detailText, cardX + cardW - 28, ry + 62, 340);
 
     ry += stepH + stepGap;
   });

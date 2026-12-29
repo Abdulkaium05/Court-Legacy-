@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, CalendarPlus, CheckCircle2, Download, Plus, Shuffle, Trash2 } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, Download, Eye, Plus, Shuffle, Trash2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Group, Match, MatchFormat, Team, TournamentSettings } from '../types';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../utils/exportImage';
 import { formatSetsSummary } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
+import { MatchDetailModal } from './MatchDetailModal';
 import { ScoreModal } from './ScoreModal';
 
 interface MatchesViewProps {
@@ -55,6 +56,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   const [showManualForm, setShowManualForm] = useState(false);
   const [showAutoForm, setShowAutoForm] = useState(false);
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
+  const [viewingMatchId, setViewingMatchId] = useState<string | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
 
   const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.order - b.order), [groups]);
@@ -125,6 +127,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   const activeMatch = activeMatchId ? matches.find((m) => m.id === activeMatchId) : null;
   const activeTeamA = activeMatch ? teamMap.get(activeMatch.teamAId) : null;
   const activeTeamB = activeMatch ? teamMap.get(activeMatch.teamBId) : null;
+
+  const viewingMatch = viewingMatchId ? matches.find((m) => m.id === viewingMatchId) : null;
+  const viewingTeamA = viewingMatch ? teamMap.get(viewingMatch.teamAId) : null;
+  const viewingTeamB = viewingMatch ? teamMap.get(viewingMatch.teamBId) : null;
 
   const completedCount = matches.filter((m) => m.completed).length;
 
@@ -492,6 +498,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                             teamB: teamMap.get(m.teamBId) ?? null,
                             scoreA: m.scoreA,
                             scoreB: m.scoreB,
+                            sets: m.sets,
                             completed: m.completed,
                             timeLabel: m.timeLabel,
                           })),
@@ -538,10 +545,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-3 pr-2 sm:pr-3">
                         <button
                           type="button"
-                          onClick={() => isAdmin && setActiveMatchId(match.id)}
-                          className={`self-stretch px-2.5 sm:px-3.5 py-3.5 bg-gradient-to-b from-[#581C87]/90 to-[#3B0764]/90 text-xs font-bold text-purple-50 whitespace-nowrap flex flex-col items-center justify-center ${
-                            isAdmin ? 'cursor-pointer' : 'cursor-default'
-                          }`}
+                          onClick={() =>
+                            isAdmin ? setActiveMatchId(match.id) : setViewingMatchId(match.id)
+                          }
+                          className="self-stretch px-2.5 sm:px-3.5 py-3.5 bg-gradient-to-b from-[#581C87]/90 to-[#3B0764]/90 text-xs font-bold text-purple-50 whitespace-nowrap flex flex-col items-center justify-center cursor-pointer"
                         >
                           <span>Match {match.matchNumber}</span>
                           {grp && (
@@ -553,10 +560,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() => isAdmin && setActiveMatchId(match.id)}
-                          className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left min-w-0 ${
-                            isAdmin ? 'cursor-pointer' : 'cursor-default'
-                          }`}
+                          onClick={() =>
+                            isAdmin ? setActiveMatchId(match.id) : setViewingMatchId(match.id)
+                          }
+                          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left min-w-0 cursor-pointer"
                         >
                           <div className="text-right min-w-0">
                             <div
@@ -613,16 +620,16 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                               onClick={async () => {
                                 setExportingKey(match.id);
                                 try {
-                                  const baseTitle = `Match ${match.matchNumber} · ${grp?.name ?? ''}`;
                                   const poster = await generateSingleMatchPoster(settings, {
                                     stageType: 'গ্রুপ ম্যাচ',
-                                    matchTitle: setsSummary ? `${baseTitle} (${setsSummary})` : baseTitle,
+                                    matchTitle: `Match ${match.matchNumber} · ${grp?.name ?? ''}`,
                                     dateLabel: match.dateLabel,
                                     timeLabel: match.timeLabel,
                                     teamA,
                                     teamB,
                                     scoreA: match.scoreA!,
                                     scoreB: match.scoreB!,
+                                    sets: match.sets,
                                   });
                                   onPreviewPoster(poster);
                                 } finally {
@@ -634,6 +641,17 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                               className="p-2 rounded-lg text-purple-300 hover:text-white hover:bg-purple-500/20 cursor-pointer min-h-[38px] min-w-[34px] flex items-center justify-center"
                             >
                               <Download className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {!isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setViewingMatchId(match.id)}
+                              aria-label={t('ম্যাচের বিস্তারিত ও ব্যবধান দেখুন', 'View match margins')}
+                              title={t('বিস্তারিত ও ব্যবধান', 'Details & Margins')}
+                              className="p-2 rounded-lg text-purple-200/85 hover:text-white hover:bg-purple-500/20 cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center"
+                            >
+                              <Eye className="w-4 h-4" />
                             </button>
                           )}
                           {isAdmin && (
@@ -696,6 +714,20 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
           onClear={onClearScore}
           onPreviewPoster={onPreviewPoster}
           onClose={() => setActiveMatchId(null)}
+        />
+      )}
+
+      {/* Read-only Match Result & Margins Dialog for Players & Viewers */}
+      {!isAdmin && viewingMatch && viewingTeamA && viewingTeamB && (
+        <MatchDetailModal
+          settings={settings}
+          stageType="গ্রুপ ম্যাচ"
+          match={viewingMatch}
+          teamA={viewingTeamA}
+          teamB={viewingTeamB}
+          groupName={groupMap.get(viewingMatch.groupId)?.name ?? ''}
+          onPreviewPoster={onPreviewPoster}
+          onClose={() => setViewingMatchId(null)}
         />
       )}
     </div>

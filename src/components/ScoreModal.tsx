@@ -4,7 +4,6 @@ import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Match, MatchFormat, Team, TournamentSettings } from '../types';
 import { generateSingleMatchPoster, type GeneratedPoster } from '../utils/exportImage';
 import {
-  formatSetsSummary,
   validateMatchScore,
   validateTripleMatchScore,
 } from '../utils/tournament';
@@ -118,20 +117,20 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   const openMatchImage = async (sA: number, sB: number, sets?: GameSetScore[]) => {
     setBusy(true);
     try {
-      const baseTitle =
+      const matchTitle =
         stageType === 'গ্রুপ ম্যাচ'
           ? `Match ${match.matchNumber} · ${groupName}`
           : groupName;
-      const summary = formatSetsSummary(sets);
       const poster = await generateSingleMatchPoster(settings, {
         stageType,
-        matchTitle: summary ? `${baseTitle} (${summary})` : baseTitle,
+        matchTitle,
         dateLabel: match.dateLabel,
         timeLabel: match.timeLabel,
         teamA,
         teamB,
         scoreA: sA,
         scoreB: sB,
+        sets,
       });
       onPreviewPoster(poster);
     } finally {
