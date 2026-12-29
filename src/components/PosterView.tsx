@@ -92,14 +92,8 @@ export const PosterView: React.FC<PosterViewProps> = ({
 
       {/* Live Printable Poster Surface */}
       <article className="print-only-poster relative overflow-hidden rounded-3xl border border-purple-500/35 bg-[#06030B] px-5 py-8 sm:px-10 sm:py-10 shadow-2xl">
-        {/* Atmospheric purple glows matching attached poster */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 8% 12%, rgba(147, 51, 234, 0.34), transparent 36%), radial-gradient(circle at 92% 14%, rgba(168, 85, 247, 0.25), transparent 34%), radial-gradient(circle at 50% 98%, rgba(107, 33, 168, 0.32), transparent 46%)',
-          }}
-        />
+        {/* Atmospheric glows adapting cleanly to active theme */}
+        <div className="poster-ambient-glow pointer-events-none absolute inset-0" />
 
         {/* Decorative shuttlecock right */}
         <ShuttlecockArt className="pointer-events-none absolute -top-2 right-2 sm:right-6 w-24 h-24 sm:w-32 sm:h-32 opacity-80" />
@@ -114,7 +108,7 @@ export const PosterView: React.FC<PosterViewProps> = ({
                 /[\u0980-\u09FF]/.test(settings.title)
                   ? 'font-bold text-3xl sm:text-5xl'
                   : 'font-script text-4xl sm:text-6xl'
-              } text-[#E9D5FF] tracking-wide drop-shadow-[0_4px_18px_rgba(168,85,247,0.45)]`}
+              } text-[#E9D5FF] tracking-wide`}
             >
               {settings.title.trim() || 'Badminton Tournament'}
             </h1>
@@ -233,7 +227,7 @@ export const PosterView: React.FC<PosterViewProps> = ({
 
           {/* Footer Tagline matching poster */}
           <footer className="text-center pt-2 pb-4">
-            <p className="font-script text-3xl sm:text-4xl text-[#C084FC] drop-shadow-[0_2px_12px_rgba(168,85,247,0.45)]">
+            <p className="font-script text-3xl sm:text-4xl text-[#C084FC]">
               {settings.tagline}
             </p>
           </footer>

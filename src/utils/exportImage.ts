@@ -7,11 +7,387 @@ import type {
   TeamStanding,
   TournamentSettings,
 } from '../types';
+import type { AppTheme } from '../types/theme';
 
 export interface GeneratedPoster {
   dataUrl: string;
   filename: string;
   title: string;
+}
+
+interface PosterPalette {
+  bg: string;
+  glow1: [string, string];
+  glow2: [string, string];
+  glow3: [string, string];
+  outerBorder: string;
+  titleColor: string;
+  subtitleColor: string;
+  dividerColor: string;
+  ribbonStart: string;
+  ribbonMid: string;
+  ribbonEnd: string;
+  ribbonText: string;
+  finalRibbonStart: string;
+  finalRibbonMid: string;
+  finalRibbonEnd: string;
+  subLabelColor: string;
+  footerTagline: string;
+  footerDate: string;
+  cardBg: string;
+  cardBorder: string;
+  cardDivider: string;
+  rowDivider: string;
+  rowHighlight: string;
+  pillBg: string;
+  pillText: string;
+  badgeBg: string;
+  badgeSubText: string;
+  headerText: string;
+  mutedText: string;
+  primaryText: string;
+  secondaryText: string;
+  statNumText: string;
+  winText: string;
+  winBg: string;
+  winBorder: string;
+  loseText: string;
+  loseBg: string;
+  loseBorder: string;
+  goldText: string;
+  goldBg: string;
+  goldBorder: string;
+  goldSoftText: string;
+  neutralText: string;
+  panelBg: string;
+  panelBorder: string;
+  vsBg: string;
+  vsText: string;
+  scorePillBg: string;
+  scorePillBorder: string;
+  summaryBg: string;
+  summaryBorder: string;
+  summaryText: string;
+  finalCardBg: string;
+  finalBadgeBg: string;
+  finalRowBg: string;
+  finalStepText: string;
+  rank1Bg: string;
+  rank2Bg: string;
+  rank3Bg: string;
+  bracketLine: string;
+  heroGradStart: string;
+  heroGradMid: string;
+  heroGradEnd: string;
+  statBoxBg: string;
+  statBoxBorder: string;
+  stepNumText: string;
+  stepWinFill: string;
+  stepLoseFill: string;
+  stepFinalFill: string;
+  connectorLine: string;
+}
+
+const POSTER_PALETTES: Record<AppTheme, PosterPalette> = {
+  dark: {
+    bg: '#07050D',
+    glow1: ['rgba(147, 51, 234, 0.34)', 'rgba(147, 51, 234, 0)'],
+    glow2: ['rgba(168, 85, 247, 0.28)', 'rgba(168, 85, 247, 0)'],
+    glow3: ['rgba(107, 33, 168, 0.32)', 'rgba(107, 33, 168, 0)'],
+    outerBorder: 'rgba(168, 85, 247, 0.36)',
+    titleColor: '#E9D5FF',
+    subtitleColor: '#C084FC',
+    dividerColor: 'rgba(192, 132, 252, 0.45)',
+    ribbonStart: '#6B21A8',
+    ribbonMid: '#9333EA',
+    ribbonEnd: '#6B21A8',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#F59E0B',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#D8B4FE',
+    footerTagline: '#C084FC',
+    footerDate: 'rgba(216, 180, 254, 0.55)',
+    cardBg: 'rgba(16, 10, 28, 0.94)',
+    cardBorder: 'rgba(168, 85, 247, 0.44)',
+    cardDivider: 'rgba(168, 85, 247, 0.28)',
+    rowDivider: 'rgba(168, 85, 247, 0.15)',
+    rowHighlight: 'rgba(147, 51, 234, 0.16)',
+    pillBg: '#7E22CE',
+    pillText: '#FFFFFF',
+    badgeBg: '#581C87',
+    badgeSubText: 'rgba(233, 213, 255, 0.85)',
+    headerText: 'rgba(196, 181, 253, 0.9)',
+    mutedText: 'rgba(216, 180, 254, 0.72)',
+    primaryText: '#FFFFFF',
+    secondaryText: '#E9D5FF',
+    statNumText: '#CBD5E1',
+    winText: '#4ADE80',
+    winBg: 'rgba(34, 197, 94, 0.14)',
+    winBorder: 'rgba(74, 222, 128, 0.55)',
+    loseText: '#FB7185',
+    loseBg: 'rgba(244, 63, 94, 0.12)',
+    loseBorder: 'rgba(251, 113, 133, 0.45)',
+    goldText: '#FCD34D',
+    goldBg: 'rgba(251, 191, 36, 0.14)',
+    goldBorder: 'rgba(252, 211, 77, 0.65)',
+    goldSoftText: 'rgba(254, 243, 199, 0.85)',
+    neutralText: '#C4B5FD',
+    panelBg: 'rgba(10, 6, 20, 0.9)',
+    panelBorder: 'rgba(168, 85, 247, 0.3)',
+    vsBg: '#7E22CE',
+    vsText: '#FFFFFF',
+    scorePillBg: '#3B0764',
+    scorePillBorder: 'rgba(192, 132, 252, 0.55)',
+    summaryBg: 'rgba(147, 51, 234, 0.22)',
+    summaryBorder: 'rgba(192, 132, 252, 0.35)',
+    summaryText: '#F5F3FF',
+    finalCardBg: 'rgba(46, 16, 101, 0.78)',
+    finalBadgeBg: '#92400E',
+    finalRowBg: 'rgba(245, 158, 11, 0.14)',
+    finalStepText: '#FDE68A',
+    rank1Bg: 'rgba(251, 191, 36, 0.08)',
+    rank2Bg: 'rgba(168, 85, 247, 0.12)',
+    rank3Bg: 'rgba(126, 34, 206, 0.08)',
+    bracketLine: 'rgba(192, 132, 252, 0.55)',
+    heroGradStart: 'rgba(180, 83, 9, 0.24)',
+    heroGradMid: 'rgba(245, 158, 11, 0.16)',
+    heroGradEnd: 'rgba(180, 83, 9, 0.24)',
+    statBoxBg: 'rgba(18, 11, 33, 0.9)',
+    statBoxBorder: 'rgba(168, 85, 247, 0.32)',
+    stepNumText: '#07050D',
+    stepWinFill: '#10B981',
+    stepLoseFill: '#F43F5E',
+    stepFinalFill: '#F59E0B',
+    connectorLine: 'rgba(252, 211, 77, 0.32)',
+  },
+  sky: {
+    bg: '#F4FAFF',
+    glow1: ['rgba(56, 189, 248, 0.28)', 'rgba(56, 189, 248, 0)'],
+    glow2: ['rgba(14, 165, 233, 0.22)', 'rgba(14, 165, 233, 0)'],
+    glow3: ['rgba(186, 230, 253, 0.55)', 'rgba(186, 230, 253, 0)'],
+    outerBorder: 'rgba(14, 165, 233, 0.38)',
+    titleColor: '#0369A1',
+    subtitleColor: '#0284C7',
+    dividerColor: 'rgba(14, 165, 233, 0.42)',
+    ribbonStart: '#0369A1',
+    ribbonMid: '#0EA5E9',
+    ribbonEnd: '#0369A1',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#D97706',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#0C4A6E',
+    footerTagline: '#0284C7',
+    footerDate: 'rgba(3, 105, 161, 0.62)',
+    cardBg: 'rgba(255, 255, 255, 0.97)',
+    cardBorder: 'rgba(14, 165, 233, 0.34)',
+    cardDivider: 'rgba(14, 165, 233, 0.24)',
+    rowDivider: 'rgba(14, 165, 233, 0.14)',
+    rowHighlight: 'rgba(14, 165, 233, 0.10)',
+    pillBg: '#0284C7',
+    pillText: '#FFFFFF',
+    badgeBg: '#0369A1',
+    badgeSubText: 'rgba(224, 242, 254, 0.95)',
+    headerText: '#0369A1',
+    mutedText: '#475569',
+    primaryText: '#0F172A',
+    secondaryText: '#0C4A6E',
+    statNumText: '#334155',
+    winText: '#047857',
+    winBg: 'rgba(16, 185, 129, 0.12)',
+    winBorder: 'rgba(5, 150, 105, 0.45)',
+    loseText: '#BE123C',
+    loseBg: 'rgba(244, 63, 94, 0.10)',
+    loseBorder: 'rgba(225, 29, 72, 0.38)',
+    goldText: '#B45309',
+    goldBg: 'rgba(245, 158, 11, 0.14)',
+    goldBorder: 'rgba(217, 119, 6, 0.55)',
+    goldSoftText: '#78350F',
+    neutralText: '#0284C7',
+    panelBg: '#F0F9FF',
+    panelBorder: 'rgba(14, 165, 233, 0.32)',
+    vsBg: '#0284C7',
+    vsText: '#FFFFFF',
+    scorePillBg: '#E0F2FE',
+    scorePillBorder: 'rgba(2, 132, 199, 0.42)',
+    summaryBg: '#E0F2FE',
+    summaryBorder: 'rgba(14, 165, 233, 0.36)',
+    summaryText: '#0C4A6E',
+    finalCardBg: 'rgba(255, 251, 235, 0.96)',
+    finalBadgeBg: '#B45309',
+    finalRowBg: 'rgba(245, 158, 11, 0.13)',
+    finalStepText: '#92400E',
+    rank1Bg: 'rgba(245, 158, 11, 0.10)',
+    rank2Bg: 'rgba(14, 165, 233, 0.10)',
+    rank3Bg: 'rgba(56, 189, 248, 0.08)',
+    bracketLine: 'rgba(2, 132, 199, 0.55)',
+    heroGradStart: 'rgba(254, 243, 199, 0.95)',
+    heroGradMid: 'rgba(255, 251, 235, 0.98)',
+    heroGradEnd: 'rgba(254, 243, 199, 0.95)',
+    statBoxBg: '#FFFFFF',
+    statBoxBorder: 'rgba(14, 165, 233, 0.28)',
+    stepNumText: '#FFFFFF',
+    stepWinFill: '#059669',
+    stepLoseFill: '#E11D48',
+    stepFinalFill: '#D97706',
+    connectorLine: 'rgba(217, 119, 6, 0.4)',
+  },
+  emerald: {
+    bg: '#040C0A',
+    glow1: ['rgba(16, 185, 129, 0.30)', 'rgba(16, 185, 129, 0)'],
+    glow2: ['rgba(45, 212, 191, 0.22)', 'rgba(45, 212, 191, 0)'],
+    glow3: ['rgba(6, 78, 59, 0.36)', 'rgba(6, 78, 59, 0)'],
+    outerBorder: 'rgba(16, 185, 129, 0.38)',
+    titleColor: '#D1FAE5',
+    subtitleColor: '#34D399',
+    dividerColor: 'rgba(110, 231, 183, 0.42)',
+    ribbonStart: '#065F46',
+    ribbonMid: '#10B981',
+    ribbonEnd: '#065F46',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#F59E0B',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#A7F3D0',
+    footerTagline: '#34D399',
+    footerDate: 'rgba(167, 243, 208, 0.56)',
+    cardBg: 'rgba(9, 24, 20, 0.94)',
+    cardBorder: 'rgba(16, 185, 129, 0.42)',
+    cardDivider: 'rgba(16, 185, 129, 0.26)',
+    rowDivider: 'rgba(16, 185, 129, 0.14)',
+    rowHighlight: 'rgba(16, 185, 129, 0.14)',
+    pillBg: '#059669',
+    pillText: '#FFFFFF',
+    badgeBg: '#064E3B',
+    badgeSubText: 'rgba(209, 250, 229, 0.88)',
+    headerText: 'rgba(167, 243, 208, 0.92)',
+    mutedText: 'rgba(167, 243, 208, 0.72)',
+    primaryText: '#FFFFFF',
+    secondaryText: '#D1FAE5',
+    statNumText: '#CBD5E1',
+    winText: '#4ADE80',
+    winBg: 'rgba(16, 185, 129, 0.16)',
+    winBorder: 'rgba(52, 211, 153, 0.55)',
+    loseText: '#FB7185',
+    loseBg: 'rgba(244, 63, 94, 0.12)',
+    loseBorder: 'rgba(251, 113, 133, 0.45)',
+    goldText: '#FCD34D',
+    goldBg: 'rgba(251, 191, 36, 0.14)',
+    goldBorder: 'rgba(252, 211, 77, 0.65)',
+    goldSoftText: 'rgba(254, 243, 199, 0.85)',
+    neutralText: '#6EE7B7',
+    panelBg: 'rgba(5, 16, 13, 0.92)',
+    panelBorder: 'rgba(16, 185, 129, 0.30)',
+    vsBg: '#059669',
+    vsText: '#FFFFFF',
+    scorePillBg: '#064E3B',
+    scorePillBorder: 'rgba(52, 211, 153, 0.55)',
+    summaryBg: 'rgba(16, 185, 129, 0.20)',
+    summaryBorder: 'rgba(110, 231, 183, 0.36)',
+    summaryText: '#ECFDF5',
+    finalCardBg: 'rgba(6, 56, 42, 0.84)',
+    finalBadgeBg: '#92400E',
+    finalRowBg: 'rgba(245, 158, 11, 0.14)',
+    finalStepText: '#FDE68A',
+    rank1Bg: 'rgba(251, 191, 36, 0.08)',
+    rank2Bg: 'rgba(16, 185, 129, 0.12)',
+    rank3Bg: 'rgba(5, 150, 105, 0.08)',
+    bracketLine: 'rgba(52, 211, 153, 0.55)',
+    heroGradStart: 'rgba(180, 83, 9, 0.24)',
+    heroGradMid: 'rgba(245, 158, 11, 0.16)',
+    heroGradEnd: 'rgba(180, 83, 9, 0.24)',
+    statBoxBg: 'rgba(10, 26, 21, 0.92)',
+    statBoxBorder: 'rgba(16, 185, 129, 0.32)',
+    stepNumText: '#040C0A',
+    stepWinFill: '#10B981',
+    stepLoseFill: '#F43F5E',
+    stepFinalFill: '#F59E0B',
+    connectorLine: 'rgba(252, 211, 77, 0.32)',
+  },
+  sunset: {
+    bg: '#0E0805',
+    glow1: ['rgba(245, 158, 11, 0.30)', 'rgba(245, 158, 11, 0)'],
+    glow2: ['rgba(249, 115, 22, 0.24)', 'rgba(249, 115, 22, 0)'],
+    glow3: ['rgba(120, 53, 15, 0.36)', 'rgba(120, 53, 15, 0)'],
+    outerBorder: 'rgba(245, 158, 11, 0.38)',
+    titleColor: '#FEF3C7',
+    subtitleColor: '#FBBF24',
+    dividerColor: 'rgba(252, 211, 77, 0.42)',
+    ribbonStart: '#92400E',
+    ribbonMid: '#F59E0B',
+    ribbonEnd: '#92400E',
+    ribbonText: '#FFFFFF',
+    finalRibbonStart: '#B45309',
+    finalRibbonMid: '#F59E0B',
+    finalRibbonEnd: '#B45309',
+    subLabelColor: '#FDE68A',
+    footerTagline: '#FBBF24',
+    footerDate: 'rgba(253, 230, 138, 0.56)',
+    cardBg: 'rgba(26, 15, 9, 0.94)',
+    cardBorder: 'rgba(245, 158, 11, 0.42)',
+    cardDivider: 'rgba(245, 158, 11, 0.26)',
+    rowDivider: 'rgba(245, 158, 11, 0.14)',
+    rowHighlight: 'rgba(245, 158, 11, 0.14)',
+    pillBg: '#D97706',
+    pillText: '#FFFFFF',
+    badgeBg: '#78350F',
+    badgeSubText: 'rgba(254, 243, 199, 0.88)',
+    headerText: 'rgba(253, 230, 138, 0.92)',
+    mutedText: 'rgba(253, 230, 138, 0.72)',
+    primaryText: '#FFFFFF',
+    secondaryText: '#FEF3C7',
+    statNumText: '#E2E8F0',
+    winText: '#6EE7B7',
+    winBg: 'rgba(16, 185, 129, 0.14)',
+    winBorder: 'rgba(52, 211, 153, 0.52)',
+    loseText: '#FB7185',
+    loseBg: 'rgba(244, 63, 94, 0.12)',
+    loseBorder: 'rgba(251, 113, 133, 0.45)',
+    goldText: '#FCD34D',
+    goldBg: 'rgba(251, 191, 36, 0.16)',
+    goldBorder: 'rgba(252, 211, 77, 0.65)',
+    goldSoftText: 'rgba(254, 243, 199, 0.88)',
+    neutralText: '#FCD34D',
+    panelBg: 'rgba(18, 10, 6, 0.92)',
+    panelBorder: 'rgba(245, 158, 11, 0.30)',
+    vsBg: '#D97706',
+    vsText: '#FFFFFF',
+    scorePillBg: '#451A03',
+    scorePillBorder: 'rgba(251, 191, 36, 0.55)',
+    summaryBg: 'rgba(245, 158, 11, 0.20)',
+    summaryBorder: 'rgba(252, 211, 77, 0.36)',
+    summaryText: '#FFFBEB',
+    finalCardBg: 'rgba(69, 26, 3, 0.84)',
+    finalBadgeBg: '#9A3412',
+    finalRowBg: 'rgba(245, 158, 11, 0.16)',
+    finalStepText: '#FDE68A',
+    rank1Bg: 'rgba(251, 191, 36, 0.12)',
+    rank2Bg: 'rgba(245, 158, 11, 0.10)',
+    rank3Bg: 'rgba(234, 88, 12, 0.08)',
+    bracketLine: 'rgba(251, 191, 36, 0.55)',
+    heroGradStart: 'rgba(180, 83, 9, 0.28)',
+    heroGradMid: 'rgba(245, 158, 11, 0.18)',
+    heroGradEnd: 'rgba(180, 83, 9, 0.28)',
+    statBoxBg: 'rgba(30, 17, 10, 0.92)',
+    statBoxBorder: 'rgba(245, 158, 11, 0.34)',
+    stepNumText: '#0E0805',
+    stepWinFill: '#10B981',
+    stepLoseFill: '#F43F5E',
+    stepFinalFill: '#F59E0B',
+    connectorLine: 'rgba(252, 211, 77, 0.34)',
+  },
+};
+
+function getPosterPalette(override?: AppTheme): PosterPalette {
+  if (override && POSTER_PALETTES[override]) return POSTER_PALETTES[override];
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'sky' || attr === 'emerald' || attr === 'sunset' || attr === 'dark') {
+      return POSTER_PALETTES[attr];
+    }
+  }
+  return POSTER_PALETTES.dark;
 }
 
 const FONT_SANS = '"Hind Siliguri", system-ui, -apple-system, sans-serif';
@@ -67,33 +443,34 @@ function drawPosterBackground(
   h: number,
   settings: TournamentSettings,
   stageBadge: string,
+  palette: PosterPalette,
   subLabel?: string
 ) {
-  // Deep night obsidian base
-  ctx.fillStyle = '#07050D';
+  // Base canvas fill
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Atmospheric royal purple radial glows
+  // Atmospheric theme radial glows
   const g1 = ctx.createRadialGradient(w * 0.12, h * 0.08, 20, w * 0.12, h * 0.08, w * 0.55);
-  g1.addColorStop(0, 'rgba(147, 51, 234, 0.34)');
-  g1.addColorStop(1, 'rgba(147, 51, 234, 0)');
+  g1.addColorStop(0, palette.glow1[0]);
+  g1.addColorStop(1, palette.glow1[1]);
   ctx.fillStyle = g1;
   ctx.fillRect(0, 0, w, h);
 
   const g2 = ctx.createRadialGradient(w * 0.92, h * 0.12, 10, w * 0.92, h * 0.12, w * 0.48);
-  g2.addColorStop(0, 'rgba(168, 85, 247, 0.28)');
-  g2.addColorStop(1, 'rgba(168, 85, 247, 0)');
+  g2.addColorStop(0, palette.glow2[0]);
+  g2.addColorStop(1, palette.glow2[1]);
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, w, h);
 
   const g3 = ctx.createRadialGradient(w * 0.5, h * 0.98, 20, w * 0.5, h * 0.98, w * 0.6);
-  g3.addColorStop(0, 'rgba(107, 33, 168, 0.32)');
-  g3.addColorStop(1, 'rgba(107, 33, 168, 0)');
+  g3.addColorStop(0, palette.glow3[0]);
+  g3.addColorStop(1, palette.glow3[1]);
   ctx.fillStyle = g3;
   ctx.fillRect(0, 0, w, h);
 
   // Outer frame border
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.36)';
+  ctx.strokeStyle = palette.outerBorder;
   ctx.lineWidth = 2;
   roundRectPath(ctx, 20, 20, w - 40, h - 40, 26);
   ctx.stroke();
@@ -103,21 +480,21 @@ function drawPosterBackground(
   const maxHeaderWidth = w - 120;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#E9D5FF';
+  ctx.fillStyle = palette.titleColor;
   fitDisplayText(ctx, displayTitle, 54, 28, maxHeaderWidth, '700');
   ctx.fillText(displayTitle, w / 2, 82, maxHeaderWidth);
 
   // Subtitle with dynamic side lines that never collide with text
   const displaySubtitle = (settings.subtitle || '').trim() || 'Play • Compete • Win';
   fitDisplayText(ctx, displaySubtitle, 24, 15, Math.min(w - 220, 560), '600');
-  ctx.fillStyle = '#C084FC';
+  ctx.fillStyle = palette.subtitleColor;
   const subMeasuredW = ctx.measureText(displaySubtitle).width;
   ctx.fillText(displaySubtitle, w / 2, 128, Math.min(w - 220, 560));
 
   const lineGap = Math.max(24, subMeasuredW / 2 + 22);
   const lineLen = Math.min(130, Math.max(40, (w - 140) / 2 - lineGap));
   if (lineLen > 24) {
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.45)';
+    ctx.strokeStyle = palette.dividerColor;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(w / 2 - lineGap - lineLen, 128);
@@ -136,24 +513,24 @@ function drawPosterBackground(
   const isFinal = stageBadge.includes('ফাইনাল') && !stageBadge.includes('সেমি');
   const rg = ctx.createLinearGradient(rx, ry, rx + ribbonW, ry);
   if (isFinal) {
-    rg.addColorStop(0, '#B45309');
-    rg.addColorStop(0.5, '#F59E0B');
-    rg.addColorStop(1, '#B45309');
+    rg.addColorStop(0, palette.finalRibbonStart);
+    rg.addColorStop(0.5, palette.finalRibbonMid);
+    rg.addColorStop(1, palette.finalRibbonEnd);
   } else {
-    rg.addColorStop(0, '#6B21A8');
-    rg.addColorStop(0.5, '#9333EA');
-    rg.addColorStop(1, '#6B21A8');
+    rg.addColorStop(0, palette.ribbonStart);
+    rg.addColorStop(0.5, palette.ribbonMid);
+    rg.addColorStop(1, palette.ribbonEnd);
   }
   ctx.fillStyle = rg;
   roundRectPath(ctx, rx, ry, ribbonW, ribbonH, 21);
   ctx.fill();
 
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = palette.ribbonText;
   ctx.fillText(stageBadge, w / 2, ry + ribbonH / 2 + 1);
 
   if (subLabel) {
     ctx.font = `500 17px ${FONT_SANS}`;
-    ctx.fillStyle = '#D8B4FE';
+    ctx.fillStyle = palette.subLabelColor;
     ctx.fillText(subLabel, w / 2, 222);
   }
 }
@@ -162,12 +539,13 @@ function drawPosterFooter(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  settings: TournamentSettings
+  settings: TournamentSettings,
+  palette: PosterPalette
 ) {
   const displayTagline = (settings.tagline || '').trim() || 'Small Court... Big Passion!';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#C084FC';
+  ctx.fillStyle = palette.footerTagline;
   fitDisplayText(ctx, displayTagline, 32, 18, w - 120, '600');
   ctx.fillText(displayTagline, w / 2, h - 66, w - 120);
 
@@ -176,7 +554,7 @@ function drawPosterFooter(
     month: 'short',
     year: 'numeric',
   });
-  ctx.fillStyle = 'rgba(216, 180, 254, 0.55)';
+  ctx.fillStyle = palette.footerDate;
   ctx.font = `400 13px ${FONT_SANS}`;
   ctx.fillText(`Updated: ${nowStr}`, w / 2, h - 36);
 }
@@ -198,38 +576,39 @@ function drawGroupTableCard(
   y: number,
   cardW: number,
   group: Group,
-  rows: TeamStanding[]
+  rows: TeamStanding[],
+  palette: PosterPalette
 ): number {
   const rowH = 56;
   const cardHeaderH = 92;
   const rowCount = Math.max(1, rows.length);
   const cardH = cardHeaderH + rowCount * rowH + 18;
 
-  ctx.fillStyle = 'rgba(16, 10, 28, 0.94)';
+  ctx.fillStyle = palette.cardBg;
   roundRectPath(ctx, x, y, cardW, cardH, 20);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.44)';
+  ctx.strokeStyle = palette.cardBorder;
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
   // Group title pill
-  ctx.fillStyle = '#7E22CE';
+  ctx.fillStyle = palette.pillBg;
   roundRectPath(ctx, x + 24, y + 18, 175, 34, 10);
   ctx.fill();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = palette.pillText;
   ctx.font = `700 18px ${FONT_SANS}`;
   ctx.fillText(group.name, x + 42, y + 36);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(216, 180, 254, 0.78)';
+  ctx.fillStyle = palette.mutedText;
   ctx.font = `400 14px ${FONT_SANS}`;
   ctx.fillText('জয় +2 · হার 0 · ব্যবধান (PD) +/-', x + cardW - 24, y + 36);
 
   // Table headers
   const hy = y + 74;
-  ctx.fillStyle = 'rgba(196, 181, 253, 0.9)';
+  ctx.fillStyle = palette.headerText;
   ctx.font = `600 14px ${FONT_SANS}`;
   const cols = {
     rank: x + 32,
@@ -255,7 +634,7 @@ function drawGroupTableCard(
   ctx.fillText('PD', cols.pd, hy);
   ctx.fillText('PTS', cols.pts, hy);
 
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.28)';
+  ctx.strokeStyle = palette.cardDivider;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(x + 20, y + cardHeaderH);
@@ -264,7 +643,7 @@ function drawGroupTableCard(
 
   if (rows.length === 0) {
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(216, 180, 254, 0.6)';
+    ctx.fillStyle = palette.mutedText;
     ctx.font = `400 16px ${FONT_SANS}`;
     ctx.fillText('এই গ্রুপে এখনো কোনো দল নেই।', x + cardW / 2, y + cardHeaderH + rowH / 2);
   } else {
@@ -273,12 +652,12 @@ function drawGroupTableCard(
       const midY = ry + rowH / 2;
 
       if (idx === 0 && row.played > 0) {
-        ctx.fillStyle = 'rgba(147, 51, 234, 0.16)';
+        ctx.fillStyle = palette.rowHighlight;
         ctx.fillRect(x + 4, ry + 1, cardW - 8, rowH - 2);
       }
 
       if (idx > 0) {
-        ctx.strokeStyle = 'rgba(168, 85, 247, 0.15)';
+        ctx.strokeStyle = palette.rowDivider;
         ctx.beginPath();
         ctx.moveTo(x + 24, ry);
         ctx.lineTo(x + cardW - 24, ry);
@@ -287,33 +666,34 @@ function drawGroupTableCard(
 
       ctx.textAlign = 'left';
       ctx.font = `700 17px ${FONT_MONO}`;
-      ctx.fillStyle = idx < 2 && row.played > 0 ? '#FCD34D' : '#C4B5FD';
+      ctx.fillStyle = idx < 2 && row.played > 0 ? palette.goldText : palette.neutralText;
       ctx.fillText(String(row.rank), cols.rank, midY);
 
       ctx.font = `600 18px ${FONT_SANS}`;
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.primaryText;
       ctx.fillText(row.team.captainName, cols.name, midY - 8);
       ctx.font = `400 13px ${FONT_SANS}`;
-      ctx.fillStyle = 'rgba(216, 180, 254, 0.68)';
+      ctx.fillStyle = palette.mutedText;
       ctx.fillText(`পার্টনার: ${row.team.playerName}`, cols.name, midY + 12);
 
       ctx.textAlign = 'right';
       ctx.font = `600 17px ${FONT_MONO}`;
-      ctx.fillStyle = '#E9D5FF';
+      ctx.fillStyle = palette.secondaryText;
       ctx.fillText(String(row.played), cols.p, midY);
-      ctx.fillStyle = '#4ADE80';
+      ctx.fillStyle = palette.winText;
       ctx.fillText(String(row.won), cols.w, midY);
-      ctx.fillStyle = '#FB7185';
+      ctx.fillStyle = palette.loseText;
       ctx.fillText(String(row.lost), cols.l, midY);
-      ctx.fillStyle = '#CBD5E1';
+      ctx.fillStyle = palette.statNumText;
       ctx.fillText(String(row.pointsFor), cols.pf, midY);
       ctx.fillText(String(row.pointsAgainst), cols.pa, midY);
 
-      ctx.fillStyle = row.pointDiff > 0 ? '#4ADE80' : row.pointDiff < 0 ? '#FB7185' : '#C4B5FD';
+      ctx.fillStyle =
+        row.pointDiff > 0 ? palette.winText : row.pointDiff < 0 ? palette.loseText : palette.neutralText;
       ctx.fillText(row.pointDiff > 0 ? `+${row.pointDiff}` : String(row.pointDiff), cols.pd, midY);
 
       ctx.font = `700 20px ${FONT_MONO}`;
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.primaryText;
       ctx.fillText(String(row.matchPoints), cols.pts, midY);
     });
   }
@@ -327,6 +707,7 @@ export async function generatePointsTablePoster(
   groupTables: Array<{ group: Group; rows: TeamStanding[] }>
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1200;
   const padX = 56;
@@ -342,15 +723,23 @@ export async function generatePointsTablePoster(
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  drawPosterBackground(ctx, w, h, settings, 'গ্রুপ পয়েন্ট টেবিল', 'সকল গ্রুপের সর্বশেষ পয়েন্ট ও ব্যবধান');
+  drawPosterBackground(
+    ctx,
+    w,
+    h,
+    settings,
+    'গ্রুপ পয়েন্ট টেবিল',
+    palette,
+    'সকল গ্রুপের সর্বশেষ পয়েন্ট ও ব্যবধান'
+  );
 
   let y = 250;
   for (const { group, rows } of groupTables) {
-    const ch = drawGroupTableCard(ctx, padX, y, w - padX * 2, group, rows);
+    const ch = drawGroupTableCard(ctx, padX, y, w - padX * 2, group, rows, palette);
     y += ch + cardGap;
   }
 
-  drawPosterFooter(ctx, w, h, settings);
+  drawPosterFooter(ctx, w, h, settings, palette);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `points-table-all-${Date.now()}.png`,
@@ -365,6 +754,7 @@ export async function generateSingleGroupPoster(
   rows: TeamStanding[]
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1200;
   const padX = 56;
@@ -383,11 +773,12 @@ export async function generateSingleGroupPoster(
     h,
     settings,
     `${group.name} — পয়েন্ট টেবিল`,
+    palette,
     'গ্রুপ ম্যাচের সর্বশেষ অবস্থান ও পয়েন্ট ব্যবধান'
   );
 
-  drawGroupTableCard(ctx, padX, 256, w - padX * 2, group, rows);
-  drawPosterFooter(ctx, w, h, settings);
+  drawGroupTableCard(ctx, padX, 256, w - padX * 2, group, rows, palette);
+  drawPosterFooter(ctx, w, h, settings, palette);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
@@ -411,6 +802,7 @@ export async function generateSingleMatchPoster(
   }
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1080;
   const h = 760;
@@ -420,7 +812,7 @@ export async function generateSingleMatchPoster(
   const ctx = canvas.getContext('2d')!;
 
   const sub = [input.matchTitle, input.dateLabel, input.timeLabel].filter(Boolean).join(' · ');
-  drawPosterBackground(ctx, w, h, settings, input.stageType, sub);
+  drawPosterBackground(ctx, w, h, settings, input.stageType, palette, sub);
 
   const aWon = input.scoreA > input.scoreB;
   const bWon = input.scoreB > input.scoreA;
@@ -432,10 +824,10 @@ export async function generateSingleMatchPoster(
   const cy = 264;
   const cw = w - cx * 2;
   const ch = 340;
-  ctx.fillStyle = 'rgba(16, 10, 28, 0.94)';
+  ctx.fillStyle = palette.cardBg;
   roundRectPath(ctx, cx, cy, cw, ch, 26);
   ctx.fill();
-  ctx.strokeStyle = input.stageType === 'ফাইনাল' ? 'rgba(252,211,77,0.65)' : 'rgba(168,85,247,0.48)';
+  ctx.strokeStyle = input.stageType === 'ফাইনাল' ? palette.goldBorder : palette.cardBorder;
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -445,28 +837,28 @@ export async function generateSingleMatchPoster(
   const py = cy + 44;
 
   const drawTeamPanel = (px: number, team: Team, score: number, won: boolean) => {
-    ctx.fillStyle = won ? 'rgba(34, 197, 94, 0.14)' : 'rgba(10, 6, 20, 0.9)';
+    ctx.fillStyle = won ? palette.winBg : palette.panelBg;
     roundRectPath(ctx, px, py, panelW, panelH, 20);
     ctx.fill();
-    ctx.strokeStyle = won ? 'rgba(74, 222, 128, 0.55)' : 'rgba(168, 85, 247, 0.3)';
+    ctx.strokeStyle = won ? palette.winBorder : palette.panelBorder;
     ctx.lineWidth = won ? 2 : 1.5;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = won ? '#4ADE80' : '#D8B4FE';
+    ctx.fillStyle = won ? palette.winText : palette.neutralText;
     ctx.font = `600 14px ${FONT_SANS}`;
     ctx.fillText(won ? 'বিজয়ী (WINNER)' : 'প্রতিপক্ষ', px + panelW / 2, py + 28);
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = palette.primaryText;
     ctx.font = `700 28px ${FONT_SANS}`;
     ctx.fillText(team.captainName, px + panelW / 2, py + 72);
 
-    ctx.fillStyle = 'rgba(216, 180, 254, 0.78)';
+    ctx.fillStyle = palette.mutedText;
     ctx.font = `400 16px ${FONT_SANS}`;
     ctx.fillText(`পার্টনার: ${team.playerName}`, px + panelW / 2, py + 104);
 
-    ctx.fillStyle = won ? '#4ADE80' : '#E9D5FF';
+    ctx.fillStyle = won ? palette.winText : palette.secondaryText;
     ctx.font = `700 58px ${FONT_MONO}`;
     ctx.fillText(String(score), px + panelW / 2, py + 154);
   };
@@ -475,11 +867,11 @@ export async function generateSingleMatchPoster(
   drawTeamPanel(cx + cw - 38 - panelW, input.teamB, input.scoreB, bWon);
 
   // Center VS divider
-  ctx.fillStyle = '#7E22CE';
+  ctx.fillStyle = palette.vsBg;
   roundRectPath(ctx, w / 2 - 44, py + panelH / 2 - 28, 88, 56, 14);
   ctx.fill();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = palette.vsText;
   ctx.font = `700 22px ${FONT_SANS}`;
   ctx.fillText('VS', w / 2, py + panelH / 2 + 1);
 
@@ -488,19 +880,19 @@ export async function generateSingleMatchPoster(
     input.stageType === 'গ্রুপ ম্যাচ'
       ? `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  ব্যবধান: +${margin}  ·  ম্যাচ পয়েন্ট: +2 / 0`
       : `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  পয়েন্ট ব্যবধান: +${margin}`;
-  ctx.fillStyle = 'rgba(147, 51, 234, 0.22)';
+  ctx.fillStyle = palette.summaryBg;
   roundRectPath(ctx, cx + 38, cy + 258, cw - 76, 52, 14);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)';
+  ctx.strokeStyle = palette.summaryBorder;
   ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F5F3FF';
+  ctx.fillStyle = palette.summaryText;
   ctx.font = `600 18px ${FONT_SANS}`;
   ctx.fillText(resText, w / 2, cy + 285);
 
-  drawPosterFooter(ctx, w, h, settings);
+  drawPosterFooter(ctx, w, h, settings, palette);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
@@ -531,6 +923,7 @@ export async function generateDayMatchesPoster(
   }
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1200;
   const padX = 56;
@@ -550,6 +943,7 @@ export async function generateDayMatchesPoster(
     h,
     settings,
     input.stageType,
+    palette,
     `${input.dayLabel}  ·  ${input.dateLabel}`
   );
 
@@ -557,16 +951,15 @@ export async function generateDayMatchesPoster(
   const cardW = w - padX * 2;
 
   for (const r of input.rows) {
-    ctx.fillStyle = 'rgba(15, 9, 26, 0.94)';
+    ctx.fillStyle = palette.cardBg;
     roundRectPath(ctx, padX, y, cardW, rowH, 16);
     ctx.fill();
-    ctx.strokeStyle =
-      input.stageType === 'ফাইনাল' ? 'rgba(252,211,77,0.58)' : 'rgba(168,85,247,0.44)';
+    ctx.strokeStyle = input.stageType === 'ফাইনাল' ? palette.goldBorder : palette.cardBorder;
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     // Left badge
-    ctx.fillStyle = input.stageType === 'ফাইনাল' ? '#92400E' : '#581C87';
+    ctx.fillStyle = input.stageType === 'ফাইনাল' ? palette.finalBadgeBg : palette.badgeBg;
     roundRectPath(ctx, padX, y, 160, rowH, 16);
     ctx.fill();
     ctx.fillRect(padX + 138, y, 22, rowH);
@@ -577,7 +970,7 @@ export async function generateDayMatchesPoster(
     ctx.font = `700 16px ${FONT_SANS}`;
     ctx.fillText(r.label, padX + 80, y + rowH / 2 - (r.subLabel ? 9 : 0));
     if (r.subLabel) {
-      ctx.fillStyle = 'rgba(233, 213, 255, 0.85)';
+      ctx.fillStyle = palette.badgeSubText;
       ctx.font = `400 12px ${FONT_SANS}`;
       ctx.fillText(r.subLabel, padX + 80, y + rowH / 2 + 12);
     }
@@ -588,45 +981,53 @@ export async function generateDayMatchesPoster(
 
     // Team A
     ctx.textAlign = 'right';
-    ctx.fillStyle = aWon ? '#4ADE80' : '#FFFFFF';
+    ctx.fillStyle = aWon ? palette.winText : palette.primaryText;
     ctx.font = `600 20px ${FONT_SANS}`;
-    ctx.fillText(r.teamA ? r.teamA.captainName : r.fallbackA ?? 'অপেক্ষমাণ', centerX - 92, y + rowH / 2 - (r.teamA ? 8 : 0));
+    ctx.fillText(
+      r.teamA ? r.teamA.captainName : r.fallbackA ?? 'অপেক্ষমাণ',
+      centerX - 92,
+      y + rowH / 2 - (r.teamA ? 8 : 0)
+    );
     if (r.teamA) {
-      ctx.fillStyle = 'rgba(216, 180, 254, 0.68)';
+      ctx.fillStyle = palette.mutedText;
       ctx.font = `400 13px ${FONT_SANS}`;
       ctx.fillText(r.teamA.playerName, centerX - 92, y + rowH / 2 + 13);
     }
 
     // Center score or VS
     if (r.completed && r.scoreA !== null && r.scoreB !== null) {
-      ctx.fillStyle = '#3B0764';
+      ctx.fillStyle = palette.scorePillBg;
       roundRectPath(ctx, centerX - 68, y + 14, 136, rowH - 28, 12);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+      ctx.strokeStyle = palette.scorePillBorder;
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.font = `700 23px ${FONT_MONO}`;
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.primaryText;
       ctx.fillText(`${r.scoreA} – ${r.scoreB}`, centerX, y + rowH / 2 + 1);
     } else {
-      ctx.fillStyle = '#7E22CE';
+      ctx.fillStyle = palette.vsBg;
       roundRectPath(ctx, centerX - 40, y + 17, 80, rowH - 34, 10);
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.font = `700 16px ${FONT_SANS}`;
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = palette.vsText;
       ctx.fillText('VS', centerX, y + rowH / 2 + 1);
     }
 
     // Team B
     ctx.textAlign = 'left';
-    ctx.fillStyle = bWon ? '#4ADE80' : '#FFFFFF';
+    ctx.fillStyle = bWon ? palette.winText : palette.primaryText;
     ctx.font = `600 20px ${FONT_SANS}`;
-    ctx.fillText(r.teamB ? r.teamB.captainName : r.fallbackB ?? 'অপেক্ষমাণ', centerX + 92, y + rowH / 2 - (r.teamB ? 8 : 0));
+    ctx.fillText(
+      r.teamB ? r.teamB.captainName : r.fallbackB ?? 'অপেক্ষমাণ',
+      centerX + 92,
+      y + rowH / 2 - (r.teamB ? 8 : 0)
+    );
     if (r.teamB) {
-      ctx.fillStyle = 'rgba(216, 180, 254, 0.68)';
+      ctx.fillStyle = palette.mutedText;
       ctx.font = `400 13px ${FONT_SANS}`;
       ctx.fillText(r.teamB.playerName, centerX + 92, y + rowH / 2 + 13);
     }
@@ -634,7 +1035,7 @@ export async function generateDayMatchesPoster(
     y += rowH + rowGap;
   }
 
-  drawPosterFooter(ctx, w, h, settings);
+  drawPosterFooter(ctx, w, h, settings, palette);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
@@ -678,6 +1079,7 @@ export async function generateLeaderboardPoster(
   rows: Array<PlayerLeaderboardRow | TeamStanding>
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1200;
   const padX = 56;
@@ -691,16 +1093,16 @@ export async function generateLeaderboardPoster(
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  drawPosterBackground(ctx, w, h, settings, title, 'সেরা পারফরমারদের লাইভ তালিকা');
+  drawPosterBackground(ctx, w, h, settings, title, palette, 'সেরা পারফরমারদের লাইভ তালিকা');
 
   const cardW = w - padX * 2;
   const y = 250;
   const cardH = headerH + Math.max(1, displayRows.length) * rowH + 16;
 
-  ctx.fillStyle = 'rgba(16, 10, 28, 0.94)';
+  ctx.fillStyle = palette.cardBg;
   roundRectPath(ctx, padX, y, cardW, cardH, 20);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.42)';
+  ctx.strokeStyle = palette.cardBorder;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -716,7 +1118,7 @@ export async function generateLeaderboardPoster(
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(196, 181, 253, 0.85)';
+  ctx.fillStyle = palette.headerText;
   ctx.font = `600 14px ${FONT_SANS}`;
   ctx.fillText('ক্রম', cols.rank, y + 28);
   ctx.fillText('খেলোয়াড় / দল', cols.name, y + 28);
@@ -727,7 +1129,7 @@ export async function generateLeaderboardPoster(
   ctx.fillText('ব্যবধান (PD)', cols.pd, y + 28);
   ctx.fillText('PTS', cols.pts, y + 28);
 
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.25)';
+  ctx.strokeStyle = palette.cardDivider;
   ctx.beginPath();
   ctx.moveTo(padX + 20, y + headerH);
   ctx.lineTo(padX + cardW - 20, y + headerH);
@@ -740,16 +1142,12 @@ export async function generateLeaderboardPoster(
 
     if (idx < 3 && row.played > 0) {
       ctx.fillStyle =
-        idx === 0
-          ? 'rgba(251, 191, 36, 0.08)'
-          : idx === 1
-          ? 'rgba(168, 85, 247, 0.12)'
-          : 'rgba(126, 34, 206, 0.08)';
+        idx === 0 ? palette.rank1Bg : idx === 1 ? palette.rank2Bg : palette.rank3Bg;
       ctx.fillRect(padX + 4, ry + 1, cardW - 8, rowH - 2);
     }
 
     if (idx > 0) {
-      ctx.strokeStyle = 'rgba(168, 85, 247, 0.14)';
+      ctx.strokeStyle = palette.rowDivider;
       ctx.beginPath();
       ctx.moveTo(padX + 24, ry);
       ctx.lineTo(padX + cardW - 24, ry);
@@ -758,7 +1156,7 @@ export async function generateLeaderboardPoster(
 
     ctx.textAlign = 'left';
     ctx.font = `700 18px ${FONT_MONO}`;
-    ctx.fillStyle = idx === 0 && row.played > 0 ? '#FCD34D' : '#C4B5FD';
+    ctx.fillStyle = idx === 0 && row.played > 0 ? palette.goldText : palette.neutralText;
     ctx.fillText(`#${row.rank}`, cols.rank, midY);
 
     const primary = isTeam ? `${row.team.captainName} ও ${row.team.playerName}` : row.name;
@@ -767,31 +1165,32 @@ export async function generateLeaderboardPoster(
       : `${row.role === 'captain' ? 'ক্যাপ্টেন' : 'প্লেয়ার'} · পার্টনার: ${row.partnerName}`;
 
     ctx.font = `600 17px ${FONT_SANS}`;
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = palette.primaryText;
     ctx.fillText(primary, cols.name, midY - 8);
     ctx.font = `400 12px ${FONT_SANS}`;
-    ctx.fillStyle = 'rgba(216, 180, 254, 0.65)';
+    ctx.fillStyle = palette.mutedText;
     ctx.fillText(secondary, cols.name, midY + 11);
 
     ctx.textAlign = 'right';
     ctx.font = `500 14px ${FONT_SANS}`;
-    ctx.fillStyle = '#C4B5FD';
+    ctx.fillStyle = palette.neutralText;
     ctx.fillText(row.groupName, cols.group, midY);
 
     ctx.font = `600 16px ${FONT_MONO}`;
-    ctx.fillStyle = '#E9D5FF';
+    ctx.fillStyle = palette.secondaryText;
     ctx.fillText(`${row.won}/${row.played}`, cols.wl, midY);
     ctx.fillText(String(row.pointsFor), cols.pf, midY);
 
-    ctx.fillStyle = row.pointDiff > 0 ? '#4ADE80' : row.pointDiff < 0 ? '#FB7185' : '#C4B5FD';
+    ctx.fillStyle =
+      row.pointDiff > 0 ? palette.winText : row.pointDiff < 0 ? palette.loseText : palette.neutralText;
     ctx.fillText(row.pointDiff > 0 ? `+${row.pointDiff}` : String(row.pointDiff), cols.pd, midY);
 
     ctx.font = `700 20px ${FONT_MONO}`;
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = palette.primaryText;
     ctx.fillText(String(row.matchPoints), cols.pts, midY);
   });
 
-  drawPosterFooter(ctx, w, h, settings);
+  drawPosterFooter(ctx, w, h, settings, palette);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `badminton-leaderboard-${Date.now()}.png`,
@@ -809,6 +1208,7 @@ export async function generateKnockoutPoster(
   champion: Team | null
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const palette = getPosterPalette();
 
   const w = 1200;
   const h = champion ? 820 : 720;
@@ -823,6 +1223,7 @@ export async function generateKnockoutPoster(
     h,
     settings,
     'সেমিফাইনাল ও ফাইনাল',
+    palette,
     'নকআউট পর্বের ফলাফল ও ব্র্যাকেট'
   );
 
@@ -841,16 +1242,16 @@ export async function generateKnockoutPoster(
     isFinal = false
   ) => {
     const bh = 162;
-    ctx.fillStyle = isFinal ? 'rgba(46, 16, 101, 0.78)' : 'rgba(16, 10, 28, 0.95)';
+    ctx.fillStyle = isFinal ? palette.finalCardBg : palette.cardBg;
     roundRectPath(ctx, x, y, bw, bh, 18);
     ctx.fill();
-    ctx.strokeStyle = isFinal ? '#FCD34D' : 'rgba(168, 85, 247, 0.48)';
+    ctx.strokeStyle = isFinal ? palette.goldBorder : palette.cardBorder;
     ctx.lineWidth = isFinal ? 2.2 : 1.5;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isFinal ? '#FDE68A' : '#C084FC';
+    ctx.fillStyle = isFinal ? palette.finalStepText : palette.subtitleColor;
     ctx.font = `700 17px ${FONT_SANS}`;
     ctx.fillText(title, x + bw / 2, y + 26);
 
@@ -861,17 +1262,17 @@ export async function generateKnockoutPoster(
       score: number | null,
       won: boolean
     ) => {
-      ctx.fillStyle = won ? 'rgba(34, 197, 94, 0.16)' : 'rgba(9, 5, 18, 0.85)';
+      ctx.fillStyle = won ? palette.winBg : palette.panelBg;
       roundRectPath(ctx, x + 16, sy, bw - 32, 46, 10);
       ctx.fill();
       ctx.textAlign = 'left';
-      ctx.fillStyle = won ? '#4ADE80' : '#FFFFFF';
+      ctx.fillStyle = won ? palette.winText : palette.primaryText;
       ctx.font = `600 17px ${FONT_SANS}`;
       ctx.fillText(team ? team.captainName : fallback, x + 28, sy + 24);
       if (completed && score !== null) {
         ctx.textAlign = 'right';
         ctx.font = `700 20px ${FONT_MONO}`;
-        ctx.fillStyle = won ? '#4ADE80' : '#CBD5E1';
+        ctx.fillStyle = won ? palette.winText : palette.statNumText;
         ctx.fillText(String(score), x + bw - 28, sy + 24);
       }
     };
@@ -909,7 +1310,7 @@ export async function generateKnockoutPoster(
     knockout.sf2.completed
   );
 
-  ctx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+  ctx.strokeStyle = palette.bracketLine;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(540, 336);
@@ -936,24 +1337,245 @@ export async function generateKnockoutPoster(
   );
 
   if (champion) {
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+    ctx.fillStyle = palette.goldBg;
     roundRectPath(ctx, 260, 646, 680, 74, 18);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(252, 211, 77, 0.65)';
+    ctx.strokeStyle = palette.goldBorder;
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#FCD34D';
+    ctx.fillStyle = palette.goldText;
     ctx.font = `700 26px ${FONT_SANS}`;
     ctx.fillText(`চ্যাম্পিয়ন: ${champion.captainName} ও ${champion.playerName}`, w / 2, 683);
   }
 
-  drawPosterFooter(ctx, w, h, settings);
+  drawPosterFooter(ctx, w, h, settings, palette);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `badminton-knockout-${Date.now()}.png`,
     title: 'সেমিফাইনাল ও ফাইনাল ব্র্যাকেট',
+  };
+}
+
+export interface ChampionJourneyStep {
+  stageLabel: string;
+  opponentName: string;
+  championScore: number;
+  opponentScore: number;
+  won: boolean;
+  dateLabel?: string;
+}
+
+export interface ChampionJourneyInput {
+  champion: Team;
+  runnerUp: Team | null;
+  groupName: string;
+  groupRank: number;
+  totalPlayed: number;
+  totalWon: number;
+  totalLost: number;
+  totalPointDiff: number;
+  steps: ChampionJourneyStep[];
+}
+
+/** 8. Generate PNG Poster celebrating the Champion Team's Complete Tournament Journey */
+export async function generateChampionJourneyPoster(
+  settings: TournamentSettings,
+  input: ChampionJourneyInput
+): Promise<GeneratedPoster> {
+  await waitForFontsSafe();
+  const palette = getPosterPalette();
+
+  const w = 1200;
+  const stepH = 88;
+  const stepGap = 16;
+  const stepsTotalH = Math.max(1, input.steps.length) * (stepH + stepGap);
+  const h = Math.max(920, 620 + stepsTotalH);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas unavailable');
+  }
+
+  drawPosterBackground(
+    ctx,
+    w,
+    h,
+    settings,
+    'চ্যাম্পিয়ন জার্নি · ফাইনাল বিজয়ী',
+    palette,
+    `${input.champion.captainName} ও ${input.champion.playerName}`
+  );
+
+  // Champion Hero Spotlight Card
+  const cardX = 88;
+  const cardW = w - 176;
+  const heroY = 260;
+  const heroH = 148;
+  const heroGrad = ctx.createLinearGradient(cardX, heroY, cardX + cardW, heroY + heroH);
+  heroGrad.addColorStop(0, palette.heroGradStart);
+  heroGrad.addColorStop(0.5, palette.heroGradMid);
+  heroGrad.addColorStop(1, palette.heroGradEnd);
+  ctx.fillStyle = heroGrad;
+  roundRectPath(ctx, cardX, heroY, cardW, heroH, 24);
+  ctx.fill();
+  ctx.strokeStyle = palette.goldBorder;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = palette.goldText;
+  ctx.font = `700 20px ${FONT_SANS}`;
+  ctx.fillText('CHAMPION · টুর্নামেন্ট চ্যাম্পিয়ন', w / 2, heroY + 38);
+
+  ctx.fillStyle = palette.primaryText;
+  fitDisplayText(
+    ctx,
+    `${input.champion.captainName} ও ${input.champion.playerName}`,
+    44,
+    24,
+    cardW - 60,
+    '700'
+  );
+  ctx.fillText(
+    `${input.champion.captainName} ও ${input.champion.playerName}`,
+    w / 2,
+    heroY + 86,
+    cardW - 60
+  );
+
+  if (input.runnerUp) {
+    ctx.fillStyle = palette.goldSoftText;
+    ctx.font = `500 18px ${FONT_SANS}`;
+    ctx.fillText(
+      `রানার্স আপ: ${input.runnerUp.captainName} ও ${input.runnerUp.playerName}`,
+      w / 2,
+      heroY + 124
+    );
+  }
+
+  // 4 Stats Strip
+  const statsY = heroY + heroH + 24;
+  const statGap = 16;
+  const statW = (cardW - statGap * 3) / 4;
+  const statItems = [
+    { label: 'মোট ম্যাচ', value: `${input.totalPlayed}`, color: palette.primaryText },
+    { label: 'জয় / হার', value: `${input.totalWon} – ${input.totalLost}`, color: palette.winText },
+    {
+      label: 'পয়েন্ট ব্যবধান',
+      value: input.totalPointDiff >= 0 ? `+${input.totalPointDiff}` : `${input.totalPointDiff}`,
+      color: input.totalPointDiff >= 0 ? palette.winText : palette.loseText,
+    },
+    { label: `${input.groupName} অবস্থান`, value: `#${input.groupRank}`, color: palette.goldText },
+  ];
+
+  statItems.forEach((item, i) => {
+    const sx = cardX + i * (statW + statGap);
+    ctx.fillStyle = palette.statBoxBg;
+    roundRectPath(ctx, sx, statsY, statW, 78, 16);
+    ctx.fill();
+    ctx.strokeStyle = palette.statBoxBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = palette.mutedText;
+    ctx.font = `500 14px ${FONT_SANS}`;
+    ctx.fillText(item.label, sx + statW / 2, statsY + 25);
+
+    ctx.fillStyle = item.color;
+    ctx.font = `700 26px ${FONT_MONO}`;
+    ctx.fillText(item.value, sx + statW / 2, statsY + 54);
+  });
+
+  // Step-by-step Journey Rows
+  let ry = statsY + 114;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = palette.titleColor;
+  ctx.font = `700 21px ${FONT_SANS}`;
+  ctx.fillText('ট্রফি জয়ের সম্পূর্ণ পথচলা (Match-by-Match Journey)', cardX, ry - 18);
+
+  input.steps.forEach((step, idx) => {
+    const isFinalRow = step.stageLabel.includes('ফাইনাল') && !step.stageLabel.includes('সেমি');
+    ctx.fillStyle = isFinalRow
+      ? palette.finalRowBg
+      : step.won
+      ? palette.winBg
+      : palette.loseBg;
+    roundRectPath(ctx, cardX, ry, cardW, stepH, 16);
+    ctx.fill();
+
+    ctx.strokeStyle = isFinalRow
+      ? palette.goldBorder
+      : step.won
+      ? palette.winBorder
+      : palette.loseBorder;
+    ctx.lineWidth = isFinalRow ? 2 : 1.5;
+    ctx.stroke();
+
+    // Vertical connector line between steps
+    if (idx < input.steps.length - 1) {
+      ctx.strokeStyle = palette.connectorLine;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cardX + 36, ry + stepH);
+      ctx.lineTo(cardX + 36, ry + stepH + stepGap);
+      ctx.stroke();
+    }
+
+    // Step number badge
+    ctx.fillStyle = isFinalRow
+      ? palette.stepFinalFill
+      : step.won
+      ? palette.stepWinFill
+      : palette.stepLoseFill;
+    ctx.beginPath();
+    ctx.arc(cardX + 36, ry + stepH / 2, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = palette.stepNumText;
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText(`${idx + 1}`, cardX + 36, ry + stepH / 2 + 1);
+
+    // Stage + Opponent
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isFinalRow ? palette.goldText : palette.mutedText;
+    ctx.font = `600 14px ${FONT_SANS}`;
+    const metaText = step.dateLabel ? `${step.stageLabel} · ${step.dateLabel}` : step.stageLabel;
+    ctx.fillText(metaText, cardX + 74, ry + 29);
+
+    ctx.fillStyle = palette.primaryText;
+    ctx.font = `700 22px ${FONT_SANS}`;
+    ctx.fillText(`বনাম ${step.opponentName}`, cardX + 74, ry + 59, cardW - 310);
+
+    // Score + Margin pill
+    const margin = step.championScore - step.opponentScore;
+    const marginTxt = margin >= 0 ? `+${margin}` : `${margin}`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = isFinalRow ? palette.goldText : step.won ? palette.winText : palette.loseText;
+    ctx.font = `700 28px ${FONT_MONO}`;
+    ctx.fillText(`${step.championScore} – ${step.opponentScore}`, cardX + cardW - 28, ry + 36);
+
+    ctx.font = `600 14px ${FONT_SANS}`;
+    ctx.fillText(
+      `${step.won ? 'জয়' : 'হার'} (${marginTxt} ব্যবধান)`,
+      cardX + cardW - 28,
+      ry + 64
+    );
+
+    ry += stepH + stepGap;
+  });
+
+  drawPosterFooter(ctx, w, h, settings, palette);
+  return {
+    dataUrl: canvas.toDataURL('image/png'),
+    filename: `champion-journey-${Date.now()}.png`,
+    title: 'চ্যাম্পিয়ন টুর্নামেন্ট জার্নি পোস্টার',
   };
 }
 

@@ -1,21 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Award,
-  BookOpen,
-  CalendarDays,
   Check,
   Crown,
-  History,
-  Home,
   Image as ImageIcon,
-  LayoutGrid,
   Lock,
+  MoreVertical,
+  Palette,
   Pencil,
   Settings,
-  Shuffle,
   Trophy,
-  Users,
   X,
 } from 'lucide-react';
 import { AdminPanelModal } from './components/AdminPanelModal';
@@ -28,10 +22,12 @@ import { KnockoutView } from './components/KnockoutView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LegacyHomeView } from './components/LegacyHomeView';
 import { MatchesView } from './components/MatchesView';
+import { MoreMenuDrawer, type AppMode, type AppTheme } from './components/MoreMenuDrawer';
 import { PosterView } from './components/PosterView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
+import { ThemePickerModal } from './components/ThemePickerModal';
 import { useLegacyStore } from './hooks/useLegacyStore';
 import { useTournamentStore } from './hooks/useTournamentStore';
 import type { AppTab, KnockoutMatch, Team } from './types';
@@ -43,33 +39,18 @@ import {
 } from './utils/tournament';
 
 const ADMIN_SESSION_KEY = 'court_legacy_admin_auth';
-
-type AppMode = 'home' | 'tournament';
+const THEME_STORAGE_KEY = 'court_legacy_theme_v1';
 
 const NAV_ITEMS: Array<{
   id: AppTab;
   label: string;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'draw', label: 'ড্র ও দল', shortLabel: 'ড্র', icon: Shuffle },
-  { id: 'groups', label: 'গ্রুপ', shortLabel: 'গ্রুপ', icon: LayoutGrid },
-  { id: 'matches', label: 'ম্যাচ', shortLabel: 'ম্যাচ', icon: CalendarDays },
-  { id: 'standings', label: 'পয়েন্ট', shortLabel: 'টেবিল', icon: Trophy },
-  { id: 'knockout', label: 'নকআউট', shortLabel: 'নকআউট', icon: Crown },
-  { id: 'leaderboard', label: 'সেরা', shortLabel: 'সেরা', icon: Award },
-];
-
-const MOBILE_TOURNAMENT_ITEMS: Array<{
-  id: AppTab;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'draw', shortLabel: 'ড্র', icon: Shuffle },
-  { id: 'matches', shortLabel: 'ম্যাচ', icon: CalendarDays },
-  { id: 'standings', shortLabel: 'টেবিল', icon: Trophy },
-  { id: 'knockout', shortLabel: 'নকআউট', icon: Crown },
-  { id: 'leaderboard', shortLabel: 'সেরা', icon: Award },
+  { id: 'draw', label: 'ড্র ও দল' },
+  { id: 'groups', label: 'গ্রুপ' },
+  { id: 'matches', label: 'ম্যাচ' },
+  { id: 'standings', label: 'পয়েন্ট' },
+  { id: 'knockout', label: 'নকআউট' },
+  { id: 'leaderboard', label: 'সেরা' },
 ];
 
 export default function App() {
@@ -81,11 +62,34 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [appMode, setAppMode] = useState<AppMode>('home');
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showThemePicker, setShowThemePicker] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [previewPoster, setPreviewPoster] = useState<GeneratedPoster | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
+  const [theme, setTheme] = useState<AppTheme>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'sky' || saved === 'emerald' || saved === 'sunset' || saved === 'dark') {
+        return saved;
+      }
+      return 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // localStorage unavailable
+    }
+  }, [theme]);
 
   // Hidden Admin Panel state (mock auth stored only in sessionStorage)
   const [showAdmin, setShowAdmin] = useState(false);
@@ -378,13 +382,13 @@ export default function App() {
             </nav>
           )}
 
-          {/* Zone 3: 1 primary action */}
-          <div className="shrink-0">
+          {/* Zone 3: primary action (desktop/tablet) + top-right 3-dot More Menu */}
+          <div className="shrink-0 flex items-center gap-2">
             {appMode === 'home' ? (
               <button
                 type="button"
                 onClick={() => enterTournament()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
               >
                 <Trophy className="w-4 h-4 shrink-0" />
                 <span>টুর্নামেন্ট</span>
@@ -393,18 +397,39 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab(activeTab === 'poster' ? 'standings' : 'poster')}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer min-h-[38px]"
               >
                 <ImageIcon className="w-4 h-4 shrink-0" />
                 <span>{activeTab === 'poster' ? 'ড্যাশবোর্ড' : 'পোস্টার ভিউ'}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowThemePicker(true)}
+              aria-label="থিম নির্বাচন করুন"
+              title="থিম"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 px-2.5 sm:px-3 h-10 text-purple-100 cursor-pointer transition-colors"
+            >
+              <Palette className="w-4 h-4 shrink-0" />
+              <span className="hidden lg:inline text-xs font-medium whitespace-nowrap">থিম</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu(true)}
+              aria-label="মোর মেনু খুলুন"
+              title="মোর মেনু"
+              className="inline-flex items-center justify-center rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 w-10 h-10 text-purple-100 cursor-pointer transition-colors"
+            >
+              <MoreVertical className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-12 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-12 space-y-8">
         {appMode === 'home' ? (
           <LegacyHomeView legacy={legacy} onEnterTournament={() => enterTournament()} />
         ) : (
@@ -413,13 +438,7 @@ export default function App() {
             {activeTab !== 'poster' && (
               <section className="no-print space-y-4">
                 <div className="relative overflow-hidden rounded-2xl border border-purple-500/25 bg-[#0C0716] px-6 py-6 sm:px-8 sm:py-7">
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 88% 20%, rgba(168,85,247,0.28), transparent 45%), radial-gradient(circle at 8% 85%, rgba(124,58,237,0.22), transparent 50%)',
-                    }}
-                  />
+                  <div className="hero-ambient-glow pointer-events-none absolute inset-0" />
                   <CourtNetSilhouette className="pointer-events-none absolute bottom-0 left-0 w-64 sm:w-80 opacity-45" />
                   <ShuttlecockArt className="pointer-events-none hidden sm:block absolute right-6 top-1/2 -translate-y-1/2 w-24 h-24 opacity-85" />
 
@@ -660,8 +679,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Footer with discreet hidden admin triggers */}
-      <footer className="no-print border-t border-purple-500/20 bg-[#07050D]/80 pb-16 md:pb-0">
+      {/* Quiet Footer with discreet hidden admin triggers (no bottom nav!) */}
+      <footer className="no-print border-t border-purple-500/20 bg-[#07050D]/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
             <div className="font-script text-xl text-[#C084FC]">
@@ -714,92 +733,33 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar (56px height) */}
-      {appMode === 'home' ? (
-        <nav
-          aria-label="মোবাইল হোম নেভিগেশন"
-          className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0B0714]/95 backdrop-blur-md border-t border-purple-500/25 grid grid-cols-5 items-center"
-        >
-          <button
-            type="button"
-            onClick={() => scrollToLegacySection()}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium text-purple-300 cursor-pointer"
-          >
-            <Home className="w-4 h-4" />
-            <span>হোম</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToLegacySection('legacy-memories')}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium text-purple-200/65 hover:text-purple-100 cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>স্মৃতি</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToLegacySection('legacy-players')}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium text-purple-200/65 hover:text-purple-100 cursor-pointer"
-          >
-            <Users className="w-4 h-4" />
-            <span>খেলোয়াড়</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToLegacySection('legacy-archive')}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium text-purple-200/65 hover:text-purple-100 cursor-pointer"
-          >
-            <History className="w-4 h-4" />
-            <span>আর্কাইভ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => enterTournament()}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-semibold text-amber-200 cursor-pointer"
-          >
-            <Trophy className="w-4 h-4" />
-            <span>টুর্নামেন্ট</span>
-          </button>
-        </nav>
-      ) : (
-        <nav
-          aria-label="মোবাইল টুর্নামেন্ট নেভিগেশন"
-          className="no-print md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#0B0714]/95 backdrop-blur-md border-t border-purple-500/25 grid grid-cols-6 items-center"
-        >
-          <button
-            type="button"
-            onClick={() => scrollToLegacySection()}
-            className="flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium text-purple-200/65 hover:text-purple-100 cursor-pointer"
-          >
-            <Home className="w-4 h-4" />
-            <span>হোম</span>
-          </button>
-          {MOBILE_TOURNAMENT_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium cursor-pointer transition-colors ${
-                  isActive
-                    ? 'text-purple-300'
-                    : item.id === 'knockout'
-                    ? 'text-amber-200/85'
-                    : 'text-purple-200/55'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span className="truncate max-w-full px-0.5">{item.shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
       {/* Offline banner */}
       <OfflineIndicator />
+
+      {/* Slide-in More Menu Drawer */}
+      <MoreMenuDrawer
+        open={showMoreMenu}
+        brandName={legacy.club.brandName}
+        theme={theme}
+        appMode={appMode}
+        activeTab={activeTab}
+        onClose={() => setShowMoreMenu(false)}
+        onSelectTheme={setTheme}
+        onOpenThemePicker={() => setShowThemePicker(true)}
+        onNavigateHome={(sectionId) => scrollToLegacySection(sectionId)}
+        onNavigateTournament={(tab) => enterTournament(tab)}
+        onOpenSettings={() => setShowSettings(true)}
+        onOpenAdmin={() => setShowAdmin(true)}
+      />
+
+      {/* Dedicated Theme Picker Modal */}
+      {showThemePicker && (
+        <ThemePickerModal
+          theme={theme}
+          onSelectTheme={setTheme}
+          onClose={() => setShowThemePicker(false)}
+        />
+      )}
 
       {/* Universal PNG Image Preview & Reliable Download Modal */}
       {previewPoster && (
@@ -840,7 +800,11 @@ export default function App() {
 
       {/* Fullscreen Portal Ring Intro Splash on App Open */}
       {showIntro && (
-        <IntroSplash brandName={legacy.club.brandName} onComplete={handleIntroComplete} />
+        <IntroSplash
+          brandName={legacy.club.brandName}
+          theme={theme}
+          onComplete={handleIntroComplete}
+        />
       )}
     </div>
   );

@@ -10,12 +10,14 @@ import type {
   TournamentSettings,
 } from '../types';
 import {
+  generateChampionJourneyPoster,
   generateDayMatchesPoster,
   generateKnockoutPoster,
   generateSingleMatchPoster,
+  type ChampionJourneyStep,
   type GeneratedPoster,
 } from '../utils/exportImage';
-import { computeGroupStandings } from '../utils/tournament';
+import { computeGroupStandings, toBanglaNum } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { ScoreModal } from './ScoreModal';
 
@@ -87,10 +89,27 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     [g2, teams, matches]
   );
 
-  const g1Champ = g1Standings[0]?.team ?? null;
-  const g1Runner = g1Standings[1]?.team ?? null;
-  const g2Champ = g2Standings[0]?.team ?? null;
-  const g2Runner = g2Standings[1]?.team ?? null;
+  // Group-stage completion gate: do NOT show teams in automatic Knockout until group matches finish
+  const getGroupProgress = (groupId: string | null) => {
+    if (!groupId) return { total: 0, completed: 0, complete: false };
+    const grpMatches = matches.filter((m) => m.groupId === groupId);
+    const done = grpMatches.filter((m) => m.completed).length;
+    return {
+      total: grpMatches.length,
+      completed: done,
+      complete: grpMatches.length > 0 && done === grpMatches.length,
+    };
+  };
+
+  const g1Progress = getGroupProgress(g1?.id ?? null);
+  const g2Progress = getGroupProgress(g2?.id ?? null);
+  const groupsLocked =
+    knockout.format !== 'custom' && (!g1Progress.complete || !g2Progress.complete);
+
+  const g1Champ = g1Progress.complete ? g1Standings[0]?.team ?? null : null;
+  const g1Runner = g1Progress.complete ? g1Standings[1]?.team ?? null : null;
+  const g2Champ = g2Progress.complete ? g2Standings[0]?.team ?? null : null;
+  const g2Runner = g2Progress.complete ? g2Standings[1]?.team ?? null : null;
 
   const resolveSf = (slot: 'sf1' | 'sf2') => {
     const data = knockout[slot];
@@ -165,6 +184,95 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         : finalResolved.a
       : null;
 
+  // Build Champion's complete Tournament Journey (Group Stage + SF + Final)
+  const championJourney = useMemo(() => {
+    if (!champion) return null;
+    const champGroup = groups.find((g) => g.id === champion.groupId) ?? null;
+    const champStandings = champGroup ? computeGroupStandings(champGroup, teams, matches) : [];
+    const groupRow = champStandings.find((r) => r.team.id === champion.id) ?? null;
+
+    const steps: ChampionJourneyStep[] = [];
+    // Group stage matches
+    const champGroupMatches = matches
+      .filter((m) => m.completed && (m.teamAId === champion.id || m.teamBId === champion.id))
+      .sort((a, b) => a.matchNumber - b.matchNumber);
+
+    for (const m of champGroupMatches) {
+      const isA = m.teamAId === champion.id;
+      const opp = teamMap.get(isA ? m.teamBId : m.teamAId);
+      const champScore = (isA ? m.scoreA : m.scoreB) ?? 0;
+      const oppScore = (isA ? m.scoreB : m.scoreA) ?? 0;
+      steps.push({
+        stageLabel: `${champGroup?.name ?? 'গ্রুপ পর্ব'} · Match ${m.matchNumber}`,
+        opponentName: opp ? `${opp.captainName} ও ${opp.playerName}` : 'প্রতিপক্ষ',
+        championScore: champScore,
+        opponentScore: oppScore,
+        won: champScore > oppScore,
+        dateLabel: m.dateLabel,
+      });
+    }
+
+    // Semifinal match
+    const sfMatches: Array<{ label: string; data: KnockoutMatch; a: Team | null; b: Team | null }> = [
+      { label: 'সেমিফাইনাল – ১', data: knockout.sf1, a: sf1Resolved.a, b: sf1Resolved.b },
+      { label: 'সেমিফাইনাল – ২', data: knockout.sf2, a: sf2Resolved.a, b: sf2Resolved.b },
+    ];
+    for (const sf of sfMatches) {
+      if (sf.data.completed && sf.a && sf.b && (sf.a.id === champion.id || sf.b.id === champion.id)) {
+        const isA = sf.a.id === champion.id;
+        const opp = isA ? sf.b : sf.a;
+        const champScore = (isA ? sf.data.scoreA : sf.data.scoreB) ?? 0;
+        const oppScore = (isA ? sf.data.scoreB : sf.data.scoreA) ?? 0;
+        steps.push({
+          stageLabel: sf.label,
+          opponentName: `${opp.captainName} ও ${opp.playerName}`,
+          championScore: champScore,
+          opponentScore: oppScore,
+          won: champScore > oppScore,
+          dateLabel: sf.data.dateLabel,
+        });
+      }
+    }
+
+    // Final match
+    if (
+      knockout.final.completed &&
+      finalResolved.a &&
+      finalResolved.b &&
+      (finalResolved.a.id === champion.id || finalResolved.b.id === champion.id)
+    ) {
+      const isA = finalResolved.a.id === champion.id;
+      const opp = isA ? finalResolved.b : finalResolved.a;
+      const champScore = (isA ? knockout.final.scoreA : knockout.final.scoreB) ?? 0;
+      const oppScore = (isA ? knockout.final.scoreB : knockout.final.scoreA) ?? 0;
+      steps.push({
+        stageLabel: 'ফাইনাল (GRAND FINAL)',
+        opponentName: `${opp.captainName} ও ${opp.playerName}`,
+        championScore: champScore,
+        opponentScore: oppScore,
+        won: champScore > oppScore,
+        dateLabel: knockout.final.dateLabel,
+      });
+    }
+
+    const totalPlayed = steps.length;
+    const totalWon = steps.filter((s) => s.won).length;
+    const totalLost = totalPlayed - totalWon;
+    const totalPointDiff = steps.reduce((sum, s) => sum + (s.championScore - s.opponentScore), 0);
+
+    return {
+      champion,
+      runnerUp,
+      groupName: champGroup?.name ?? 'গ্রুপ পর্ব',
+      groupRank: groupRow?.rank ?? 1,
+      totalPlayed,
+      totalWon,
+      totalLost,
+      totalPointDiff,
+      steps,
+    };
+  }, [champion, runnerUp, groups, teams, matches, teamMap, knockout, sf1Resolved, sf2Resolved, finalResolved]);
+
   const activeData = activeSlot ? knockout[activeSlot] : null;
   const activeTeams =
     activeSlot === 'sf1'
@@ -174,6 +282,17 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       : activeSlot === 'final'
       ? finalResolved
       : null;
+
+  const handleDownloadJourney = async () => {
+    if (!championJourney) return;
+    setExportingKey('journey');
+    try {
+      const poster = await generateChampionJourneyPoster(settings, championJourney);
+      onPreviewPoster(poster);
+    } finally {
+      setExportingKey(null);
+    }
+  };
 
   const handleDownloadBracket = async () => {
     setExportingKey('bracket');
@@ -485,26 +604,134 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         </div>
       </div>
 
-      {/* Champion Banner */}
-      {champion && (
-        <div className="court-panel rounded-3xl p-6 sm:p-8 text-center border-amber-300/60 bg-gradient-to-b from-amber-500/12 via-purple-900/40 to-[#0B0714] animate-slot-pop space-y-2">
-          <Crown className="w-11 h-11 text-amber-300 mx-auto" />
-          <div className="text-xs font-semibold text-amber-200 tracking-wide">
-            টুর্নামেন্ট চ্যাম্পিয়ন
+      {/* Champion Celebration Banner + Complete Tournament Journey */}
+      {champion && championJourney && (
+        <section className="court-panel rounded-3xl p-6 sm:p-8 border-amber-300/60 bg-gradient-to-b from-amber-500/12 via-purple-900/30 to-[#0B0714] animate-slot-pop space-y-6">
+          <div className="text-center space-y-2.5">
+            <Crown className="w-12 h-12 text-amber-300 mx-auto" />
+            <div className="text-xs font-semibold text-amber-200 tracking-wide">
+              টুর্নামেন্ট চ্যাম্পিয়ন
+            </div>
+            <h3 className="text-2xl sm:text-4xl font-bold text-white">
+              {champion.captainName} ও {champion.playerName}
+            </h3>
+            {runnerUp && (
+              <p className="text-sm text-purple-200/80">
+                ফাইনাল স্কোর:{' '}
+                <span className="font-mono-tabular font-bold text-white">
+                  {knockout.final.scoreA} – {knockout.final.scoreB}
+                </span>{' '}
+                · রানার্স আপ: {runnerUp.captainName} ও {runnerUp.playerName}
+              </p>
+            )}
+            <div className="pt-2">
+              <button
+                type="button"
+                disabled={exportingKey === 'journey'}
+                onClick={handleDownloadJourney}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                {exportingKey === 'journey'
+                  ? 'পোস্টার তৈরি হচ্ছে...'
+                  : 'চ্যাম্পিয়ন জার্নি পোস্টার ডাউনলোড'}
+              </button>
+            </div>
           </div>
-          <h3 className="text-2xl sm:text-4xl font-bold text-white">
-            {champion.captainName} ও {champion.playerName}
-          </h3>
-          {runnerUp && (
-            <p className="text-sm text-purple-200/80">
-              ফাইনাল স্কোর:{' '}
-              <span className="font-mono-tabular font-bold text-white">
-                {knockout.final.scoreA} – {knockout.final.scoreB}
-              </span>{' '}
-              · রানার্স আপ: {runnerUp.captainName} ও {runnerUp.playerName}
-            </p>
-          )}
-        </div>
+
+          {/* 4-column Champion Summary */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
+              <div className="text-xs text-purple-300/75">মোট ম্যাচ</div>
+              <div className="font-mono-tabular text-2xl font-bold text-white mt-0.5">
+                {championJourney.totalPlayed}
+              </div>
+            </div>
+            <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
+              <div className="text-xs text-purple-300/75">জয় / হার</div>
+              <div className="font-mono-tabular text-2xl font-bold text-emerald-300 mt-0.5">
+                {championJourney.totalWon} – {championJourney.totalLost}
+              </div>
+            </div>
+            <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
+              <div className="text-xs text-purple-300/75">পয়েন্ট ব্যবধান</div>
+              <div className="font-mono-tabular text-2xl font-bold text-emerald-300 mt-0.5">
+                {championJourney.totalPointDiff >= 0
+                  ? `+${championJourney.totalPointDiff}`
+                  : championJourney.totalPointDiff}
+              </div>
+            </div>
+            <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
+              <div className="text-xs text-purple-300/75">{championJourney.groupName} অবস্থান</div>
+              <div className="font-mono-tabular text-2xl font-bold text-amber-300 mt-0.5">
+                #{championJourney.groupRank}
+              </div>
+            </div>
+          </div>
+
+          {/* Match-by-match Journey Timeline */}
+          <div className="space-y-3">
+            <div className="text-sm font-bold text-white">টুর্নামেন্ট জার্নি (প্রতিটি ম্যাচের ধাপ)</div>
+            <div className="space-y-2.5">
+              {championJourney.steps.map((step, i) => {
+                const isFinalStep =
+                  step.stageLabel.includes('ফাইনাল') && !step.stageLabel.includes('সেমি');
+                const margin = step.championScore - step.opponentScore;
+                return (
+                  <div
+                    key={`${step.stageLabel}-${i}`}
+                    className={`rounded-2xl border px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                      isFinalStep
+                        ? 'border-amber-300/60 bg-amber-500/10'
+                        : step.won
+                        ? 'border-emerald-400/35 bg-emerald-500/8'
+                        : 'border-rose-400/35 bg-rose-500/8'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-mono-tabular text-xs font-bold shrink-0 ${
+                          isFinalStep
+                            ? 'bg-amber-500 text-white'
+                            : step.won
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-purple-300/80">
+                          {step.stageLabel}
+                          {step.dateLabel ? ` · ${step.dateLabel}` : ''}
+                        </div>
+                        <div className="text-sm sm:text-base font-bold text-white truncate">
+                          বনাম {step.opponentName}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono-tabular text-lg font-bold text-white">
+                        {step.championScore} – {step.opponentScore}
+                      </div>
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          isFinalStep
+                            ? 'text-amber-300'
+                            : step.won
+                            ? 'text-emerald-300'
+                            : 'text-rose-300'
+                        }`}
+                      >
+                        {step.won ? 'জয়' : 'হার'} ({margin >= 0 ? `+${margin}` : margin} ব্যবধান)
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Format Switcher & Group Source Selector */}
@@ -561,24 +788,41 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
       </div>
 
-      {/* Qualified Top-2 Preview */}
+      {/* Group Stage Incomplete Warning Banner */}
+      {groupsLocked && (
+        <div className="court-panel-subtle rounded-2xl border-amber-300/40 bg-amber-500/10 px-5 py-4 text-sm text-amber-200">
+          গ্রুপ স্টেজের সব খেলা শেষ না হওয়া পর্যন্ত নকআউট পর্বে কোনো টিমের নাম দেখানো হবে না। (
+          {g1?.name ?? 'গ্রুপ ১'}: {toBanglaNum(g1Progress.completed)}/{toBanglaNum(g1Progress.total)} সম্পন্ন ·{' '}
+          {g2?.name ?? 'গ্রুপ ২'}: {toBanglaNum(g2Progress.completed)}/{toBanglaNum(g2Progress.total)} সম্পন্ন)
+        </div>
+      )}
+
+      {/* Qualified Top-2 Preview (hidden until each group finishes all matches) */}
       {knockout.format !== 'custom' && g1 && g2 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
-            { grp: g1, list: [g1Champ, g1Runner] },
-            { grp: g2, list: [g2Champ, g2Runner] },
-          ].map(({ grp, list }) => (
+            { grp: g1, list: [g1Champ, g1Runner], progress: g1Progress },
+            { grp: g2, list: [g2Champ, g2Runner], progress: g2Progress },
+          ].map(({ grp, list, progress }) => (
             <div key={grp.id} className="court-panel-subtle rounded-2xl p-4 flex items-center justify-between gap-4">
               <div>
-                <div className="text-xs text-purple-300/75 mb-1">{grp.name} থেকে কোয়ালিফাইড (টপ ২)</div>
-                <div className="space-y-1 text-sm">
-                  <div className="text-white font-semibold">
-                    ১. {list[0] ? `${list[0].captainName} (${list[0].playerName})` : 'নির্ধারিত হয়নি'}
-                  </div>
-                  <div className="text-purple-100">
-                    ২. {list[1] ? `${list[1].captainName} (${list[1].playerName})` : 'নির্ধারিত হয়নি'}
-                  </div>
+                <div className="text-xs text-purple-300/75 mb-1">
+                  {grp.name} থেকে কোয়ালিফাইড (টপ ২)
                 </div>
+                {progress.complete ? (
+                  <div className="space-y-1 text-sm">
+                    <div className="text-white font-semibold">
+                      ১. {list[0] ? `${list[0].captainName} (${list[0].playerName})` : 'নির্ধারিত হয়নি'}
+                    </div>
+                    <div className="text-purple-100">
+                      ২. {list[1] ? `${list[1].captainName} (${list[1].playerName})` : 'নির্ধারিত হয়নি'}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-sm font-medium text-purple-200/75">
+                    গ্রুপের খেলা শেষ হয়নি ({toBanglaNum(progress.completed)}/{toBanglaNum(progress.total)} ম্যাচ সম্পন্ন)
+                  </div>
+                )}
               </div>
               <Trophy className="w-6 h-6 text-purple-400/70 shrink-0" />
             </div>

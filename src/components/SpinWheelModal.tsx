@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
 import type { Group, Team } from '../types';
+import type { AppTheme } from '../types/theme';
 import { toBanglaNum } from '../utils/tournament';
 import { ShuttlecockArt } from './BadmintonArt';
 
@@ -12,16 +13,60 @@ interface SpinWheelModalProps {
   onNavigateToGroups: () => void;
 }
 
-const WHEEL_COLORS = [
-  '#4C1D95',
-  '#1E1038',
-  '#6D28D9',
-  '#2E1065',
-  '#7E22CE',
-  '#180D2E',
-];
-
-const CONFETTI_COLORS = ['#C084FC', '#E9D5FF', '#A855F7', '#FCD34D', '#FFFFFF', '#F472B6'];
+const THEME_WHEEL_PALETTES: Record<
+  AppTheme,
+  {
+    slices: string[];
+    confetti: string[];
+    rimBg: string;
+    rimStroke: string;
+    sliceStroke: string;
+    pointerStroke: string;
+    halo: string;
+    titleDropShadow: string;
+  }
+> = {
+  dark: {
+    slices: ['#4C1D95', '#1E1038', '#6D28D9', '#2E1065', '#7E22CE', '#180D2E'],
+    confetti: ['#C084FC', '#E9D5FF', '#A855F7', '#FCD34D', '#FFFFFF', '#F472B6'],
+    rimBg: '#0B0714',
+    rimStroke: '#C084FC',
+    sliceStroke: 'rgba(233,213,255,0.28)',
+    pointerStroke: '#3B0764',
+    halo: 'radial-gradient(circle,rgba(168,85,247,0.45) 0%,rgba(124,58,237,0.12) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(168,85,247,0.55))',
+  },
+  sky: {
+    slices: ['#0284C7', '#0C4A6E', '#0EA5E9', '#075985', '#0369A1', '#082F49'],
+    confetti: ['#38BDF8', '#BAE6FD', '#0EA5E9', '#FCD34D', '#FFFFFF', '#0284C7'],
+    rimBg: '#082F49',
+    rimStroke: '#7DD3FC',
+    sliceStroke: 'rgba(224,242,254,0.38)',
+    pointerStroke: '#0C4A6E',
+    halo: 'radial-gradient(circle,rgba(14,165,233,0.45) 0%,rgba(56,189,248,0.15) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(14,165,233,0.55))',
+  },
+  emerald: {
+    slices: ['#047857', '#062C22', '#059669', '#064E3B', '#10B981', '#05231B'],
+    confetti: ['#34D399', '#A7F3D0', '#10B981', '#FCD34D', '#FFFFFF', '#6EE7B7'],
+    rimBg: '#041711',
+    rimStroke: '#6EE7B7',
+    sliceStroke: 'rgba(209,250,229,0.30)',
+    pointerStroke: '#064E3B',
+    halo: 'radial-gradient(circle,rgba(16,185,129,0.45) 0%,rgba(5,150,105,0.12) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(16,185,129,0.55))',
+  },
+  sunset: {
+    slices: ['#B45309', '#2A1409', '#D97706', '#78350F', '#EA580C', '#1C0D06'],
+    confetti: ['#FBBF24', '#FDE68A', '#F59E0B', '#FB923C', '#FFFFFF', '#FCD34D'],
+    rimBg: '#180B05',
+    rimStroke: '#FCD34D',
+    sliceStroke: 'rgba(254,243,199,0.30)',
+    pointerStroke: '#7C2D12',
+    halo: 'radial-gradient(circle,rgba(245,158,11,0.45) 0%,rgba(234,88,12,0.14) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(245,158,11,0.55))',
+  },
+};
 
 export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   teams,
@@ -36,6 +81,13 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   const timerRef = useRef<number | null>(null);
   const tickerRef = useRef<number | null>(null);
 
+  const activeTheme = useMemo<AppTheme>(() => {
+    if (typeof document === 'undefined') return 'dark';
+    const val = document.documentElement.getAttribute('data-theme');
+    return val === 'sky' || val === 'emerald' || val === 'sunset' ? val : 'dark';
+  }, []);
+  const wheelPalette = THEME_WHEEL_PALETTES[activeTheme];
+
   const groupNameMap = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups]);
 
   // Deterministic celebratory confetti particles
@@ -44,13 +96,13 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
       Array.from({ length: 38 }).map((_, i) => ({
         id: i,
         left: `${(i * 19 + 5) % 96}%`,
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        color: wheelPalette.confetti[i % wheelPalette.confetti.length],
         size: 6 + (i % 5) * 2,
         drift: `${((i % 2 === 0 ? 1 : -1) * (25 + (i % 6) * 14))}px`,
         dur: `${2.1 + (i % 5) * 0.32}s`,
         delay: `${(i % 7) * 0.08}s`,
       })),
-    []
+    [wheelPalette]
   );
 
   // Trigger wheel spin on mount & whenever teams reference changes (re-spin)
@@ -115,14 +167,14 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
       return {
         id: team.id,
         path: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`,
-        color: WHEEL_COLORS[i % WHEEL_COLORS.length],
+        color: wheelPalette.slices[i % wheelPalette.slices.length],
         label: team.captainName.length > 9 ? `${team.captainName.slice(0, 8)}…` : team.captainName,
         tx,
         ty,
         textRotate: midDeg + (midDeg > 90 && midDeg < 270 ? 180 : 0),
       };
     });
-  }, [teams]);
+  }, [teams, wheelPalette]);
 
   const tickerTeam = teams[tickerIndex % Math.max(1, teams.length)];
 
@@ -163,7 +215,10 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="space-y-1">
-            <h3 className="font-script text-4xl text-[#E9D5FF] drop-shadow-[0_4px_16px_rgba(168,85,247,0.55)]">
+            <h3
+              className="font-script text-4xl text-[#E9D5FF]"
+              style={{ filter: wheelPalette.titleDropShadow }}
+            >
               Spinning Draw
             </h3>
             <p className="text-sm text-purple-200/80">
@@ -173,8 +228,11 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
 
           {/* High-quality spinning roulette wheel */}
           <div className="relative w-[300px] h-[300px] sm:w-[340px] sm:h-[340px] flex items-center justify-center">
-            {/* Outer ambient purple halo */}
-            <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(168,85,247,0.45)_0%,rgba(124,58,237,0.12)_58%,transparent_72%)] blur-md pointer-events-none" />
+            {/* Outer ambient theme halo */}
+            <div
+              className="absolute inset-0 rounded-full blur-md pointer-events-none"
+              style={{ background: wheelPalette.halo }}
+            />
 
             {/* Pointer Arrow */}
             <div
@@ -185,7 +243,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                 <path
                   d="M17 34 L3 6 Q17 0 31 6 Z"
                   fill="#FCD34D"
-                  stroke="#3B0764"
+                  stroke={wheelPalette.pointerStroke}
                   strokeWidth="2.5"
                 />
               </svg>
@@ -201,10 +259,17 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
             >
               <svg viewBox="0 0 320 320" className="w-full h-full rounded-full">
                 {/* Decorative outer rim dots */}
-                <circle cx="160" cy="160" r="154" fill="#0B0714" stroke="#C084FC" strokeWidth="3" />
+                <circle
+                  cx="160"
+                  cy="160"
+                  r="154"
+                  fill={wheelPalette.rimBg}
+                  stroke={wheelPalette.rimStroke}
+                  strokeWidth="3"
+                />
                 {segments.map((seg) => (
                   <g key={seg.id}>
-                    <path d={seg.path} fill={seg.color} stroke="rgba(233,213,255,0.28)" strokeWidth="1.5" />
+                    <path d={seg.path} fill={seg.color} stroke={wheelPalette.sliceStroke} strokeWidth="1.5" />
                     <text
                       x={seg.tx}
                       y={seg.ty}
@@ -267,13 +332,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
           className="relative z-50 w-full max-w-3xl max-h-[90dvh] overflow-y-auto court-panel rounded-3xl p-5 sm:p-8 border-purple-400/50 shadow-[0_0_65px_rgba(147,51,234,0.38)] animate-modal-spring"
           onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="pointer-events-none absolute inset-0 rounded-3xl"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 0%, rgba(168,85,247,0.28), transparent 55%)',
-            }}
-          />
+          <div className="hero-ambient-glow pointer-events-none absolute inset-0 rounded-3xl" />
 
           <div className="relative z-10 space-y-6">
             {/* Header */}

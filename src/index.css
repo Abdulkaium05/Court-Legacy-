@@ -184,13 +184,532 @@
   animation: confetti-fall var(--dur, 2.4s) cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
 
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-drawer-slide-in {
+  animation: drawer-slide-in 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-backdrop-fade {
+  animation: backdrop-fade 220ms ease-out forwards;
+}
+
+/* Theme-aware hero & poster ambient glow backdrops */
+.hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(168, 85, 247, 0.28), transparent 45%),
+    radial-gradient(circle at 8% 85%, rgba(124, 58, 237, 0.22), transparent 50%);
+}
+
+.poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(147, 51, 234, 0.34), transparent 36%),
+    radial-gradient(circle at 92% 14%, rgba(168, 85, 247, 0.25), transparent 34%),
+    radial-gradient(circle at 50% 98%, rgba(107, 33, 168, 0.32), transparent 46%);
+}
+
+/* =========================================================
+   THEME 2: White & Sky Blue (সাদা ও আকাশি) — Zero Purple Leak
+   ========================================================= */
+:root[data-theme="sky"] {
+  color-scheme: light;
+  --color-court-void: #f4faff;
+  --color-court-surface: #ffffff;
+  --color-court-elevated: #e8f5ff;
+  --color-court-hover: #d8eeff;
+  --color-court-border: rgba(14, 165, 233, 0.26);
+  --color-court-accent: #0284c7;
+  --color-court-lavender: #0ea5e9;
+  --color-court-ice: #0c4a6e;
+  --art-feather-start: #e0f2fe;
+  --art-feather-mid: #38bdf8;
+  --art-feather-end: #0284c7;
+  --art-cork-start: #f0f9ff;
+  --art-cork-end: #0ea5e9;
+  --art-stitch: #0369a1;
+  --art-band: #0284c7;
+  --art-net-start: #0ea5e9;
+  --art-net-end: #38bdf8;
+}
+
+html[data-theme="sky"] {
+  background-color: #f4faff;
+  color: #0f172a;
+}
+
+html[data-theme="sky"] body {
+  background-color: #f4faff;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% 0%, rgba(56, 189, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(14, 165, 233, 0.16), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(186, 230, 253, 0.35), transparent 65%);
+  color: #0f172a;
+}
+
+html[data-theme="sky"] .hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(56, 189, 248, 0.28), transparent 48%),
+    radial-gradient(circle at 8% 85%, rgba(14, 165, 233, 0.18), transparent 52%);
+}
+
+html[data-theme="sky"] .poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(56, 189, 248, 0.28), transparent 40%),
+    radial-gradient(circle at 92% 14%, rgba(14, 165, 233, 0.2), transparent 36%),
+    radial-gradient(circle at 50% 98%, rgba(186, 230, 253, 0.48), transparent 48%);
+}
+
+html[data-theme="sky"] button,
+html[data-theme="sky"] a,
+html[data-theme="sky"] select,
+html[data-theme="sky"] input {
+  outline-color: #0284c7;
+}
+
+html[data-theme="sky"] .court-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f7fcff 100%) !important;
+  border: 1px solid rgba(14, 165, 233, 0.26) !important;
+  box-shadow: 0 8px 26px -12px rgba(2, 132, 199, 0.16);
+}
+
+html[data-theme="sky"] .court-panel-subtle {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(14, 165, 233, 0.22) !important;
+  box-shadow: 0 2px 12px -6px rgba(2, 132, 199, 0.12);
+}
+
+/* Strip EVERY dark purple hex background inside sky theme */
+html[data-theme="sky"] [class*="bg-[#07050D"],
+html[data-theme="sky"] [class*="bg-[#06030B"],
+html[data-theme="sky"] [class*="bg-[#0C0716"],
+html[data-theme="sky"] [class*="bg-[#0C0717"],
+html[data-theme="sky"] [class*="bg-[#0A0614"],
+html[data-theme="sky"] [class*="bg-[#090512"] {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+}
+
+html[data-theme="sky"] [class*="bg-[#0B0714"],
+html[data-theme="sky"] [class*="bg-[#0D0818"],
+html[data-theme="sky"] [class*="bg-[#0D0718"],
+html[data-theme="sky"] [class*="bg-[#100B1B"],
+html[data-theme="sky"] [class*="bg-[#100A1E"] {
+  background-color: #f0f9ff !important;
+}
+
+html[data-theme="sky"] [class*="bg-[#120B21"],
+html[data-theme="sky"] [class*="bg-[#120A22"],
+html[data-theme="sky"] [class*="bg-[#120A21"],
+html[data-theme="sky"] [class*="bg-[#130C22"],
+html[data-theme="sky"] [class*="bg-[#140D24"],
+html[data-theme="sky"] [class*="bg-[#160F26"],
+html[data-theme="sky"] [class*="bg-[#160D28"] {
+  background-color: #e0f2fe !important;
+}
+
+html[data-theme="sky"] [class*="bg-[#1B1205"] {
+  background-color: #fffbeb !important;
+}
+
+/* Remap ALL Tailwind purple & fuchsia utility stops to crisp Sky Blue & Slate */
+html[data-theme="sky"] {
+  --color-purple-50: #f0f9ff;
+  --color-purple-100: #0c4a6e;
+  --color-purple-200: #1e3a5f;
+  --color-purple-300: #0369a1;
+  --color-purple-400: #0ea5e9;
+  --color-purple-500: #0284c7;
+  --color-purple-600: #0284c7;
+  --color-purple-700: #0369a1;
+  --color-purple-800: #bae6fd;
+  --color-purple-900: #e0f2fe;
+  --color-purple-950: #f0f9ff;
+  --color-fuchsia-400: #38bdf8;
+  --color-fuchsia-500: #0ea5e9;
+  --color-fuchsia-600: #0284c7;
+}
+
+/* Override Tailwind v4 arbitrary gradient stops (fixes leaked purple in Final cards, Poster groups, VS shields, SpinWheel) */
+html[data-theme="sky"] [class*="to-[#0B0714]"] {
+  --tw-gradient-to: #f0f9ff !important;
+}
+html[data-theme="sky"] [class*="from-[#0D0818]"] {
+  --tw-gradient-from: #ffffff !important;
+}
+html[data-theme="sky"] [class*="from-[#9333EA]"] {
+  --tw-gradient-from: #0284c7 !important;
+}
+html[data-theme="sky"] [class*="via-[#A855F7]"] {
+  --tw-gradient-via: #0ea5e9 !important;
+}
+html[data-theme="sky"] [class*="to-[#9333EA]"] {
+  --tw-gradient-to: #0284c7 !important;
+}
+html[data-theme="sky"] [class*="from-[#581C87]"],
+html[data-theme="sky"] [class*="from-[#6B21A8]"] {
+  --tw-gradient-from: #0369a1 !important;
+}
+html[data-theme="sky"] [class*="via-[#7E22CE]"] {
+  --tw-gradient-via: #0284c7 !important;
+}
+html[data-theme="sky"] [class*="to-[#7E22CE]"],
+html[data-theme="sky"] [class*="to-[#6B21A8]"],
+html[data-theme="sky"] [class*="to-[#581C87]"],
+html[data-theme="sky"] [class*="to-[#3B0764]"] {
+  --tw-gradient-to: #0369a1 !important;
+}
+html[data-theme="sky"] [class*="from-[#2E1065]"] {
+  --tw-gradient-from: #e0f2fe !important;
+}
+html[data-theme="sky"] [class*="shadow-[0_0_"] {
+  box-shadow: 0 12px 36px -10px rgba(2, 132, 199, 0.28) !important;
+}
+html[data-theme="sky"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
+  box-shadow: 0 8px 24px -8px rgba(2, 132, 199, 0.2) !important;
+}
+
+/* Crisp dark slate typography */
+html[data-theme="sky"] header .text-white,
+html[data-theme="sky"] main .text-white,
+html[data-theme="sky"] footer .text-white,
+html[data-theme="sky"] [role="dialog"] .text-white {
+  color: #0f172a;
+}
+
+/* Preserve white text on solid primary / colored buttons, gradients, ribbons & VS shields */
+html[data-theme="sky"] .bg-purple-600.text-white,
+html[data-theme="sky"] .bg-purple-500.text-white,
+html[data-theme="sky"] .bg-sky-500.text-white,
+html[data-theme="sky"] .bg-sky-600.text-white,
+html[data-theme="sky"] .bg-emerald-600.text-white,
+html[data-theme="sky"] .bg-rose-600.text-white,
+html[data-theme="sky"] .bg-amber-600.text-white,
+html[data-theme="sky"] .bg-amber-500.text-white,
+html[data-theme="sky"] [class*="from-purple-700"].text-white,
+html[data-theme="sky"] [class*="from-purple-600"].text-white,
+html[data-theme="sky"] [class*="from-[#581C87]"].text-white,
+html[data-theme="sky"] [class*="from-[#6B21A8]"].text-white,
+html[data-theme="sky"] [class*="from-[#9333EA]"].text-white,
+html[data-theme="sky"] .bg-purple-600 .text-white,
+html[data-theme="sky"] .bg-sky-500 .text-white,
+html[data-theme="sky"] .bg-sky-600 .text-white,
+html[data-theme="sky"] .ribbon-banner,
+html[data-theme="sky"] .vs-shield {
+  color: #ffffff !important;
+}
+
+/* Crisp sky-blue headings & accents */
+html[data-theme="sky"] [class*="text-[#F5F3FF]"] { color: #0f172a !important; }
+html[data-theme="sky"] [class*="text-[#E9D5FF]"] { color: #0369a1 !important; }
+html[data-theme="sky"] [class*="text-[#D8B4FE]"] { color: #0284c7 !important; }
+html[data-theme="sky"] [class*="text-[#C084FC]"] { color: #0284c7 !important; }
+html[data-theme="sky"] [class*="text-[#A78BFA]"] { color: #0369a1 !important; }
+
+/* Readable semantic text tints on white cards */
+html[data-theme="sky"] .text-emerald-300,
+html[data-theme="sky"] .text-emerald-200 { color: #047857 !important; }
+html[data-theme="sky"] .text-amber-300,
+html[data-theme="sky"] .text-amber-200,
+html[data-theme="sky"] [class*="text-amber-200/"] { color: #b45309 !important; }
+html[data-theme="sky"] .text-rose-300,
+html[data-theme="sky"] .text-rose-200 { color: #be123c !important; }
+
+/* Modal backdrop & photo overlay protection */
+html[data-theme="sky"] .bg-black\/75,
+html[data-theme="sky"] .bg-black\/80,
+html[data-theme="sky"] .bg-black\/85 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+}
+html[data-theme="sky"] .bg-black\/65 {
+  background-color: rgba(15, 23, 42, 0.72) !important;
+}
+html[data-theme="sky"] .bg-black\/65.text-white { color: #ffffff !important; }
+html[data-theme="sky"] .photo-scrim-text,
+html[data-theme="sky"] .photo-scrim-text .text-white,
+html[data-theme="sky"] .photo-scrim-text [class*="text-[#E9D5FF]"] { color: #ffffff !important; }
+html[data-theme="sky"] .photo-scrim-text [class*="text-purple-200"] { color: #e0f2fe !important; }
+html[data-theme="sky"] input,
+html[data-theme="sky"] select,
+html[data-theme="sky"] textarea { color: #0f172a; }
+html[data-theme="sky"] .print-only-poster {
+  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%) !important;
+  border-color: rgba(14, 165, 233, 0.4) !important;
+}
+
+/* =========================================================
+   THEME 3: Dark Emerald (ডার্ক এমারেল্ড — Classic Court Mat)
+   ========================================================= */
+:root[data-theme="emerald"] {
+  color-scheme: dark;
+  --color-court-void: #040c0a;
+  --color-court-surface: #0a1814;
+  --color-court-elevated: #0f241f;
+  --color-court-hover: #14322a;
+  --color-court-border: rgba(16, 185, 129, 0.28);
+  --color-court-accent: #10b981;
+  --color-court-lavender: #34d399;
+  --color-court-ice: #d1fae5;
+  --art-feather-start: #ecfdf5;
+  --art-feather-mid: #34d399;
+  --art-feather-end: #059669;
+  --art-cork-start: #d1fae5;
+  --art-cork-end: #10b981;
+  --art-stitch: #064e3b;
+  --art-band: #047857;
+  --art-net-start: #34d399;
+  --art-net-end: #059669;
+}
+
+html[data-theme="emerald"] {
+  background-color: #040c0a;
+  color: #ecfdf5;
+  --color-purple-50: #ecfdf5;
+  --color-purple-100: #d1fae5;
+  --color-purple-200: #a7f3d0;
+  --color-purple-300: #6ee7b7;
+  --color-purple-400: #34d399;
+  --color-purple-500: #10b981;
+  --color-purple-600: #059669;
+  --color-purple-700: #047857;
+  --color-purple-800: #065f46;
+  --color-purple-900: #064e3b;
+  --color-purple-950: #022c22;
+  --color-fuchsia-400: #2dd4bf;
+  --color-fuchsia-500: #14b8a6;
+  --color-fuchsia-600: #0d9488;
+}
+
+html[data-theme="emerald"] body {
+  background-color: #040c0a;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% 0%, rgba(16, 185, 129, 0.2), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(45, 212, 191, 0.14), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(6, 78, 59, 0.28), transparent 65%);
+}
+
+html[data-theme="emerald"] .hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(16, 185, 129, 0.26), transparent 46%),
+    radial-gradient(circle at 8% 85%, rgba(20, 184, 166, 0.2), transparent 50%);
+}
+
+html[data-theme="emerald"] .poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(16, 185, 129, 0.3), transparent 38%),
+    radial-gradient(circle at 92% 14%, rgba(45, 212, 191, 0.22), transparent 35%),
+    radial-gradient(circle at 50% 98%, rgba(6, 78, 59, 0.34), transparent 46%);
+}
+
+html[data-theme="emerald"] .court-panel {
+  background: linear-gradient(180deg, rgba(11, 28, 24, 0.94) 0%, rgba(5, 15, 13, 0.97) 100%) !important;
+  border-color: rgba(16, 185, 129, 0.28) !important;
+}
+
+html[data-theme="emerald"] .court-panel-subtle {
+  background: rgba(10, 24, 20, 0.88) !important;
+  border-color: rgba(16, 185, 129, 0.2) !important;
+}
+
+html[data-theme="emerald"] [class*="bg-[#07050D"],
+html[data-theme="emerald"] [class*="bg-[#06030B"],
+html[data-theme="emerald"] [class*="bg-[#0C0716"],
+html[data-theme="emerald"] [class*="bg-[#0C0717"],
+html[data-theme="emerald"] [class*="bg-[#0A0614"],
+html[data-theme="emerald"] [class*="bg-[#090512"] {
+  background-color: rgba(5, 14, 12, 0.94) !important;
+}
+html[data-theme="emerald"] [class*="bg-[#0B0714"],
+html[data-theme="emerald"] [class*="bg-[#0D0818"],
+html[data-theme="emerald"] [class*="bg-[#0D0718"],
+html[data-theme="emerald"] [class*="bg-[#100B1B"],
+html[data-theme="emerald"] [class*="bg-[#100A1E"] {
+  background-color: #081512 !important;
+}
+html[data-theme="emerald"] [class*="bg-[#120B21"],
+html[data-theme="emerald"] [class*="bg-[#120A22"],
+html[data-theme="emerald"] [class*="bg-[#120A21"],
+html[data-theme="emerald"] [class*="bg-[#130C22"],
+html[data-theme="emerald"] [class*="bg-[#140D24"],
+html[data-theme="emerald"] [class*="bg-[#160F26"],
+html[data-theme="emerald"] [class*="bg-[#160D28"] {
+  background-color: #0e221d !important;
+}
+html[data-theme="emerald"] [class*="text-[#E9D5FF]"] { color: #d1fae5 !important; }
+html[data-theme="emerald"] [class*="text-[#D8B4FE]"],
+html[data-theme="emerald"] [class*="text-[#C084FC]"],
+html[data-theme="emerald"] [class*="text-[#A78BFA]"] { color: #6ee7b7 !important; }
+html[data-theme="emerald"] [class*="from-[#9333EA]"] { --tw-gradient-from: #059669 !important; }
+html[data-theme="emerald"] [class*="via-[#A855F7]"] { --tw-gradient-via: #10b981 !important; }
+html[data-theme="emerald"] [class*="to-[#9333EA]"] { --tw-gradient-to: #059669 !important; }
+html[data-theme="emerald"] [class*="from-[#581C87]"],
+html[data-theme="emerald"] [class*="from-[#6B21A8]"] { --tw-gradient-from: #065f46 !important; }
+html[data-theme="emerald"] [class*="via-[#7E22CE]"] { --tw-gradient-via: #059669 !important; }
+html[data-theme="emerald"] [class*="to-[#7E22CE]"],
+html[data-theme="emerald"] [class*="to-[#6B21A8]"],
+html[data-theme="emerald"] [class*="to-[#581C87]"],
+html[data-theme="emerald"] [class*="to-[#3B0764]"] { --tw-gradient-to: #064e3b !important; }
+html[data-theme="emerald"] [class*="from-[#0D0818]"] { --tw-gradient-from: #0a1b16 !important; }
+html[data-theme="emerald"] [class*="from-[#2E1065]"] { --tw-gradient-from: #064e3b !important; }
+html[data-theme="emerald"] [class*="to-[#0B0714]"] { --tw-gradient-to: #081512 !important; }
+html[data-theme="emerald"] [class*="shadow-[0_0_"] {
+  box-shadow: 0 12px 36px -10px rgba(16, 185, 129, 0.34) !important;
+}
+html[data-theme="emerald"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
+  box-shadow: 0 8px 24px -8px rgba(5, 150, 105, 0.26) !important;
+}
+
+/* =========================================================
+   THEME 4: Sunset Amber (সানসেট অ্যাম্বার — Championship Gold)
+   ========================================================= */
+:root[data-theme="sunset"] {
+  color-scheme: dark;
+  --color-court-void: #0e0805;
+  --color-court-surface: #1a1009;
+  --color-court-elevated: #26170d;
+  --color-court-hover: #331f11;
+  --color-court-border: rgba(245, 158, 11, 0.28);
+  --color-court-accent: #f59e0b;
+  --color-court-lavender: #fbbf24;
+  --color-court-ice: #fef3c7;
+  --art-feather-start: #fffbeb;
+  --art-feather-mid: #fbbf24;
+  --art-feather-end: #d97706;
+  --art-cork-start: #fef3c7;
+  --art-cork-end: #f59e0b;
+  --art-stitch: #78350f;
+  --art-band: #92400e;
+  --art-net-start: #fbbf24;
+  --art-net-end: #d97706;
+}
+
+html[data-theme="sunset"] {
+  background-color: #0e0805;
+  color: #fffbeb;
+  --color-purple-50: #fffbeb;
+  --color-purple-100: #fef3c7;
+  --color-purple-200: #fde68a;
+  --color-purple-300: #fcd34d;
+  --color-purple-400: #fbbf24;
+  --color-purple-500: #f59e0b;
+  --color-purple-600: #d97706;
+  --color-purple-700: #b45309;
+  --color-purple-800: #92400e;
+  --color-purple-900: #78350f;
+  --color-purple-950: #451a03;
+  --color-fuchsia-400: #fb923c;
+  --color-fuchsia-500: #f97316;
+  --color-fuchsia-600: #ea580c;
+}
+
+html[data-theme="sunset"] body {
+  background-color: #0e0805;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 10% 0%, rgba(245, 158, 11, 0.2), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 92% 8%, rgba(249, 115, 22, 0.14), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 50% 100%, rgba(120, 53, 15, 0.26), transparent 65%);
+}
+
+html[data-theme="sunset"] .hero-ambient-glow {
+  background:
+    radial-gradient(circle at 88% 20%, rgba(245, 158, 11, 0.26), transparent 46%),
+    radial-gradient(circle at 8% 85%, rgba(234, 88, 12, 0.18), transparent 50%);
+}
+
+html[data-theme="sunset"] .poster-ambient-glow {
+  background:
+    radial-gradient(circle at 8% 12%, rgba(245, 158, 11, 0.28), transparent 38%),
+    radial-gradient(circle at 92% 14%, rgba(249, 115, 22, 0.22), transparent 35%),
+    radial-gradient(circle at 50% 98%, rgba(120, 53, 15, 0.34), transparent 46%);
+}
+
+html[data-theme="sunset"] .court-panel {
+  background: linear-gradient(180deg, rgba(30, 18, 10, 0.94) 0%, rgba(15, 9, 5, 0.97) 100%) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+}
+
+html[data-theme="sunset"] .court-panel-subtle {
+  background: rgba(26, 16, 9, 0.88) !important;
+  border-color: rgba(245, 158, 11, 0.2) !important;
+}
+
+html[data-theme="sunset"] [class*="bg-[#07050D"],
+html[data-theme="sunset"] [class*="bg-[#06030B"],
+html[data-theme="sunset"] [class*="bg-[#0C0716"],
+html[data-theme="sunset"] [class*="bg-[#0C0717"],
+html[data-theme="sunset"] [class*="bg-[#0A0614"],
+html[data-theme="sunset"] [class*="bg-[#090512"] {
+  background-color: rgba(16, 9, 5, 0.94) !important;
+}
+html[data-theme="sunset"] [class*="bg-[#0B0714"],
+html[data-theme="sunset"] [class*="bg-[#0D0818"],
+html[data-theme="sunset"] [class*="bg-[#0D0718"],
+html[data-theme="sunset"] [class*="bg-[#100B1B"],
+html[data-theme="sunset"] [class*="bg-[#100A1E"] {
+  background-color: #19100a !important;
+}
+html[data-theme="sunset"] [class*="bg-[#120B21"],
+html[data-theme="sunset"] [class*="bg-[#120A22"],
+html[data-theme="sunset"] [class*="bg-[#120A21"],
+html[data-theme="sunset"] [class*="bg-[#130C22"],
+html[data-theme="sunset"] [class*="bg-[#140D24"],
+html[data-theme="sunset"] [class*="bg-[#160F26"],
+html[data-theme="sunset"] [class*="bg-[#160D28"] {
+  background-color: #26180e !important;
+}
+html[data-theme="sunset"] [class*="text-[#E9D5FF]"] { color: #fef3c7 !important; }
+html[data-theme="sunset"] [class*="text-[#D8B4FE]"],
+html[data-theme="sunset"] [class*="text-[#C084FC]"],
+html[data-theme="sunset"] [class*="text-[#A78BFA]"] { color: #fcd34d !important; }
+html[data-theme="sunset"] [class*="from-[#9333EA]"] { --tw-gradient-from: #d97706 !important; }
+html[data-theme="sunset"] [class*="via-[#A855F7]"] { --tw-gradient-via: #f59e0b !important; }
+html[data-theme="sunset"] [class*="to-[#9333EA]"] { --tw-gradient-to: #d97706 !important; }
+html[data-theme="sunset"] [class*="from-[#581C87]"],
+html[data-theme="sunset"] [class*="from-[#6B21A8]"] { --tw-gradient-from: #92400e !important; }
+html[data-theme="sunset"] [class*="via-[#7E22CE]"] { --tw-gradient-via: #d97706 !important; }
+html[data-theme="sunset"] [class*="to-[#7E22CE]"],
+html[data-theme="sunset"] [class*="to-[#6B21A8]"],
+html[data-theme="sunset"] [class*="to-[#581C87]"],
+html[data-theme="sunset"] [class*="to-[#3B0764]"] { --tw-gradient-to: #78350f !important; }
+html[data-theme="sunset"] [class*="from-[#0D0818]"] { --tw-gradient-from: #22140b !important; }
+html[data-theme="sunset"] [class*="from-[#2E1065]"] { --tw-gradient-from: #78350f !important; }
+html[data-theme="sunset"] [class*="to-[#0B0714]"] { --tw-gradient-to: #19100a !important; }
+html[data-theme="sunset"] [class*="shadow-[0_0_"] {
+  box-shadow: 0 12px 36px -10px rgba(245, 158, 11, 0.34) !important;
+}
+html[data-theme="sunset"] [class*="shadow-[0_6px_24px_rgba(88,28,135"] {
+  box-shadow: 0 8px 24px -8px rgba(217, 119, 6, 0.28) !important;
+}
+
+@media print {
+  html[data-theme="sky"] body {
+    background: #ffffff !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-shuttle-spin,
   .animate-slot-pop,
   .animate-modal-spring,
   .animate-card-reveal,
   .animate-pointer-tick,
-  .animate-confetti {
+  .animate-confetti,
+  .animate-drawer-slide-in,
+  .animate-backdrop-fade {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

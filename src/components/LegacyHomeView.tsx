@@ -132,7 +132,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
               className="w-full h-full object-cover lg:h-full"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#07050D]/85 via-[#07050D]/20 to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-3">
+            <div className="photo-scrim-text absolute bottom-5 left-5 right-5 flex items-end justify-between gap-3">
               <div>
                 <div className="font-script text-2xl sm:text-3xl text-[#E9D5FF]">
                   {club.tagline}

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { AppTheme } from '../types/theme';
 
 interface IntroSplashProps {
   brandName?: string;
+  theme?: AppTheme;
   onComplete: () => void;
 }
 
@@ -44,10 +46,252 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
+interface SplashPalette {
+  isLight: boolean;
+  bg: string;
+  bgClass: string;
+  glowStops: [string, string, string];
+  streakRgb: string;
+  flareOuter: string;
+  flareMid: string;
+  flareCore: string;
+  floorStops: [string, string, string, string];
+  ringHaloRgb: string;
+  ringMid: string;
+  ringCore: string;
+  headMid: string;
+  headOuter: string;
+  headEnd: string;
+  shockRgb: string;
+  innerDiskRgb: string;
+  smokeInnerRgb: string;
+  smokeMidRgb: string;
+  smokeEnd: string;
+  sparkHueBase: number;
+  sparkHueSpread: number;
+  flashEnd: string;
+  emblemDropShadow: string;
+  trailStart: string;
+  trailMid: string;
+  trailEnd: string;
+  trailSecondary: string;
+  lineEdge: string;
+  lineMid: string;
+  feathers: [string, string, string, string, string];
+  bandColor: string;
+  collarDark: string;
+  corkShade: string;
+  trophyHandle: string;
+  trophyTop: string;
+  trophyMid: string;
+  trophyBot: string;
+  trophyStem: string;
+  trophyBase: string;
+  titleTopColor: string;
+  titleTopShadow: string;
+  titleBotGradient: string;
+  titleBotShadow: string;
+  skipClass: string;
+}
+
+const SPLASH_PALETTES: Record<AppTheme, SplashPalette> = {
+  dark: {
+    isLight: false,
+    bg: '#04010A',
+    bgClass: 'bg-[#04010A]',
+    glowStops: ['rgba(126, 34, 206, 0.18)', 'rgba(88, 28, 135, 0.09)', 'rgba(4, 1, 10, 0)'],
+    streakRgb: '168, 85, 247',
+    flareOuter: 'rgba(124, 58, 237, 0)',
+    flareMid: '147, 51, 234',
+    flareCore: '255, 255, 255',
+    floorStops: ['216, 180, 254', '168, 85, 247', '107, 33, 168', 'rgba(0, 0, 0, 0)'],
+    ringHaloRgb: '126, 34, 206',
+    ringMid: 'rgba(168, 85, 247, 0.85)',
+    ringCore: 'rgba(243, 232, 255, 0.95)',
+    headMid: 'rgba(216, 180, 254, 0.9)',
+    headOuter: 'rgba(147, 51, 234, 0.4)',
+    headEnd: 'rgba(147, 51, 234, 0)',
+    shockRgb: '216, 180, 254',
+    innerDiskRgb: '6, 2, 14',
+    smokeInnerRgb: '168, 85, 247',
+    smokeMidRgb: '107, 33, 168',
+    smokeEnd: 'rgba(88, 28, 135, 0)',
+    sparkHueBase: 268,
+    sparkHueSpread: 28,
+    flashEnd: 'rgba(168, 85, 247, 0)',
+    emblemDropShadow: 'drop-shadow(0 0 18px rgba(168,85,247,0.45))',
+    trailStart: '#581C87',
+    trailMid: '#9333EA',
+    trailEnd: '#D8B4FE',
+    trailSecondary: '#9333EA',
+    lineEdge: '#7E22CE',
+    lineMid: '#C084FC',
+    feathers: ['#F5F3FF', '#FFFFFF', '#EDE9FE', '#DDD6FE', '#C4B5FD'],
+    bandColor: '#A855F7',
+    collarDark: '#0B0418',
+    corkShade: '#DDD6FE',
+    trophyHandle: '#B855F7',
+    trophyTop: '#E9D5FF',
+    trophyMid: '#C084FC',
+    trophyBot: '#7E22CE',
+    trophyStem: '#A855F7',
+    trophyBase: '#C084FC',
+    titleTopColor: '#FFFFFF',
+    titleTopShadow: '0 0 24px rgba(192,132,252,0.5)',
+    titleBotGradient: 'linear-gradient(180deg, #E9D5FF 0%, #C04BFF 48%, #7E22CE 100%)',
+    titleBotShadow: 'drop-shadow(0 0 20px rgba(168,85,247,0.75))',
+    skipClass: 'border-purple-400/35 bg-[#120A21]/75 hover:bg-purple-800/60 text-purple-100',
+  },
+  sky: {
+    isLight: true,
+    bg: '#F4FAFF',
+    bgClass: 'bg-[#F4FAFF]',
+    glowStops: ['rgba(56, 189, 248, 0.28)', 'rgba(186, 230, 253, 0.22)', 'rgba(244, 250, 255, 0)'],
+    streakRgb: '14, 165, 233',
+    flareOuter: 'rgba(14, 165, 233, 0)',
+    flareMid: '14, 165, 233',
+    flareCore: '2, 132, 199',
+    floorStops: ['14, 165, 233', '56, 189, 248', '186, 230, 253', 'rgba(244, 250, 255, 0)'],
+    ringHaloRgb: '14, 165, 233',
+    ringMid: 'rgba(2, 132, 199, 0.92)',
+    ringCore: 'rgba(255, 255, 255, 0.98)',
+    headMid: 'rgba(125, 211, 252, 0.95)',
+    headOuter: 'rgba(2, 132, 199, 0.45)',
+    headEnd: 'rgba(2, 132, 199, 0)',
+    shockRgb: '14, 165, 233',
+    innerDiskRgb: '255, 255, 255',
+    smokeInnerRgb: '56, 189, 248',
+    smokeMidRgb: '14, 165, 233',
+    smokeEnd: 'rgba(186, 230, 253, 0)',
+    sparkHueBase: 194,
+    sparkHueSpread: 18,
+    flashEnd: 'rgba(14, 165, 233, 0)',
+    emblemDropShadow: 'drop-shadow(0 6px 18px rgba(14,165,233,0.32))',
+    trailStart: '#BAE6FD',
+    trailMid: '#0EA5E9',
+    trailEnd: '#0284C7',
+    trailSecondary: '#38BDF8',
+    lineEdge: '#0EA5E9',
+    lineMid: '#0284C7',
+    feathers: ['#F0F9FF', '#FFFFFF', '#E0F2FE', '#BAE6FD', '#7DD3FC'],
+    bandColor: '#0EA5E9',
+    collarDark: '#0C4A6E',
+    corkShade: '#BAE6FD',
+    trophyHandle: '#0EA5E9',
+    trophyTop: '#7DD3FC',
+    trophyMid: '#0EA5E9',
+    trophyBot: '#0369A1',
+    trophyStem: '#0284C7',
+    trophyBase: '#0369A1',
+    titleTopColor: '#0F172A',
+    titleTopShadow: '0 2px 14px rgba(14,165,233,0.25)',
+    titleBotGradient: 'linear-gradient(180deg, #38BDF8 0%, #0284C7 55%, #0369A1 100%)',
+    titleBotShadow: 'drop-shadow(0 4px 12px rgba(14,165,233,0.35))',
+    skipClass: 'border-sky-300 bg-white/85 hover:bg-sky-50 text-sky-700',
+  },
+  emerald: {
+    isLight: false,
+    bg: '#030A08',
+    bgClass: 'bg-[#030A08]',
+    glowStops: ['rgba(16, 185, 129, 0.18)', 'rgba(6, 95, 70, 0.10)', 'rgba(3, 10, 8, 0)'],
+    streakRgb: '52, 211, 153',
+    flareOuter: 'rgba(16, 185, 129, 0)',
+    flareMid: '16, 185, 129',
+    flareCore: '255, 255, 255',
+    floorStops: ['167, 243, 208', '52, 211, 153', '6, 95, 70', 'rgba(0, 0, 0, 0)'],
+    ringHaloRgb: '5, 150, 105',
+    ringMid: 'rgba(16, 185, 129, 0.88)',
+    ringCore: 'rgba(236, 253, 245, 0.96)',
+    headMid: 'rgba(110, 231, 183, 0.92)',
+    headOuter: 'rgba(16, 185, 129, 0.42)',
+    headEnd: 'rgba(16, 185, 129, 0)',
+    shockRgb: '110, 231, 183',
+    innerDiskRgb: '4, 14, 11',
+    smokeInnerRgb: '16, 185, 129',
+    smokeMidRgb: '6, 95, 70',
+    smokeEnd: 'rgba(6, 78, 59, 0)',
+    sparkHueBase: 152,
+    sparkHueSpread: 18,
+    flashEnd: 'rgba(16, 185, 129, 0)',
+    emblemDropShadow: 'drop-shadow(0 0 18px rgba(16,185,129,0.45))',
+    trailStart: '#064E3B',
+    trailMid: '#10B981',
+    trailEnd: '#A7F3D0',
+    trailSecondary: '#059669',
+    lineEdge: '#047857',
+    lineMid: '#6EE7B7',
+    feathers: ['#ECFDF5', '#FFFFFF', '#D1FAE5', '#A7F3D0', '#6EE7B7'],
+    bandColor: '#10B981',
+    collarDark: '#052E16',
+    corkShade: '#A7F3D0',
+    trophyHandle: '#34D399',
+    trophyTop: '#D1FAE5',
+    trophyMid: '#34D399',
+    trophyBot: '#047857',
+    trophyStem: '#10B981',
+    trophyBase: '#6EE7B7',
+    titleTopColor: '#FFFFFF',
+    titleTopShadow: '0 0 24px rgba(110,231,183,0.45)',
+    titleBotGradient: 'linear-gradient(180deg, #D1FAE5 0%, #34D399 48%, #047857 100%)',
+    titleBotShadow: 'drop-shadow(0 0 20px rgba(16,185,129,0.7))',
+    skipClass: 'border-emerald-400/35 bg-[#061812]/80 hover:bg-emerald-900/60 text-emerald-100',
+  },
+  sunset: {
+    isLight: false,
+    bg: '#0B0603',
+    bgClass: 'bg-[#0B0603]',
+    glowStops: ['rgba(245, 158, 11, 0.18)', 'rgba(180, 83, 9, 0.10)', 'rgba(11, 6, 3, 0)'],
+    streakRgb: '251, 191, 36',
+    flareOuter: 'rgba(245, 158, 11, 0)',
+    flareMid: '234, 88, 12',
+    flareCore: '255, 255, 255',
+    floorStops: ['254, 240, 138', '245, 158, 11', '180, 83, 9', 'rgba(0, 0, 0, 0)'],
+    ringHaloRgb: '217, 119, 6',
+    ringMid: 'rgba(245, 158, 11, 0.90)',
+    ringCore: 'rgba(255, 251, 235, 0.96)',
+    headMid: 'rgba(252, 211, 77, 0.92)',
+    headOuter: 'rgba(234, 88, 12, 0.45)',
+    headEnd: 'rgba(234, 88, 12, 0)',
+    shockRgb: '252, 211, 77',
+    innerDiskRgb: '18, 9, 4',
+    smokeInnerRgb: '245, 158, 11',
+    smokeMidRgb: '180, 83, 9',
+    smokeEnd: 'rgba(124, 45, 18, 0)',
+    sparkHueBase: 28,
+    sparkHueSpread: 18,
+    flashEnd: 'rgba(245, 158, 11, 0)',
+    emblemDropShadow: 'drop-shadow(0 0 18px rgba(245,158,11,0.45))',
+    trailStart: '#7C2D12',
+    trailMid: '#F59E0B',
+    trailEnd: '#FDE68A',
+    trailSecondary: '#EA580C',
+    lineEdge: '#B45309',
+    lineMid: '#FCD34D',
+    feathers: ['#FFFBEB', '#FFFFFF', '#FEF3C7', '#FDE68A', '#FCD34D'],
+    bandColor: '#F59E0B',
+    collarDark: '#2A1105',
+    corkShade: '#FDE68A',
+    trophyHandle: '#FBBF24',
+    trophyTop: '#FEF3C7',
+    trophyMid: '#FBBF24',
+    trophyBot: '#C2410C',
+    trophyStem: '#F59E0B',
+    trophyBase: '#FCD34D',
+    titleTopColor: '#FFFFFF',
+    titleTopShadow: '0 0 24px rgba(252,211,77,0.45)',
+    titleBotGradient: 'linear-gradient(180deg, #FEF3C7 0%, #FBBF24 48%, #EA580C 100%)',
+    titleBotShadow: 'drop-shadow(0 0 20px rgba(245,158,11,0.7))',
+    skipClass: 'border-amber-400/35 bg-[#1F0F06]/80 hover:bg-amber-900/60 text-amber-100',
+  },
+};
+
 export const IntroSplash: React.FC<IntroSplashProps> = ({
   brandName = 'Court Legacy',
+  theme = 'dark',
   onComplete,
 }) => {
+  const palette = SPLASH_PALETTES[theme] ?? SPLASH_PALETTES.dark;
+  const isLight = palette.isLight;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const doneRef = useRef(false);
   const finishTimerRef = useRef<number | null>(null);
@@ -120,7 +364,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
           life: 0,
           maxLife: 0.35 + Math.random() * 0.55,
           size: 1.2 + Math.random() * 2.4,
-          hue: 268 + Math.random() * 28,
+          hue: palette.sparkHueBase + Math.random() * palette.sparkHueSpread,
         });
       }
     };
@@ -157,29 +401,30 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
       const radius = Math.min(w * 0.38, h * 0.34, 195);
       const floorY = cy + radius + 4;
 
-      // Deep night obsidian base
+      // Deep night obsidian base OR crisp white/sky base
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#04010A';
+      ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle atmospheric violet ambient wash behind ring
+      // Subtle atmospheric ambient wash behind ring
       const ambientProgress = clamp01(ms / 1300);
       const bgGlow = ctx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, radius * 2.1);
-      bgGlow.addColorStop(0, `rgba(126, 34, 206, ${0.18 * ambientProgress})`);
-      bgGlow.addColorStop(0.55, `rgba(88, 28, 135, ${0.09 * ambientProgress})`);
-      bgGlow.addColorStop(1, 'rgba(4, 1, 10, 0)');
+      const [g0, g1, g2] = palette.glowStops;
+      bgGlow.addColorStop(0, g0.replace(/[\d.]+\)$/, `${(parseFloat(g0.match(/([\d.]+)\)$/)?.[1] || '0.2') * ambientProgress).toFixed(3)})`));
+      bgGlow.addColorStop(0.55, g1.replace(/[\d.]+\)$/, `${(parseFloat(g1.match(/([\d.]+)\)$/)?.[1] || '0.1') * ambientProgress).toFixed(3)})`));
+      bgGlow.addColorStop(1, g2);
       ctx.fillStyle = bgGlow;
       ctx.fillRect(0, 0, w, h);
 
-      // Additive glow layer for laser flares, energy ring, smoke & sparks
-      ctx.globalCompositeOperation = 'lighter';
+      // Additive glow layer on dark themes; normal blending on light sky theme
+      ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
 
       // Diagonal energy streaks near the final emblem reveal
       const streakP = clamp01((ms - 1850) / 850);
       if (streakP > 0) {
         const sAlpha = Math.sin(streakP * Math.PI) * 0.32 + 0.12 * clamp01((ms - 2100) / 400);
         ctx.save();
-        ctx.strokeStyle = `rgba(168, 85, 247, ${sAlpha})`;
+        ctx.strokeStyle = `rgba(${palette.streakRgb}, ${sAlpha})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(cx + radius * 0.55, cy - radius * 0.55);
@@ -198,21 +443,21 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
       const flareStrength = 0.75 + 0.25 * Math.sin(ms * 0.015);
 
       const hGrad = ctx.createLinearGradient(cx - flareWidth / 2, floorY, cx + flareWidth / 2, floorY);
-      hGrad.addColorStop(0, 'rgba(124, 58, 237, 0)');
-      hGrad.addColorStop(0.28, `rgba(147, 51, 234, ${0.42 * flareIn})`);
-      hGrad.addColorStop(0.5, `rgba(255, 255, 255, ${0.95 * flareIn * flareStrength})`);
-      hGrad.addColorStop(0.72, `rgba(147, 51, 234, ${0.42 * flareIn})`);
-      hGrad.addColorStop(1, 'rgba(124, 58, 237, 0)');
+      hGrad.addColorStop(0, palette.flareOuter);
+      hGrad.addColorStop(0.28, `rgba(${palette.flareMid}, ${0.42 * flareIn})`);
+      hGrad.addColorStop(0.5, `rgba(${palette.flareCore}, ${(isLight ? 0.9 : 0.95) * flareIn * flareStrength})`);
+      hGrad.addColorStop(0.72, `rgba(${palette.flareMid}, ${0.42 * flareIn})`);
+      hGrad.addColorStop(1, palette.flareOuter);
 
       ctx.fillStyle = hGrad;
       ctx.fillRect(cx - flareWidth / 2, floorY - 2, flareWidth, 4);
 
       // Soft floor reflection glow beneath horizon line
       const floorBloom = ctx.createRadialGradient(cx, floorY + 2, 4, cx, floorY + 2, radius * 1.05);
-      floorBloom.addColorStop(0, `rgba(216, 180, 254, ${0.65 * flareIn})`);
-      floorBloom.addColorStop(0.22, `rgba(168, 85, 247, ${0.4 * flareIn})`);
-      floorBloom.addColorStop(0.55, `rgba(107, 33, 168, ${0.18 * flareIn})`);
-      floorBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      floorBloom.addColorStop(0, `rgba(${palette.floorStops[0]}, ${(isLight ? 0.38 : 0.65) * flareIn})`);
+      floorBloom.addColorStop(0.25, `rgba(${palette.floorStops[1]}, ${(isLight ? 0.22 : 0.4) * flareIn})`);
+      floorBloom.addColorStop(0.55, `rgba(${palette.floorStops[2]}, ${(isLight ? 0.12 : 0.18) * flareIn})`);
+      floorBloom.addColorStop(1, palette.floorStops[3]);
       ctx.save();
       ctx.translate(cx, floorY + 6);
       ctx.scale(1.6, 0.32);
@@ -258,22 +503,22 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         // Outer hazy smoke halo ring
         ctx.beginPath();
         ctx.arc(cx, cy, radius, startAngle, headAngle, true);
-        ctx.strokeStyle = `rgba(126, 34, 206, ${0.38 + 0.14 * Math.sin(ms * 0.008)})`;
+        ctx.strokeStyle = `rgba(${palette.ringHaloRgb}, ${(isLight ? 0.26 : 0.38) + (isLight ? 0.1 : 0.14) * Math.sin(ms * 0.008)})`;
         ctx.lineWidth = 22;
         ctx.lineCap = 'round';
         ctx.stroke();
 
-        // Mid vivid purple energy ring
+        // Mid vivid energy ring
         ctx.beginPath();
         ctx.arc(cx, cy, radius, startAngle, headAngle, true);
-        ctx.strokeStyle = 'rgba(168, 85, 247, 0.85)';
+        ctx.strokeStyle = palette.ringMid;
         ctx.lineWidth = 7;
         ctx.stroke();
 
-        // Sharp white-violet core ring
+        // Sharp inner core ring
         ctx.beginPath();
         ctx.arc(cx, cy, radius, startAngle, headAngle, true);
-        ctx.strokeStyle = 'rgba(243, 232, 255, 0.95)';
+        ctx.strokeStyle = palette.ringCore;
         ctx.lineWidth = 2.6;
         ctx.stroke();
 
@@ -281,9 +526,9 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         if (ringProgress < 0.99) {
           const headGlow = ctx.createRadialGradient(hx, hy, 1, hx, hy, 34);
           headGlow.addColorStop(0, 'rgba(255, 255, 255, 1)');
-          headGlow.addColorStop(0.25, 'rgba(216, 180, 254, 0.9)');
-          headGlow.addColorStop(0.6, 'rgba(147, 51, 234, 0.4)');
-          headGlow.addColorStop(1, 'rgba(147, 51, 234, 0)');
+          headGlow.addColorStop(0.25, palette.headMid);
+          headGlow.addColorStop(0.6, palette.headOuter);
+          headGlow.addColorStop(1, palette.headEnd);
           ctx.fillStyle = headGlow;
           ctx.beginPath();
           ctx.arc(hx, hy, 34, 0, Math.PI * 2);
@@ -297,23 +542,23 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         const pr = radius + closePulse * 54;
         ctx.beginPath();
         ctx.arc(cx, cy, pr, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(216, 180, 254, ${(1 - closePulse) * 0.65})`;
+        ctx.strokeStyle = `rgba(${palette.shockRgb}, ${(1 - closePulse) * (isLight ? 0.6 : 0.65)})`;
         ctx.lineWidth = 3 * (1 - closePulse) + 0.5;
         ctx.stroke();
       }
 
-      // Inner dark obsidian portal disk (keeps emblem crisp over smoke)
+      // Inner portal disk (keeps emblem crisp over smoke)
       if (ringProgress > 0.35) {
         ctx.globalCompositeOperation = 'source-over';
         const innerFade = clamp01((ringProgress - 0.35) / 0.65);
-        ctx.fillStyle = `rgba(6, 2, 14, ${0.88 * innerFade})`;
+        ctx.fillStyle = `rgba(${palette.innerDiskRgb}, ${(isLight ? 0.95 : 0.88) * innerFade})`;
         ctx.beginPath();
         ctx.arc(cx, cy, Math.max(10, radius - 4), 0, Math.PI * 2);
         ctx.fill();
-        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
       }
 
-      // Update & draw swirling purple smoke puffs
+      // Update & draw swirling smoke puffs
       for (let i = smokes.length - 1; i >= 0; i--) {
         const p = smokes[i];
         p.life += dt;
@@ -326,9 +571,9 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         p.r += 18 * dt;
         const lifeT = 1 - p.life / p.maxLife;
         const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
-        g.addColorStop(0, `rgba(168, 85, 247, ${p.alpha * lifeT})`);
-        g.addColorStop(0.6, `rgba(107, 33, 168, ${p.alpha * 0.55 * lifeT})`);
-        g.addColorStop(1, 'rgba(88, 28, 135, 0)');
+        g.addColorStop(0, `rgba(${palette.smokeInnerRgb}, ${p.alpha * (isLight ? 0.7 : 1) * lifeT})`);
+        g.addColorStop(0.6, `rgba(${palette.smokeMidRgb}, ${p.alpha * (isLight ? 0.35 : 0.55) * lifeT})`);
+        g.addColorStop(1, palette.smokeEnd);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
@@ -348,7 +593,9 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         s.vx *= 0.96;
         s.vy *= 0.96;
         const lifeT = 1 - s.life / s.maxLife;
-        ctx.fillStyle = `hsla(${s.hue}, 95%, ${65 + lifeT * 30}%, ${lifeT})`;
+        ctx.fillStyle = isLight
+          ? `hsla(${s.hue}, 92%, ${45 + lifeT * 18}%, ${lifeT})`
+          : `hsla(${s.hue}, 95%, ${65 + lifeT * 30}%, ${lifeT})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.size * lifeT, 0, Math.PI * 2);
         ctx.fill();
@@ -361,7 +608,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         const flashT = 1 - clamp01((ms - 1350) / 400);
         const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 42);
         fg.addColorStop(0, `rgba(255, 255, 255, ${flashT})`);
-        fg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        fg.addColorStop(1, palette.flashEnd);
         ctx.fillStyle = fg;
         ctx.beginPath();
         ctx.arc(fx, fy, 42, 0, Math.PI * 2);
@@ -387,7 +634,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
-  }, [onComplete]);
+  }, [palette, isLight, onComplete]);
 
   // Split "Court Legacy" cleanly into 2 stacked lines like the emblem
   const words = brandName.trim().split(/\s+/);
@@ -404,7 +651,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#04010A] transition-all duration-500 ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden transition-all duration-500 ${palette.bgClass} ${
         exiting ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
       onClick={() => {
@@ -427,9 +674,9 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         <svg
           viewBox="0 0 320 205"
           className="w-[82%] -mb-2 overflow-visible"
-          style={{ filter: 'drop-shadow(0 0 18px rgba(168,85,247,0.45))' }}
+          style={{ filter: palette.emblemDropShadow }}
         >
-          {/* Neon Purple Speed Trails */}
+          {/* Neon Speed Trails */}
           <g style={{ opacity: trailP }}>
             <path
               d="M 48 168 C 58 102, 128 52, 206 58"
@@ -443,7 +690,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
             <path
               d="M 68 170 C 78 118, 128 80, 184 82"
               fill="none"
-              stroke="#9333EA"
+              stroke={palette.trailSecondary}
               strokeWidth="4.5"
               strokeLinecap="round"
               opacity="0.82"
@@ -474,30 +721,30 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
           >
             {/* Feathers fan (5 sharp crisp blades) */}
             <g transform="translate(158, 102) rotate(-42)">
-              <path d="M -22 -14 L -38 -78 L -18 -84 L -10 -14 Z" fill="#F5F3FF" />
-              <path d="M -10 -14 L -16 -92 L 0 -95 L 2 -14 Z" fill="#FFFFFF" />
-              <path d="M 2 -14 L 4 -95 L 20 -92 L 12 -14 Z" fill="#EDE9FE" />
-              <path d="M 12 -14 L 22 -84 L 40 -76 L 22 -14 Z" fill="#DDD6FE" />
-              <path d="M 20 -14 L 40 -68 L 54 -56 L 26 -10 Z" fill="#C4B5FD" />
+              <path d="M -22 -14 L -38 -78 L -18 -84 L -10 -14 Z" fill={palette.feathers[0]} />
+              <path d="M -10 -14 L -16 -92 L 0 -95 L 2 -14 Z" fill={palette.feathers[1]} />
+              <path d="M 2 -14 L 4 -95 L 20 -92 L 12 -14 Z" fill={palette.feathers[2]} />
+              <path d="M 12 -14 L 22 -84 L 40 -76 L 22 -14 Z" fill={palette.feathers[3]} />
+              <path d="M 20 -14 L 40 -68 L 54 -56 L 26 -10 Z" fill={palette.feathers[4]} />
 
               {/* Cross-weaving feather thread lines */}
               <path
                 d="M -28 -36 Q 8 -46 38 -32"
                 fill="none"
-                stroke="#0B0418"
+                stroke={palette.collarDark}
                 strokeWidth="3.5"
               />
               <path
                 d="M -32 -56 Q 8 -68 44 -50"
                 fill="none"
-                stroke="#0B0418"
+                stroke={palette.collarDark}
                 strokeWidth="3.2"
               />
 
-              {/* Dark collar + vibrant purple band */}
-              <rect x="-24" y="-14" width="50" height="10" rx="3" fill="#0B0418" />
-              <rect x="-22" y="-4" width="46" height="9" rx="3" fill="#A855F7" />
-              <rect x="-22" y="5" width="46" height="5" rx="2" fill="#0B0418" />
+              {/* Dark collar + vibrant theme band */}
+              <rect x="-24" y="-14" width="50" height="10" rx="3" fill={palette.collarDark} />
+              <rect x="-22" y="-4" width="46" height="9" rx="3" fill={palette.bandColor} />
+              <rect x="-22" y="5" width="46" height="5" rx="2" fill={palette.collarDark} />
 
               {/* Cork nose */}
               <path
@@ -506,12 +753,12 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
               />
               <path
                 d="M 4 10 L 24 10 C 26 28, 14 40, 1 40 C 10 34, 12 24, 4 10 Z"
-                fill="#DDD6FE"
+                fill={palette.corkShade}
               />
             </g>
           </g>
 
-          {/* Neon Purple Trophy Cup Emblem */}
+          {/* Theme Trophy Cup Emblem */}
           <g transform="translate(222, 120)">
             <g
               style={{
@@ -525,14 +772,14 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
               <path
                 d="M -18 8 C -30 8, -32 24, -15 26"
                 fill="none"
-                stroke="#B855F7"
+                stroke={palette.trophyHandle}
                 strokeWidth="4.5"
                 strokeLinecap="round"
               />
               <path
                 d="M 18 8 C 30 8, 32 24, 15 26"
                 fill="none"
-                stroke="#B855F7"
+                stroke={palette.trophyHandle}
                 strokeWidth="4.5"
                 strokeLinecap="round"
               />
@@ -541,32 +788,32 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
                 d="M -18 2 L 18 2 L 14 26 C 12 36, 4 40, 0 40 C -4 40, -12 36, -14 26 Z"
                 fill="url(#clTrophyGrad)"
               />
-              {/* Dark Star inside Trophy */}
+              {/* Star inside Trophy */}
               <polygon
                 points="0,11 2.8,17.2 9.5,17.8 4.4,22.2 6,28.8 0,25.2 -6,28.8 -4.4,22.2 -9.5,17.8 -2.8,17.2"
-                fill="#07020F"
+                fill={isLight ? '#FFFFFF' : palette.collarDark}
               />
               {/* Stem & Base */}
-              <rect x="-4" y="39" width="8" height="10" fill="#A855F7" />
-              <rect x="-12" y="48" width="24" height="5" rx="2" fill="#C084FC" />
+              <rect x="-4" y="39" width="8" height="10" fill={palette.trophyStem} />
+              <rect x="-12" y="48" width="24" height="5" rx="2" fill={palette.trophyBase} />
             </g>
           </g>
 
           <defs>
             <linearGradient id="clTrailGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#581C87" stopOpacity="0.1" />
-              <stop offset="45%" stopColor="#9333EA" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#D8B4FE" stopOpacity="1" />
+              <stop offset="0%" stopColor={palette.trailStart} stopOpacity="0.1" />
+              <stop offset="45%" stopColor={palette.trailMid} stopOpacity="0.85" />
+              <stop offset="100%" stopColor={palette.trailEnd} stopOpacity="1" />
             </linearGradient>
             <linearGradient id="clLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#7E22CE" stopOpacity="0" />
-              <stop offset="50%" stopColor="#C084FC" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#7E22CE" stopOpacity="0" />
+              <stop offset="0%" stopColor={palette.lineEdge} stopOpacity="0" />
+              <stop offset="50%" stopColor={palette.lineMid} stopOpacity="0.95" />
+              <stop offset="100%" stopColor={palette.lineEdge} stopOpacity="0" />
             </linearGradient>
             <linearGradient id="clTrophyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#E9D5FF" />
-              <stop offset="35%" stopColor="#C084FC" />
-              <stop offset="100%" stopColor="#7E22CE" />
+              <stop offset="0%" stopColor={palette.trophyTop} />
+              <stop offset="35%" stopColor={palette.trophyMid} />
+              <stop offset="100%" stopColor={palette.trophyBot} />
             </linearGradient>
           </defs>
         </svg>
@@ -574,12 +821,13 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         {/* Bold Italic Stacked "Court Legacy" Wordmark */}
         <div className="relative text-center leading-[0.86] -mt-2">
           <div
-            className="font-black italic tracking-tight text-white"
+            className="font-black italic tracking-tight"
             style={{
               fontSize: 'clamp(2.1rem, 8.2vw, 3.35rem)',
+              color: palette.titleTopColor,
               opacity: titleTopP,
               transform: `translateY(${(1 - titleTopP) * 16}px)`,
-              textShadow: '0 0 24px rgba(192,132,252,0.5)',
+              textShadow: palette.titleTopShadow,
             }}
           >
             {topLine}
@@ -590,10 +838,10 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
               fontSize: 'clamp(2.25rem, 9vw, 3.6rem)',
               opacity: titleBotP,
               transform: `translateY(${(1 - titleBotP) * 18}px)`,
-              background: 'linear-gradient(180deg, #E9D5FF 0%, #C04BFF 48%, #7E22CE 100%)',
+              background: palette.titleBotGradient,
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
-              filter: 'drop-shadow(0 0 20px rgba(168,85,247,0.75))',
+              filter: palette.titleBotShadow,
             }}
           >
             {bottomLine}
@@ -621,7 +869,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
           e.stopPropagation();
           finishNow();
         }}
-        className="absolute top-5 right-5 z-20 rounded-full border border-purple-400/35 bg-[#120A21]/75 hover:bg-purple-800/60 px-4 py-1.5 text-xs font-medium text-purple-100 backdrop-blur-sm cursor-pointer transition-colors"
+        className={`absolute top-5 right-5 z-20 rounded-full border px-4 py-1.5 text-xs font-medium backdrop-blur-sm cursor-pointer transition-colors ${palette.skipClass}`}
       >
         স্কিপ
       </button>

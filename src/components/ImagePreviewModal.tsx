@@ -103,7 +103,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
         </div>
 
         {/* Live crisp PNG preview */}
-        <div className="flex-1 overflow-auto rounded-xl bg-[#05030A] border border-purple-500/25 p-2 flex items-start justify-center">
+        <div className="flex-1 overflow-auto rounded-xl bg-[#07050D] border border-purple-500/25 p-2 flex items-start justify-center">
           <img
             src={poster.dataUrl}
             alt={poster.title}

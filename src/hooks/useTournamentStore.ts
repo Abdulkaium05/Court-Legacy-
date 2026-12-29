@@ -478,17 +478,22 @@ export function useTournamentStore() {
           deuceRule,
           completed: true,
         };
+        const nextKnockout: KnockoutState = {
+          ...prev.knockout,
+          [slot]: updatedSlot,
+        };
+        // If a Semifinal result changes in an automatic format, clear Final score
+        if ((slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
+          nextKnockout.final = {
+            ...prev.knockout.final,
+            scoreA: null,
+            scoreB: null,
+            completed: false,
+          };
+        }
         return {
           ...prev,
-          knockout: {
-            ...prev.knockout,
-            [slot]: updatedSlot,
-            // If an SF result changes, clear Final score if not custom override
-            final:
-              (slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom'
-                ? { ...prev.knockout.final, scoreA: null, scoreB: null, completed: false }
-                : prev.knockout.final,
-          },
+          knockout: nextKnockout,
         };
       });
     },
@@ -496,9 +501,8 @@ export function useTournamentStore() {
   );
 
   const clearKnockoutScore = useCallback((slot: 'sf1' | 'sf2' | 'final') => {
-    setState((prev) => ({
-      ...prev,
-      knockout: {
+    setState((prev) => {
+      const nextKnockout: KnockoutState = {
         ...prev.knockout,
         [slot]: {
           ...prev.knockout[slot],
@@ -506,12 +510,20 @@ export function useTournamentStore() {
           scoreB: null,
           completed: false,
         },
-        final:
-          slot === 'sf1' || slot === 'sf2'
-            ? { ...prev.knockout.final, scoreA: null, scoreB: null, completed: false }
-            : prev.knockout.final,
-      },
-    }));
+      };
+      if (slot === 'sf1' || slot === 'sf2') {
+        nextKnockout.final = {
+          ...prev.knockout.final,
+          scoreA: null,
+          scoreB: null,
+          completed: false,
+        };
+      }
+      return {
+        ...prev,
+        knockout: nextKnockout,
+      };
+    });
   }, []);
 
   const resetKnockoutScores = useCallback(() => {
