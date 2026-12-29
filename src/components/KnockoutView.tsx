@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Crown, Download, RotateCcw, Trophy } from 'lucide-react';
 import type {
+  GameSetScore,
   Group,
   KnockoutFormat,
   KnockoutMatch,
   KnockoutState,
   Match,
+  MatchFormat,
   Team,
   TournamentSettings,
 } from '../types';
@@ -18,7 +20,7 @@ import {
   type GeneratedPoster,
 } from '../utils/exportImage';
 import { useLanguage } from '../context/LanguageContext';
-import { computeGroupStandings, toBanglaNum } from '../utils/tournament';
+import { computeGroupStandings, formatSetsSummary, toBanglaNum } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { ScoreModal } from './ScoreModal';
 
@@ -32,9 +34,16 @@ interface KnockoutViewProps {
   onSetFormat: (format: KnockoutFormat) => void;
   onSetGroups: (group1Id: string, group2Id: string) => void;
   onUpdateSlot: (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => void;
-  onSaveScore: (slot: 'sf1' | 'sf2' | 'final', scoreA: number, scoreB: number, deuceRule: boolean) => void;
+  onSaveScore: (
+    slot: 'sf1' | 'sf2' | 'final',
+    scoreA: number,
+    scoreB: number,
+    deuceRule: boolean,
+    sets?: GameSetScore[]
+  ) => void;
   onClearScore: (slot: 'sf1' | 'sf2' | 'final') => void;
   onResetScores: () => void;
+  onChangeMatchFormat?: (format: MatchFormat) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
 
@@ -69,11 +78,13 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   onSaveScore,
   onClearScore,
   onResetScores,
+  onChangeMatchFormat,
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
   const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
   const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const currentMatchFormat: MatchFormat = settings.matchFormat === 'triple' ? 'triple' : 'single';
 
   const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.order - b.order), [groups]);
   const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
@@ -201,13 +212,22 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       .filter((m) => m.completed && (m.teamAId === champion.id || m.teamBId === champion.id))
       .sort((a, b) => a.matchNumber - b.matchNumber);
 
+    let totalPointDiff = 0;
     for (const m of champGroupMatches) {
       const isA = m.teamAId === champion.id;
       const opp = teamMap.get(isA ? m.teamBId : m.teamAId);
       const champScore = (isA ? m.scoreA : m.scoreB) ?? 0;
       const oppScore = (isA ? m.scoreB : m.scoreA) ?? 0;
+      const setsText = formatSetsSummary(m.sets);
+      if (Array.isArray(m.sets) && m.sets.length >= 2) {
+        const rallyChamp = m.sets.reduce((s, g) => s + (isA ? g.a : g.b), 0);
+        const rallyOpp = m.sets.reduce((s, g) => s + (isA ? g.b : g.a), 0);
+        totalPointDiff += rallyChamp - rallyOpp;
+      } else {
+        totalPointDiff += champScore - oppScore;
+      }
       steps.push({
-        stageLabel: `${champGroup?.name ?? 'গ্রুপ পর্ব'} · Match ${m.matchNumber}`,
+        stageLabel: `${champGroup?.name ?? 'গ্রুপ পর্ব'} · Match ${m.matchNumber}${setsText ? ` (${setsText})` : ''}`,
         opponentName: opp ? `${opp.captainName} ও ${opp.playerName}` : 'প্রতিপক্ষ',
         championScore: champScore,
         opponentScore: oppScore,
@@ -227,8 +247,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         const opp = isA ? sf.b : sf.a;
         const champScore = (isA ? sf.data.scoreA : sf.data.scoreB) ?? 0;
         const oppScore = (isA ? sf.data.scoreB : sf.data.scoreA) ?? 0;
+        const setsText = formatSetsSummary(sf.data.sets);
+        if (Array.isArray(sf.data.sets) && sf.data.sets.length >= 2) {
+          const rallyChamp = sf.data.sets.reduce((s, g) => s + (isA ? g.a : g.b), 0);
+          const rallyOpp = sf.data.sets.reduce((s, g) => s + (isA ? g.b : g.a), 0);
+          totalPointDiff += rallyChamp - rallyOpp;
+        } else {
+          totalPointDiff += champScore - oppScore;
+        }
         steps.push({
-          stageLabel: sf.label,
+          stageLabel: setsText ? `${sf.label} (${setsText})` : sf.label,
           opponentName: `${opp.captainName} ও ${opp.playerName}`,
           championScore: champScore,
           opponentScore: oppScore,
@@ -249,8 +277,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       const opp = isA ? finalResolved.b : finalResolved.a;
       const champScore = (isA ? knockout.final.scoreA : knockout.final.scoreB) ?? 0;
       const oppScore = (isA ? knockout.final.scoreB : knockout.final.scoreA) ?? 0;
+      const setsText = formatSetsSummary(knockout.final.sets);
+      if (Array.isArray(knockout.final.sets) && knockout.final.sets.length >= 2) {
+        const rallyChamp = knockout.final.sets.reduce((s, g) => s + (isA ? g.a : g.b), 0);
+        const rallyOpp = knockout.final.sets.reduce((s, g) => s + (isA ? g.b : g.a), 0);
+        totalPointDiff += rallyChamp - rallyOpp;
+      } else {
+        totalPointDiff += champScore - oppScore;
+      }
       steps.push({
-        stageLabel: 'ফাইনাল (GRAND FINAL)',
+        stageLabel: setsText ? `ফাইনাল (GRAND FINAL · ${setsText})` : 'ফাইনাল (GRAND FINAL)',
         opponentName: `${opp.captainName} ও ${opp.playerName}`,
         championScore: champScore,
         opponentScore: oppScore,
@@ -262,7 +298,6 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     const totalPlayed = steps.length;
     const totalWon = steps.filter((s) => s.won).length;
     const totalLost = totalPlayed - totalWon;
-    const totalPointDiff = steps.reduce((sum, s) => sum + (s.championScore - s.opponentScore), 0);
 
     return {
       champion,
@@ -418,9 +453,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 onClick={async () => {
                   setExportingKey(slot);
                   try {
+                    const setsText = formatSetsSummary(data.sets);
                     const poster = await generateSingleMatchPoster(settings, {
                       stageType: isFinal ? 'ফাইনাল' : 'সেমিফাইনাল',
-                      matchTitle: title,
+                      matchTitle: setsText ? `${title} (${setsText})` : title,
                       dateLabel: data.dateLabel,
                       timeLabel: data.timeLabel,
                       teamA,
@@ -509,14 +545,21 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             </div>
 
             {data.completed && data.scoreA !== null && data.scoreB !== null ? (
-              <div className="font-mono-tabular text-base sm:text-lg font-bold text-white bg-purple-900/60 border border-purple-400/40 px-3 py-1.5 rounded-xl shrink-0">
-                <span className={aWon ? 'text-emerald-300' : 'text-purple-200/75'}>
-                  {data.scoreA}
-                </span>
-                <span className="mx-1 text-purple-400">–</span>
-                <span className={bWon ? 'text-emerald-300' : 'text-purple-200/75'}>
-                  {data.scoreB}
-                </span>
+              <div className="flex flex-col items-center gap-1 shrink-0">
+                <div className="font-mono-tabular text-base sm:text-lg font-bold text-white bg-purple-900/60 border border-purple-400/40 px-3 py-1.5 rounded-xl">
+                  <span className={aWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                    {data.scoreA}
+                  </span>
+                  <span className="mx-1 text-purple-400">–</span>
+                  <span className={bWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                    {data.scoreB}
+                  </span>
+                </div>
+                {formatSetsSummary(data.sets) && (
+                  <div className="font-mono-tabular text-[10px] text-purple-200/80 whitespace-nowrap">
+                    {formatSetsSummary(data.sets)}
+                  </div>
+                )}
               </div>
             ) : (
               <VsShield size="sm" />
@@ -626,11 +669,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             </h3>
             {runnerUp && (
               <p className="text-sm text-purple-200/80">
-                ফাইনাল স্কোর:{' '}
+                {t('ফাইনাল স্কোর:', 'Final Score:')}{' '}
                 <span className="font-mono-tabular font-bold text-white">
                   {knockout.final.scoreA} – {knockout.final.scoreB}
-                </span>{' '}
-                · রানার্স আপ: {runnerUp.captainName} ও {runnerUp.playerName}
+                </span>
+                {formatSetsSummary(knockout.final.sets) && (
+                  <span className="font-mono-tabular text-xs text-purple-200/85 ml-1">
+                    ({formatSetsSummary(knockout.final.sets)})
+                  </span>
+                )}{' '}
+                · {t('রানার্স আপ:', 'Runner-up:')} {runnerUp.captainName} ও {runnerUp.playerName}
               </p>
             )}
             <div className="pt-2">
@@ -794,7 +842,40 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               </div>
             )}
           </div>
-          <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-purple-500/15">
+            <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
+            {onChangeMatchFormat && (
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[11px] text-purple-300/80">
+                  {t('ম্যাচ ফরম্যাট:', 'Match Format:')}
+                </span>
+                <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25">
+                  <button
+                    type="button"
+                    onClick={() => onChangeMatchFormat('single')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      currentMatchFormat === 'single'
+                        ? 'bg-purple-600 text-white'
+                        : 'text-purple-200/75 hover:text-white'
+                    }`}
+                  >
+                    {t('সিঙ্গেল', 'Single')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMatchFormat('triple')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      currentMatchFormat === 'triple'
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-purple-200/75 hover:text-white'
+                    }`}
+                  >
+                    {t('ট্রিপল (BO3)', 'Triple (BO3)')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -891,13 +972,14 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             teamBId: activeTeams.b.id,
             scoreA: activeData.scoreA,
             scoreB: activeData.scoreB,
+            sets: activeData.sets,
             completed: activeData.completed,
             deuceRule: activeData.deuceRule,
           }}
           teamA={activeTeams.a}
           teamB={activeTeams.b}
           groupName={activeSlot === 'final' ? 'ফাইনাল' : `সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`}
-          onSave={(_, sA, sB, deuce) => onSaveScore(activeSlot, sA, sB, deuce)}
+          onSave={(_, sA, sB, deuce, sets) => onSaveScore(activeSlot, sA, sB, deuce, sets)}
           onClear={() => onClearScore(activeSlot)}
           onPreviewPoster={onPreviewPoster}
           onClose={() => setActiveSlot(null)}

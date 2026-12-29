@@ -51,6 +51,7 @@ import type { GeneratedPoster } from './utils/exportImage';
 import {
   computeAllTeamStandings,
   computeGroupStandings,
+  formatSetsSummary,
 } from './utils/tournament';
 
 const THEME_STORAGE_KEY = 'court_legacy_theme_v1';
@@ -277,7 +278,10 @@ export default function App() {
       const loser = winner && finalA && winner.id === finalA.id ? finalB : finalA;
       if (winner) champion = winner.name;
       if (loser) runnerUp = loser.name;
-      finalScore = `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB}`;
+      const setsText = formatSetsSummary(state.knockout.final.sets);
+      finalScore = setsText
+        ? `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB} (${setsText})`
+        : `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB}`;
     }
 
     const participantSet = new Set<string>();
@@ -1013,6 +1017,7 @@ export default function App() {
                 onSaveScore={activeStore.saveMatchScore}
                 onClearScore={activeStore.clearMatchScore}
                 onAutoSchedule={activeStore.autoScheduleRoundRobin}
+                onChangeMatchFormat={(matchFormat) => activeStore.updateSettings({ matchFormat })}
                 onPreviewPoster={setPreviewPoster}
               />
             )}
@@ -1044,6 +1049,7 @@ export default function App() {
                 onSaveScore={activeStore.saveKnockoutScore}
                 onClearScore={activeStore.clearKnockoutScore}
                 onResetScores={activeStore.resetKnockoutScores}
+                onChangeMatchFormat={(matchFormat) => activeStore.updateSettings({ matchFormat })}
                 onPreviewPoster={setPreviewPoster}
               />
             )}

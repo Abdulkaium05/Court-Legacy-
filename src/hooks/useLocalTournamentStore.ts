@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createDefaultKnockout, createEmptyTournament, createSeedTournament } from '../data/seed';
 import type {
+  GameSetScore,
   Group,
   KnockoutFormat,
   KnockoutMatch,
@@ -424,21 +425,32 @@ export function useLocalTournamentStore() {
   );
 
   const saveMatchScore = useCallback(
-    (matchId: string, scoreA: number, scoreB: number, deuceRule: boolean) => {
+    (
+      matchId: string,
+      scoreA: number,
+      scoreB: number,
+      deuceRule: boolean,
+      sets?: GameSetScore[]
+    ) => {
       updateState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) =>
-          m.id === matchId
-            ? {
-                ...m,
-                scoreA,
-                scoreB,
-                deuceRule,
-                completed: true,
-                updatedAt: Date.now(),
-              }
-            : m
-        ),
+        matches: prev.matches.map((m) => {
+          if (m.id !== matchId) return m;
+          const next: Match = {
+            ...m,
+            scoreA,
+            scoreB,
+            deuceRule,
+            completed: true,
+            updatedAt: Date.now(),
+          };
+          if (Array.isArray(sets) && sets.length >= 2) {
+            next.sets = sets.map((s) => ({ a: s.a, b: s.b }));
+          } else {
+            delete next.sets;
+          }
+          return next;
+        }),
       }));
     },
     [updateState]
@@ -448,11 +460,18 @@ export function useLocalTournamentStore() {
     (matchId: string) => {
       updateState((prev) => ({
         ...prev,
-        matches: prev.matches.map((m) =>
-          m.id === matchId
-            ? { ...m, scoreA: null, scoreB: null, completed: false, updatedAt: Date.now() }
-            : m
-        ),
+        matches: prev.matches.map((m) => {
+          if (m.id !== matchId) return m;
+          const next: Match = {
+            ...m,
+            scoreA: null,
+            scoreB: null,
+            completed: false,
+            updatedAt: Date.now(),
+          };
+          delete next.sets;
+          return next;
+        }),
       }));
     },
     [updateState]
@@ -486,6 +505,12 @@ export function useLocalTournamentStore() {
   );
 
   // Knockout
+  const resetKoSlot = (slot: KnockoutMatch): KnockoutMatch => {
+    const next: KnockoutMatch = { ...slot, scoreA: null, scoreB: null, completed: false };
+    delete next.sets;
+    return next;
+  };
+
   const setKnockoutFormat = useCallback(
     (format: KnockoutFormat) => {
       updateState((prev) => ({
@@ -495,15 +520,15 @@ export function useLocalTournamentStore() {
           format,
           sf1:
             format !== prev.knockout.format && format !== 'custom'
-              ? { ...prev.knockout.sf1, scoreA: null, scoreB: null, completed: false }
+              ? resetKoSlot(prev.knockout.sf1)
               : prev.knockout.sf1,
           sf2:
             format !== prev.knockout.format && format !== 'custom'
-              ? { ...prev.knockout.sf2, scoreA: null, scoreB: null, completed: false }
+              ? resetKoSlot(prev.knockout.sf2)
               : prev.knockout.sf2,
           final:
             format !== prev.knockout.format && format !== 'custom'
-              ? { ...prev.knockout.final, scoreA: null, scoreB: null, completed: false }
+              ? resetKoSlot(prev.knockout.final)
               : prev.knockout.final,
         },
       }));
@@ -542,7 +567,13 @@ export function useLocalTournamentStore() {
   );
 
   const saveKnockoutScore = useCallback(
-    (slot: 'sf1' | 'sf2' | 'final', scoreA: number, scoreB: number, deuceRule: boolean) => {
+    (
+      slot: 'sf1' | 'sf2' | 'final',
+      scoreA: number,
+      scoreB: number,
+      deuceRule: boolean,
+      sets?: GameSetScore[]
+    ) => {
       updateState((prev) => {
         const updatedSlot: KnockoutMatch = {
           ...prev.knockout[slot],
@@ -551,17 +582,17 @@ export function useLocalTournamentStore() {
           deuceRule,
           completed: true,
         };
+        if (Array.isArray(sets) && sets.length >= 2) {
+          updatedSlot.sets = sets.map((s) => ({ a: s.a, b: s.b }));
+        } else {
+          delete updatedSlot.sets;
+        }
         const nextKnockout: KnockoutState = {
           ...prev.knockout,
           [slot]: updatedSlot,
         };
         if ((slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
-          nextKnockout.final = {
-            ...prev.knockout.final,
-            scoreA: null,
-            scoreB: null,
-            completed: false,
-          };
+          nextKnockout.final = resetKoSlot(prev.knockout.final);
         }
         return {
           ...prev,
@@ -577,20 +608,10 @@ export function useLocalTournamentStore() {
       updateState((prev) => {
         const nextKnockout: KnockoutState = {
           ...prev.knockout,
-          [slot]: {
-            ...prev.knockout[slot],
-            scoreA: null,
-            scoreB: null,
-            completed: false,
-          },
+          [slot]: resetKoSlot(prev.knockout[slot]),
         };
         if (slot === 'sf1' || slot === 'sf2') {
-          nextKnockout.final = {
-            ...prev.knockout.final,
-            scoreA: null,
-            scoreB: null,
-            completed: false,
-          };
+          nextKnockout.final = resetKoSlot(prev.knockout.final);
         }
         return {
           ...prev,
@@ -606,9 +627,9 @@ export function useLocalTournamentStore() {
       ...prev,
       knockout: {
         ...prev.knockout,
-        sf1: { ...prev.knockout.sf1, scoreA: null, scoreB: null, completed: false },
-        sf2: { ...prev.knockout.sf2, scoreA: null, scoreB: null, completed: false },
-        final: { ...prev.knockout.final, scoreA: null, scoreB: null, completed: false },
+        sf1: resetKoSlot(prev.knockout.sf1),
+        sf2: resetKoSlot(prev.knockout.sf2),
+        final: resetKoSlot(prev.knockout.final),
       },
     }));
   }, [updateState]);

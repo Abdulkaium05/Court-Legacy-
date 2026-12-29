@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, Sparkles, Upload, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import type { TournamentSettings } from '../types';
+import type { MatchFormat, TournamentSettings } from '../types';
 
 interface SettingsModalProps {
   settings: TournamentSettings;
@@ -28,6 +28,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [tagline, setTagline] = useState(settings.tagline);
   const [defaultDeuceRule, setDefaultDeuceRule] = useState(settings.defaultDeuceRule);
   const [defaultMatchTime, setDefaultMatchTime] = useState(settings.defaultMatchTime || '21:00');
+  const [matchFormat, setMatchFormat] = useState<MatchFormat>(
+    settings.matchFormat === 'triple' ? 'triple' : 'single'
+  );
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState<'sample' | 'empty' | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -38,6 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTagline(settings.tagline);
     setDefaultDeuceRule(settings.defaultDeuceRule);
     setDefaultMatchTime(settings.defaultMatchTime || '21:00');
+    setMatchFormat(settings.matchFormat === 'triple' ? 'triple' : 'single');
   }, [settings]);
 
   useEffect(() => {
@@ -56,6 +60,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       tagline: tagline.trim() || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
       defaultDeuceRule,
       defaultMatchTime: defaultMatchTime || '21:00',
+      matchFormat,
     });
     setNotice({
       kind: 'ok',
@@ -189,6 +194,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white font-mono-tabular"
             />
           </label>
+          <div className="space-y-1.5 text-xs text-purple-200">
+            <span>{t('ম্যাচ ফরম্যাট (হোস্ট পরিবর্তন করতে পারবেন)', 'Match Format (Host can change anytime)')}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMatchFormat('single')}
+                className={`rounded-xl border px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
+                  matchFormat === 'single'
+                    ? 'border-purple-400 bg-purple-600/25 text-white'
+                    : 'border-purple-500/25 bg-[#0B0714] text-purple-200/80 hover:border-purple-400/50'
+                }`}
+              >
+                <div className="font-semibold text-sm">{t('সিঙ্গেল ম্যাচ', 'Single Match')}</div>
+                <div className="text-[11px] opacity-80 mt-0.5">
+                  {t('১ গেমেই বিজয়ী নির্ধারণ', 'Winner decided in 1 game')}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMatchFormat('triple')}
+                className={`rounded-xl border px-3.5 py-2.5 text-left cursor-pointer transition-colors ${
+                  matchFormat === 'triple'
+                    ? 'border-amber-400/70 bg-amber-500/15 text-amber-100'
+                    : 'border-purple-500/25 bg-[#0B0714] text-purple-200/80 hover:border-amber-400/40'
+                }`}
+              >
+                <div className="font-semibold text-sm">{t('ট্রিপল ম্যাচ (বেস্ট অফ ৩)', 'Triple Match (Best of 3)')}</div>
+                <div className="text-[11px] opacity-80 mt-0.5">
+                  {t('প্রথম ২টি জিতলেই শেষ (২–০)', 'First to 2 wins (2–0 ends early)')}
+                </div>
+              </button>
+            </div>
+          </div>
           <label className="flex items-center gap-2.5 text-xs text-purple-200 cursor-pointer pt-1">
             <input
               type="checkbox"

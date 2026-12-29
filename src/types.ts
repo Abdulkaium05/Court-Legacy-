@@ -8,10 +8,17 @@ export type AppTab =
   | 'poster';
 
 export type KnockoutFormat = 'champion_vs_champion' | 'cross' | 'custom';
+export type MatchFormat = 'single' | 'triple';
+
+export interface GameSetScore {
+  a: number;
+  b: number;
+}
 
 export interface KnockoutMatch {
   scoreA: number | null;
   scoreB: number | null;
+  sets?: GameSetScore[];
   completed: boolean;
   deuceRule: boolean;
   customTeamAId: string | null;
@@ -62,6 +69,7 @@ export interface Match {
   teamBId: string;
   scoreA: number | null;
   scoreB: number | null;
+  sets?: GameSetScore[];
   completed: boolean;
   deuceRule: boolean;
   updatedAt?: number;
@@ -74,6 +82,7 @@ export interface TournamentSettings {
   defaultDeuceRule: boolean;
   showPartnerInPoster: boolean;
   defaultMatchTime?: string; // HH:MM 24h format, defaults to '21:00' (9:00 PM)
+  matchFormat?: MatchFormat; // 'single' (1 game) or 'triple' (best of 3)
 }
 
 export interface TournamentState {

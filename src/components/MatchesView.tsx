@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, CalendarPlus, CheckCircle2, Download, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, Download, Plus, Shuffle, Trash2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import type { Group, Match, Team, TournamentSettings } from '../types';
+import type { GameSetScore, Group, Match, MatchFormat, Team, TournamentSettings } from '../types';
 import {
   generateDayMatchesPoster,
   generateScoreboardPoster,
   generateSingleMatchPoster,
   type GeneratedPoster,
 } from '../utils/exportImage';
+import { formatSetsSummary } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { ScoreModal } from './ScoreModal';
 
@@ -20,9 +21,16 @@ interface MatchesViewProps {
   defaultDeuceRule: boolean;
   onAddMatch: (input: Omit<Match, 'id' | 'matchNumber' | 'scoreA' | 'scoreB' | 'completed'>) => void;
   onDeleteMatch: (matchId: string) => void;
-  onSaveScore: (matchId: string, scoreA: number, scoreB: number, deuceRule: boolean) => void;
+  onSaveScore: (
+    matchId: string,
+    scoreA: number,
+    scoreB: number,
+    deuceRule: boolean,
+    sets?: GameSetScore[]
+  ) => void;
   onClearScore: (matchId: string) => void;
   onAutoSchedule: (matchesPerDay: number, startDateIso: string, replaceExisting: boolean) => void;
+  onChangeMatchFormat?: (format: MatchFormat) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
 
@@ -38,6 +46,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   onSaveScore,
   onClearScore,
   onAutoSchedule,
+  onChangeMatchFormat,
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
@@ -58,7 +67,8 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
   const [autoPerDay, setAutoPerDay] = useState(3);
   const [autoStartDate, setAutoStartDate] = useState('2026-12-29');
-  const [autoReplace, setAutoReplace] = useState(false);
+  const [autoReplace, setAutoReplace] = useState(true);
+  const currentMatchFormat: MatchFormat = settings.matchFormat === 'triple' ? 'triple' : 'single';
 
   const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const groupMap = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
@@ -126,11 +136,19 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {t('ম্যাচ ও স্কোর', 'Matches & Scores')}
           </h2>
-          <div className="text-xs sm:text-sm text-purple-300/80 mt-1">
-            {t(
-              `মোট ${num(matches.length)} · সম্পন্ন ${num(completedCount)} · বাকি ${num(matches.length - completedCount)}`,
-              `Total ${matches.length} · Done ${completedCount} · Pending ${matches.length - completedCount}`
-            )}
+          <div className="text-xs sm:text-sm text-purple-300/80 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>
+              {t(
+                `মোট ${num(matches.length)} · সম্পন্ন ${num(completedCount)} · বাকি ${num(matches.length - completedCount)}`,
+                `Total ${matches.length} · Done ${completedCount} · Pending ${matches.length - completedCount}`
+              )}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className={currentMatchFormat === 'triple' ? 'text-amber-300 font-medium' : ''}>
+              {currentMatchFormat === 'triple'
+                ? t('ট্রিপল ম্যাচ (বেস্ট অফ ৩)', 'Triple Match (Best of 3)')
+                : t('সিঙ্গেল ম্যাচ', 'Single Match')}
+            </span>
           </div>
         </div>
 
@@ -154,10 +172,40 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
           </button>
           {isAdmin && (
             <>
+              {onChangeMatchFormat && (
+                <div className="flex items-center p-1 rounded-xl bg-[#100B1B] border border-purple-500/25">
+                  <button
+                    type="button"
+                    onClick={() => onChangeMatchFormat('single')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      currentMatchFormat === 'single'
+                        ? 'bg-purple-600 text-white'
+                        : 'text-purple-200/75 hover:text-white'
+                    }`}
+                  >
+                    {t('সিঙ্গেল', 'Single')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMatchFormat('triple')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      currentMatchFormat === 'triple'
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-purple-200/75 hover:text-white'
+                    }`}
+                  >
+                    {t('ট্রিপল (BO3)', 'Triple (BO3)')}
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {
-                  setShowAutoForm((v) => !v);
+                  const nextOpen = !showAutoForm;
+                  if (nextOpen) {
+                    setAutoReplace(completedCount === 0);
+                  }
+                  setShowAutoForm(nextOpen);
                   setShowManualForm(false);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-3.5 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
@@ -181,16 +229,24 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
         </div>
       </div>
 
-      {/* Auto Round-Robin Panel */}
+      {/* Auto Round-Robin Panel (Fully Randomized) */}
       {isAdmin && showAutoForm && (
         <form onSubmit={handleAutoRun} className="court-panel rounded-2xl p-5 space-y-4">
-          <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-300" />
-            স্বয়ংক্রিয় গ্রুপ ম্যাচ শিডিউল
-          </h3>
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Shuffle className="w-4 h-4 text-purple-300" />
+              {t('র‍্যান্ডম অটো শিডিউল', 'Randomized Auto Schedule')}
+            </h3>
+            <p className="text-xs text-purple-300/80">
+              {t(
+                'প্রতিটি ম্যাচ নিজ নিজ গ্রুপের মধ্যেই থাকবে, তবে কোনদিন কোন গ্রুপের ও কার সাথে খেলা হবে তা প্রতিবার সম্পূর্ণ র‍্যান্ডমভাবে সাজানো হবে।',
+                'Matches stay strictly within each group, while which group and matchup plays on each day is completely randomized every time.'
+              )}
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>শুরুর তারিখ</span>
+              <span>{t('শুরুর তারিখ', 'Start Date')}</span>
               <input
                 type="date"
                 value={autoStartDate}
@@ -199,7 +255,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
               />
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>প্রতিদিন কয়টি ম্যাচ</span>
+              <span>{t('প্রতিদিন কয়টি ম্যাচ', 'Matches per Day')}</span>
               <input
                 type="number"
                 min={1}
@@ -216,7 +272,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                 onChange={(e) => setAutoReplace(e.target.checked)}
                 className="accent-purple-600 w-4 h-4"
               />
-              <span>আগের সব ম্যাচ মুছে নতুন করে বানান</span>
+              <span>{t('আগের ম্যাচ মুছে নতুন র‍্যান্ডম শিডিউল বানান', 'Replace existing with fresh random schedule')}</span>
             </label>
           </div>
           <div className="flex justify-end gap-2">
@@ -225,13 +281,14 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
               onClick={() => setShowAutoForm(false)}
               className="px-4 py-2 rounded-xl text-sm text-purple-200 hover:bg-purple-500/10 cursor-pointer"
             >
-              বাতিল
+              {t('বাতিল', 'Cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
             >
-              শিডিউল তৈরি করুন
+              <Shuffle className="w-3.5 h-3.5" />
+              {t('র‍্যান্ডম শিডিউল তৈরি করুন', 'Generate Random Schedule')}
             </button>
           </div>
         </form>
@@ -461,9 +518,16 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
                   const aWon = match.completed && (match.scoreA ?? 0) > (match.scoreB ?? 0);
                   const bWon = match.completed && (match.scoreB ?? 0) > (match.scoreA ?? 0);
+                  const setsSummary = formatSetsSummary(match.sets);
+                  const isTripleMatch = Array.isArray(match.sets) && match.sets.length >= 2;
                   const margin =
                     match.completed && match.scoreA !== null && match.scoreB !== null
-                      ? Math.abs(match.scoreA - match.scoreB)
+                      ? isTripleMatch
+                        ? Math.abs(
+                            match.sets!.reduce((s, g) => s + g.a, 0) -
+                              match.sets!.reduce((s, g) => s + g.b, 0)
+                          )
+                        : Math.abs(match.scoreA - match.scoreB)
                       : 0;
 
                   return (
@@ -518,8 +582,8 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                                   {match.scoreB}
                                 </span>
                               </span>
-                              <span className="font-mono-tabular text-[10px] text-purple-300/80">
-                                ব্যবধান {margin}
+                              <span className="font-mono-tabular text-[10px] text-purple-300/80 whitespace-nowrap">
+                                {setsSummary ? setsSummary : `${t('ব্যবধান', 'diff')} ${margin}`}
                               </span>
                             </div>
                           ) : (
@@ -549,9 +613,10 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                               onClick={async () => {
                                 setExportingKey(match.id);
                                 try {
+                                  const baseTitle = `Match ${match.matchNumber} · ${grp?.name ?? ''}`;
                                   const poster = await generateSingleMatchPoster(settings, {
                                     stageType: 'গ্রুপ ম্যাচ',
-                                    matchTitle: `Match ${match.matchNumber} · ${grp?.name ?? ''}`,
+                                    matchTitle: setsSummary ? `${baseTitle} (${setsSummary})` : baseTitle,
                                     dateLabel: match.dateLabel,
                                     timeLabel: match.timeLabel,
                                     teamA,
