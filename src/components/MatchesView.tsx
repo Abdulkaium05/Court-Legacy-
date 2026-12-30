@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, CalendarPlus, CheckCircle2, Download, Eye, Plus, Shuffle, Trash2 } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, Coins, Download, Eye, Plus, Shuffle, Trash2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Group, Match, MatchFormat, Team, TournamentSettings } from '../types';
 import {
@@ -32,6 +32,7 @@ interface MatchesViewProps {
   onClearScore: (matchId: string) => void;
   onAutoSchedule: (matchesPerDay: number, startDateIso: string, replaceExisting: boolean) => void;
   onChangeMatchFormat?: (format: MatchFormat) => void;
+  onOpenCoinToss?: () => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
 
@@ -48,6 +49,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   onClearScore,
   onAutoSchedule,
   onChangeMatchFormat,
+  onOpenCoinToss,
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
@@ -159,6 +161,16 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenCoinToss && (
+            <button
+              type="button"
+              onClick={onOpenCoinToss}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/22 px-3.5 py-2 text-xs sm:text-sm font-semibold text-amber-200 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+            >
+              <Coins className="w-4 h-4 text-amber-300" />
+              {t('কয়েন টস', 'Coin Toss')}
+            </button>
+          )}
           <button
             type="button"
             disabled={exportingKey === 'all' || matches.length === 0}

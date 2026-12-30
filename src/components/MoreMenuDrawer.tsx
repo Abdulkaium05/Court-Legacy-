@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import {
   Award,
   CalendarDays,
+  Coins,
   Crown,
   Globe,
   HardDrive,
@@ -27,7 +28,7 @@ import { THEME_OPTIONS, type AppTheme } from '../types/theme';
 import { PWAInstallButton } from './PWAControls';
 
 export type { AppTheme } from '../types/theme';
-export type AppMode = 'home' | 'players' | 'history' | 'badges' | 'about' | 'tournament' | 'host' | 'admin';
+export type AppMode = 'home' | 'players' | 'history' | 'badges' | 'toss' | 'about' | 'tournament' | 'host' | 'admin';
 
 interface MoreMenuDrawerProps {
   open: boolean;
@@ -60,6 +61,7 @@ const TOURNAMENT_LINKS: Array<{
   { id: 'draw', labelBn: 'ড্র ও দল', labelEn: 'Draw & Teams', viewerLabelBn: 'দলসমূহ', viewerLabelEn: 'Teams', icon: Shuffle },
   { id: 'groups', labelBn: 'গ্রুপ', labelEn: 'Groups', icon: LayoutGrid },
   { id: 'matches', labelBn: 'ম্যাচ ও স্কোর', labelEn: 'Matches & Scores', icon: CalendarDays },
+  { id: 'toss', labelBn: 'কয়েন টস', labelEn: 'Coin Toss', icon: Coins },
   { id: 'standings', labelBn: 'পয়েন্ট টেবিল', labelEn: 'Point Table', icon: Trophy },
   { id: 'knockout', labelBn: 'নকআউট', labelEn: 'Knockout', icon: Crown },
   { id: 'leaderboard', labelBn: 'সেরা খেলোয়াড়', labelEn: 'Top Players', icon: Award },
@@ -316,6 +318,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
               { mode: 'players' as AppMode, label: t('খেলোয়াড়', 'Players'), icon: Users },
               { mode: 'history' as AppMode, label: t('টুর্নামেন্ট হিস্টরি', 'Tournament History'), icon: History },
               { mode: 'badges' as AppMode, label: t('ব্যাচ ও এমব্লেম', 'Badges & Emblems'), icon: Sparkles },
+              { mode: 'toss' as AppMode, label: t('কয়েন টস', 'Coin Toss'), icon: Coins },
               { mode: 'about' as AppMode, label: t('অ্যাপ সম্পর্কে', 'About App'), icon: Info },
             ].map((item) => {
               const Icon = item.icon;

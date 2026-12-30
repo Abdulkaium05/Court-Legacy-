@@ -2,6 +2,7 @@ export type AppTab =
   | 'draw'
   | 'groups'
   | 'matches'
+  | 'toss'
   | 'standings'
   | 'knockout'
   | 'leaderboard'

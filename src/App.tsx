@@ -24,6 +24,7 @@ import { AuthModal } from './components/AuthModal';
 import { AuthPage } from './components/AuthPage';
 import { BadgesPageView } from './components/BadgesPageView';
 import { CourtNetSilhouette, ShuttlecockArt } from './components/BadmintonArt';
+import { CoinTossView } from './components/CoinTossView';
 import { DrawView } from './components/DrawView';
 import { GroupsView } from './components/GroupsView';
 import { HistoryPageView } from './components/HistoryPageView';
@@ -69,6 +70,7 @@ const TOURNAMENT_NAV_ITEMS: Array<{
   { id: 'draw', labelBn: 'ড্র ও দল', labelEn: 'Draw', viewerLabelBn: 'দলসমূহ', viewerLabelEn: 'Teams' },
   { id: 'groups', labelBn: 'গ্রুপ', labelEn: 'Groups' },
   { id: 'matches', labelBn: 'ম্যাচ', labelEn: 'Matches' },
+  { id: 'toss', labelBn: 'কয়েন টস', labelEn: 'Coin Toss' },
   { id: 'standings', labelBn: 'পয়েন্ট', labelEn: 'Points' },
   { id: 'knockout', labelBn: 'নকআউট', labelEn: 'Knockout' },
   { id: 'leaderboard', labelBn: 'সেরা', labelEn: 'Top' },
@@ -460,6 +462,7 @@ export default function App() {
                 { mode: 'players' as AppMode, label: t('খেলোয়াড়', 'Players') },
                 { mode: 'history' as AppMode, label: t('হিস্টরি', 'History') },
                 { mode: 'badges' as AppMode, label: t('ব্যাচ', 'Badges') },
+                { mode: 'toss' as AppMode, label: t('কয়েন টস', 'Coin Toss') },
                 { mode: 'about' as AppMode, label: t('অ্যাপ', 'About') },
                 ...(isAdmin ? [{ mode: 'admin' as AppMode, label: t('অ্যাডমিন', 'Admin') }] : []),
               ].map((item) => {
@@ -607,6 +610,17 @@ export default function App() {
             players={legacy.players}
             tournaments={legacy.tournaments}
             currentSeason={legacy.club.currentSeason}
+          />
+        )}
+
+        {appMode === 'toss' && (
+          <CoinTossView
+            liveState={state}
+            hostState={localStore.state}
+            initialSource="live"
+            legacyPlayers={legacy.players}
+            onBack={() => navigateMode('home')}
+            backLabel={t('হোমে ফিরুন', 'Back to Home')}
           />
         )}
 
@@ -1018,7 +1032,19 @@ export default function App() {
                 onClearScore={activeStore.clearMatchScore}
                 onAutoSchedule={activeStore.autoScheduleRoundRobin}
                 onChangeMatchFormat={(matchFormat) => activeStore.updateSettings({ matchFormat })}
+                onOpenCoinToss={() => setActiveTab('toss')}
                 onPreviewPoster={setPreviewPoster}
+              />
+            )}
+
+            {activeTab === 'toss' && (
+              <CoinTossView
+                liveState={state}
+                hostState={localStore.state}
+                initialSource={isHostMode ? 'host' : 'live'}
+                legacyPlayers={legacy.players}
+                onBack={() => setActiveTab('matches')}
+                backLabel={t('ম্যাচ তালিকায় ফিরুন', 'Back to Matches')}
               />
             )}
 
