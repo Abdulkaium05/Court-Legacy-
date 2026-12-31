@@ -9,6 +9,7 @@ export type AppTab =
   | 'poster';
 
 export type KnockoutFormat = 'champion_vs_champion' | 'cross' | 'custom';
+export type KnockoutSlotKey = 'sf1' | 'sf2' | 'thirdPlace' | 'final';
 export type MatchFormat = 'single' | 'triple';
 
 export interface GameSetScore {
@@ -32,8 +33,10 @@ export interface KnockoutState {
   format: KnockoutFormat;
   group1Id: string | null;
   group2Id: string | null;
+  enableThirdPlace?: boolean;
   sf1: KnockoutMatch;
   sf2: KnockoutMatch;
+  thirdPlace?: KnockoutMatch;
   final: KnockoutMatch;
 }
 

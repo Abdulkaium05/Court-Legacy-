@@ -14,9 +14,11 @@ import { getActiveLang, pickLang, type LangCode } from './lang';
 export type PosterStageType =
   | 'গ্রুপ ম্যাচ'
   | 'সেমিফাইনাল'
+  | '৩য় স্থান'
   | 'ফাইনাল'
   | 'Group Match'
   | 'Semifinal'
+  | '3rd Place'
   | 'Final';
 
 function isFinalStage(stage: string): boolean {
@@ -35,10 +37,12 @@ function translateStageLabel(stage: PosterStageType, lang: LangCode): string {
   if (lang === 'en') {
     if (stage === 'গ্রুপ ম্যাচ' || stage === 'Group Match') return 'Group Match';
     if (stage === 'সেমিফাইনাল' || stage === 'Semifinal') return 'Semifinal';
+    if (stage === '৩য় স্থান' || stage === '3rd Place') return '3rd Place Match';
     return 'Grand Final';
   }
   if (stage === 'Group Match' || stage === 'গ্রুপ ম্যাচ') return 'গ্রুপ ম্যাচ';
   if (stage === 'Semifinal' || stage === 'সেমিফাইনাল') return 'সেমিফাইনাল';
+  if (stage === '3rd Place' || stage === '৩য় স্থান') return '৩য় স্থান নির্ধারণী';
   return 'ফাইনাল';
 }
 

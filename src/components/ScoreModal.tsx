@@ -3,7 +3,7 @@ import { CheckCircle2, Image as ImageIcon, Minus, Plus, RotateCcw, Trophy, X } f
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Match, MatchFormat, Team, TournamentSettings } from '../types';
-import { generateSingleMatchPoster, type GeneratedPoster } from '../utils/exportImage';
+import { generateSingleMatchPoster, type GeneratedPoster, type PosterStageType } from '../utils/exportImage';
 import {
   validateMatchScore,
   validateTripleMatchScore,
@@ -12,7 +12,7 @@ import { VsShield } from './BadmintonArt';
 
 interface ScoreModalProps {
   settings: TournamentSettings;
-  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল' | 'Group Match' | 'Semifinal' | 'Final';
+  stageType: PosterStageType;
   match: Match;
   teamA: Team;
   teamB: Team;

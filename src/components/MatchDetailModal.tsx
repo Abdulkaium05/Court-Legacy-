@@ -3,12 +3,12 @@ import { Calendar, Clock, Image as ImageIcon, Trophy, X } from 'lucide-react';
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Match, Team, TournamentSettings } from '../types';
-import { generateSingleMatchPoster, type GeneratedPoster } from '../utils/exportImage';
+import { generateSingleMatchPoster, type GeneratedPoster, type PosterStageType } from '../utils/exportImage';
 import { VsShield } from './BadmintonArt';
 
 interface MatchDetailModalProps {
   settings: TournamentSettings;
-  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল' | 'Group Match' | 'Semifinal' | 'Final';
+  stageType: PosterStageType;
   match: Match;
   teamA: Team;
   teamB: Team;

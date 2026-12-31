@@ -214,8 +214,40 @@ function extractScheduledMatches(state: TournamentState, isEn: boolean): Schedul
     return slotData.scoreA > slotData.scoreB ? a : slotData.scoreB > slotData.scoreA ? b : null;
   };
 
+  const getLoser = (slotData: TournamentState['knockout']['sf1'], a: Team | null, b: Team | null) => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    return slotData.scoreA > slotData.scoreB ? b : slotData.scoreB > slotData.scoreA ? a : null;
+  };
+
   const sf1Win = getWinner(state.knockout.sf1, sf1Res.a, sf1Res.b);
   const sf2Win = getWinner(state.knockout.sf2, sf2Res.a, sf2Res.b);
+  const sf1Loser = getLoser(state.knockout.sf1, sf1Res.a, sf1Res.b);
+  const sf2Loser = getLoser(state.knockout.sf2, sf2Res.a, sf2Res.b);
+
+  if (state.knockout.enableThirdPlace !== false && state.knockout.thirdPlace) {
+    const tp = state.knockout.thirdPlace;
+    const thirdA =
+      state.knockout.format === 'custom' && tp.customTeamAId
+        ? teamMap.get(tp.customTeamAId) ?? sf1Loser
+        : sf1Loser;
+    const thirdB =
+      state.knockout.format === 'custom' && tp.customTeamBId
+        ? teamMap.get(tp.customTeamBId) ?? sf2Loser
+        : sf2Loser;
+    if (!tp.completed && thirdA && thirdB) {
+      list.push({
+        id: 'ko:thirdPlace',
+        stageLabel: isEn ? '3rd Place Match' : '৩য় স্থান নির্ধারণী',
+        title: isEn ? '3rd Place Match' : '৩য় স্থান নির্ধারণী ম্যাচ',
+        subtitle: isEn ? 'Knockout Stage' : 'নকআউট পর্ব',
+        dateLabel: tp.dateLabel || '3rd Place Match',
+        timeLabel: tp.timeLabel,
+        teamA: thirdA,
+        teamB: thirdB,
+      });
+    }
+  }
+
   const finalA =
     state.knockout.format === 'custom' && state.knockout.final.customTeamAId
       ? teamMap.get(state.knockout.final.customTeamAId) ?? sf1Win

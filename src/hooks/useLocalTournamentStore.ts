@@ -5,6 +5,7 @@ import type {
   Group,
   KnockoutFormat,
   KnockoutMatch,
+  KnockoutSlotKey,
   KnockoutState,
   Match,
   PlayerEntry,
@@ -45,8 +46,10 @@ function normalizeKnockout(
         : 'champion_vs_champion',
     group1Id: raw.group1Id ?? def.group1Id,
     group2Id: raw.group2Id ?? def.group2Id,
+    enableThirdPlace: raw.enableThirdPlace !== false,
     sf1: { ...def.sf1, ...(raw.sf1 ?? {}) },
     sf2: { ...def.sf2, ...(raw.sf2 ?? {}) },
+    thirdPlace: { ...def.thirdPlace!, ...(raw.thirdPlace ?? {}) },
     final: { ...def.final, ...(raw.final ?? {}) },
   };
 }
@@ -569,6 +572,10 @@ export function useLocalTournamentStore() {
             format !== prev.knockout.format && format !== 'custom'
               ? resetKoSlot(prev.knockout.sf2)
               : prev.knockout.sf2,
+          thirdPlace:
+            format !== prev.knockout.format && format !== 'custom'
+              ? resetKoSlot(prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!)
+              : prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!,
           final:
             format !== prev.knockout.format && format !== 'custom'
               ? resetKoSlot(prev.knockout.final)
@@ -593,25 +600,45 @@ export function useLocalTournamentStore() {
     [updateState]
   );
 
-  const updateKnockoutMatch = useCallback(
-    (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => {
+  const setThirdPlaceEnabled = useCallback(
+    (enableThirdPlace: boolean) => {
       updateState((prev) => ({
         ...prev,
         knockout: {
           ...prev.knockout,
-          [slot]: {
-            ...prev.knockout[slot],
-            ...patch,
-          },
+          enableThirdPlace,
+          thirdPlace: prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!,
         },
       }));
     },
     [updateState]
   );
 
+  const updateKnockoutMatch = useCallback(
+    (slot: KnockoutSlotKey, patch: Partial<KnockoutMatch>) => {
+      updateState((prev) => {
+        const currentSlot =
+          slot === 'thirdPlace'
+            ? prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!
+            : prev.knockout[slot];
+        return {
+          ...prev,
+          knockout: {
+            ...prev.knockout,
+            [slot]: {
+              ...currentSlot,
+              ...patch,
+            },
+          },
+        };
+      });
+    },
+    [updateState]
+  );
+
   const saveKnockoutScore = useCallback(
     (
-      slot: 'sf1' | 'sf2' | 'final',
+      slot: KnockoutSlotKey,
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
@@ -619,8 +646,12 @@ export function useLocalTournamentStore() {
       completed = true
     ) => {
       updateState((prev) => {
+        const currentSlot =
+          slot === 'thirdPlace'
+            ? prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!
+            : prev.knockout[slot];
         const updatedSlot: KnockoutMatch = {
-          ...prev.knockout[slot],
+          ...currentSlot,
           scoreA,
           scoreB,
           deuceRule,
@@ -637,6 +668,9 @@ export function useLocalTournamentStore() {
         };
         if (completed && (slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
           nextKnockout.final = resetKoSlot(prev.knockout.final);
+          nextKnockout.thirdPlace = resetKoSlot(
+            prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!
+          );
         }
         return {
           ...prev,
@@ -648,14 +682,21 @@ export function useLocalTournamentStore() {
   );
 
   const clearKnockoutScore = useCallback(
-    (slot: 'sf1' | 'sf2' | 'final') => {
+    (slot: KnockoutSlotKey) => {
       updateState((prev) => {
+        const currentSlot =
+          slot === 'thirdPlace'
+            ? prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!
+            : prev.knockout[slot];
         const nextKnockout: KnockoutState = {
           ...prev.knockout,
-          [slot]: resetKoSlot(prev.knockout[slot]),
+          [slot]: resetKoSlot(currentSlot),
         };
         if (slot === 'sf1' || slot === 'sf2') {
           nextKnockout.final = resetKoSlot(prev.knockout.final);
+          nextKnockout.thirdPlace = resetKoSlot(
+            prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!
+          );
         }
         return {
           ...prev,
@@ -673,6 +714,7 @@ export function useLocalTournamentStore() {
         ...prev.knockout,
         sf1: resetKoSlot(prev.knockout.sf1),
         sf2: resetKoSlot(prev.knockout.sf2),
+        thirdPlace: resetKoSlot(prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!),
         final: resetKoSlot(prev.knockout.final),
       },
     }));
@@ -759,6 +801,7 @@ export function useLocalTournamentStore() {
     autoScheduleRoundRobin,
     setKnockoutFormat,
     setKnockoutGroups,
+    setThirdPlaceEnabled,
     updateKnockoutMatch,
     saveKnockoutScore,
     clearKnockoutScore,

@@ -800,10 +800,41 @@ export function buildArchivedTournamentInput(
     return null;
   };
 
+  const getLoser = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return b;
+    if (slotData.scoreB > slotData.scoreA) return a;
+    return null;
+  };
+
   const sf1Res = resolveSf('sf1');
   const sf2Res = resolveSf('sf2');
   const sf1Winner = getWinner(state.knockout.sf1, sf1Res.a, sf1Res.b);
   const sf2Winner = getWinner(state.knockout.sf2, sf2Res.a, sf2Res.b);
+  const sf1Loser = getLoser(state.knockout.sf1, sf1Res.a, sf1Res.b);
+  const sf2Loser = getLoser(state.knockout.sf2, sf2Res.a, sf2Res.b);
+
+  let thirdPlaceNote = '';
+  if (state.knockout.enableThirdPlace !== false && state.knockout.thirdPlace?.completed) {
+    const tp = state.knockout.thirdPlace;
+    const thirdA =
+      state.knockout.format === 'custom' && tp.customTeamAId
+        ? teamMap.get(tp.customTeamAId) ?? sf1Loser
+        : sf1Loser;
+    const thirdB =
+      state.knockout.format === 'custom' && tp.customTeamBId
+        ? teamMap.get(tp.customTeamBId) ?? sf2Loser
+        : sf2Loser;
+    const thirdWinner = getWinner(tp, thirdA, thirdB);
+    if (thirdWinner && tp.scoreA !== null && tp.scoreB !== null) {
+      const setsText = formatSetsSummary(tp.sets);
+      const scoreText = setsText ? `${tp.scoreA}–${tp.scoreB} (${setsText})` : `${tp.scoreA}–${tp.scoreB}`;
+      thirdPlaceNote = pickLang(
+        `৩য় স্থান: ${thirdWinner.name} (${scoreText})`,
+        `3rd Place: ${thirdWinner.name} (${scoreText})`
+      );
+    }
+  }
 
   const finalA =
     state.knockout.format === 'custom' && state.knockout.final.customTeamAId
@@ -839,6 +870,13 @@ export function buildArchivedTournamentInput(
     if (t.playerName.trim()) participantSet.add(t.playerName.trim());
   });
 
+  const baseNotes = (state.settings.subtitle || '').trim();
+  const combinedNotes = thirdPlaceNote
+    ? baseNotes
+      ? `${baseNotes} · ${thirdPlaceNote}`
+      : thirdPlaceNote
+    : baseNotes;
+
   const year = new Date().getFullYear();
   const locale = getActiveLang() === 'en' ? 'en-US' : 'bn-BD';
   return {
@@ -854,7 +892,7 @@ export function buildArchivedTournamentInput(
     runnerUp,
     finalScore,
     participants: Array.from(participantSet),
-    notes: state.settings.subtitle,
+    notes: combinedNotes.slice(0, 2000),
     imageKey: 'trophy',
     imageUrl: '',
     table: allStandings.map((row) => ({

@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Clock, Crown, Download, Eye, IdCard, RotateCcw, Trophy } from 'lucide-react';
+import { Check, Clock, Crown, Download, Eye, IdCard, Medal, RotateCcw, Trophy } from 'lucide-react';
+import { createDefaultKnockout } from '../data/seed';
 import type {
   GameSetScore,
   Group,
   KnockoutFormat,
   KnockoutMatch,
+  KnockoutSlotKey,
   KnockoutState,
   Match,
   MatchFormat,
@@ -48,16 +50,17 @@ interface KnockoutViewProps {
   autoSavedNotice?: string | null;
   onSetFormat: (format: KnockoutFormat) => void;
   onSetGroups: (group1Id: string, group2Id: string) => void;
-  onUpdateSlot: (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => void;
+  onSetThirdPlaceEnabled: (enabled: boolean) => void;
+  onUpdateSlot: (slot: KnockoutSlotKey, patch: Partial<KnockoutMatch>) => void;
   onSaveScore: (
-    slot: 'sf1' | 'sf2' | 'final',
+    slot: KnockoutSlotKey,
     scoreA: number,
     scoreB: number,
     deuceRule: boolean,
     sets?: GameSetScore[],
     completed?: boolean
   ) => void;
-  onClearScore: (slot: 'sf1' | 'sf2' | 'final') => void;
+  onClearScore: (slot: KnockoutSlotKey) => void;
   onResetScores: () => void;
   onChangeMatchFormat?: (format: MatchFormat) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
@@ -106,6 +109,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   autoSavedNotice,
   onSetFormat,
   onSetGroups,
+  onSetThirdPlaceEnabled,
   onUpdateSlot,
   onSaveScore,
   onClearScore,
@@ -116,9 +120,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const { lang, t, num } = useLanguage();
   const { tx } = useAutoTranslate();
   const isEn = lang === 'en';
-  const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
-  const [viewingSlot, setViewingSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
-  const [editingTimeSlot, setEditingTimeSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
+  const [activeSlot, setActiveSlot] = useState<KnockoutSlotKey | null>(null);
+  const [viewingSlot, setViewingSlot] = useState<KnockoutSlotKey | null>(null);
+  const [editingTimeSlot, setEditingTimeSlot] = useState<KnockoutSlotKey | null>(null);
   const [draftSlotTime, setDraftSlotTime] = useState('');
   const [draftSlotDate, setDraftSlotDate] = useState('');
   const [exportingKey, setExportingKey] = useState<string | null>(null);
@@ -222,8 +226,36 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     return null;
   };
 
+  const getLoser = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return b;
+    if (slotData.scoreB > slotData.scoreA) return a;
+    return null;
+  };
+
+  const thirdPlaceEnabled = knockout.enableThirdPlace !== false;
+  const thirdPlaceData = knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!;
+
   const sf1Winner = getWinner(knockout.sf1, sf1Resolved.a, sf1Resolved.b);
   const sf2Winner = getWinner(knockout.sf2, sf2Resolved.a, sf2Resolved.b);
+  const sf1Loser = getLoser(knockout.sf1, sf1Resolved.a, sf1Resolved.b);
+  const sf2Loser = getLoser(knockout.sf2, sf2Resolved.a, sf2Resolved.b);
+
+  const thirdPlaceResolved =
+    knockout.format === 'custom'
+      ? {
+          a: thirdPlaceData.customTeamAId
+            ? teamMap.get(thirdPlaceData.customTeamAId) ?? sf1Loser
+            : sf1Loser,
+          b: thirdPlaceData.customTeamBId
+            ? teamMap.get(thirdPlaceData.customTeamBId) ?? sf2Loser
+            : sf2Loser,
+        }
+      : { a: sf1Loser, b: sf2Loser };
+
+  const thirdPlaceWinner = thirdPlaceEnabled
+    ? getWinner(thirdPlaceData, thirdPlaceResolved.a, thirdPlaceResolved.b)
+    : null;
 
   const finalResolved =
     knockout.format === 'custom'
@@ -360,22 +392,34 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     };
   }, [champion, runnerUp, groups, teams, matches, teamMap, knockout, sf1Resolved, sf2Resolved, finalResolved, t]);
 
-  const activeData = activeSlot ? knockout[activeSlot] : null;
+  const activeData = activeSlot
+    ? activeSlot === 'thirdPlace'
+      ? thirdPlaceData
+      : knockout[activeSlot]
+    : null;
   const activeTeams =
     activeSlot === 'sf1'
       ? sf1Resolved
       : activeSlot === 'sf2'
       ? sf2Resolved
+      : activeSlot === 'thirdPlace'
+      ? thirdPlaceResolved
       : activeSlot === 'final'
       ? finalResolved
       : null;
 
-  const viewingData = viewingSlot ? knockout[viewingSlot] : null;
+  const viewingData = viewingSlot
+    ? viewingSlot === 'thirdPlace'
+      ? thirdPlaceData
+      : knockout[viewingSlot]
+    : null;
   const viewingTeams =
     viewingSlot === 'sf1'
       ? sf1Resolved
       : viewingSlot === 'sf2'
       ? sf2Resolved
+      : viewingSlot === 'thirdPlace'
+      ? thirdPlaceResolved
       : viewingSlot === 'final'
       ? finalResolved
       : null;
@@ -456,26 +500,45 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const handleDownloadFinalDay = async () => {
     setExportingKey('finalday');
     try {
+      const rows = [
+        ...(thirdPlaceEnabled
+          ? [
+              {
+                label: t('৩য় স্থান নির্ধারণী', '3rd Place Match'),
+                subLabel: thirdPlaceData.timeLabel,
+                teamA: thirdPlaceResolved.a,
+                teamB: thirdPlaceResolved.b,
+                fallbackA: t('সেমিফাইনাল ১ পরাজিত', 'SF1 Loser'),
+                fallbackB: t('সেমিফাইনাল ২ পরাজিত', 'SF2 Loser'),
+                scoreA: thirdPlaceData.scoreA,
+                scoreB: thirdPlaceData.scoreB,
+                sets: thirdPlaceData.sets,
+                completed: thirdPlaceData.completed,
+              },
+            ]
+          : []),
+        {
+          label: t('ফাইনাল', 'Final'),
+          subLabel: knockout.final.timeLabel,
+          teamA: finalResolved.a,
+          teamB: finalResolved.b,
+          fallbackA: t('সেমিফাইনাল ১ বিজয়ী', 'SF1 Winner'),
+          fallbackB: t('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner'),
+          scoreA: knockout.final.scoreA,
+          scoreB: knockout.final.scoreB,
+          sets: knockout.final.sets,
+          completed: knockout.final.completed,
+        },
+      ];
       const poster = await generateDayMatchesPoster(
         settings,
         {
           stageType: isEn ? 'Final' : 'ফাইনাল',
-          dayLabel: t('গ্র্যান্ড ফাইনাল', 'Grand Final'),
-          dateLabel: knockout.final.dateLabel || 'Final Day',
-          rows: [
-            {
-              label: t('ফাইনাল', 'Final'),
-              subLabel: knockout.final.timeLabel,
-              teamA: finalResolved.a,
-              teamB: finalResolved.b,
-              fallbackA: t('সেমিফাইনাল ১ বিজয়ী', 'SF1 Winner'),
-              fallbackB: t('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner'),
-              scoreA: knockout.final.scoreA,
-              scoreB: knockout.final.scoreB,
-              sets: knockout.final.sets,
-              completed: knockout.final.completed,
-            },
-          ],
+          dayLabel: thirdPlaceEnabled
+            ? t('৩য় স্থান ও গ্র্যান্ড ফাইনাল', '3rd Place & Grand Final')
+            : t('গ্র্যান্ড ফাইনাল', 'Grand Final'),
+          dateLabel: knockout.final.dateLabel || thirdPlaceData.dateLabel || 'Final Day',
+          rows,
         },
         lang
       );
@@ -486,7 +549,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   };
 
   const renderSlotCard = (
-    slot: 'sf1' | 'sf2' | 'final',
+    slot: KnockoutSlotKey,
     title: string,
     teamA: Team | null,
     teamB: Team | null,
@@ -494,7 +557,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     labelB: string,
     isFinal = false
   ) => {
-    const data = knockout[slot];
+    const isThirdPlace = slot === 'thirdPlace';
+    const data = isThirdPlace ? thirdPlaceData : knockout[slot];
     const aWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreA > data.scoreB;
     const bWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreB > data.scoreA;
     const isInProgress =
@@ -509,13 +573,22 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     return (
       <div
         className={`court-panel rounded-2xl p-5 space-y-4 ${
-          isFinal ? 'border-amber-300/45 bg-gradient-to-b from-purple-900/35 to-[#0B0714]' : ''
+          isFinal
+            ? 'border-amber-300/45 bg-gradient-to-b from-purple-900/35 to-[#0B0714]'
+            : isThirdPlace
+            ? 'border-orange-400/40 bg-gradient-to-b from-orange-950/35 to-[#0B0714]'
+            : ''
         }`}
       >
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-purple-500/20">
           <div>
-            <h3 className={`text-lg font-bold ${isFinal ? 'text-amber-200' : 'text-white'}`}>
-              {title}
+            <h3
+              className={`text-lg font-bold flex items-center gap-2 ${
+                isFinal ? 'text-amber-200' : isThirdPlace ? 'text-orange-200' : 'text-white'
+              }`}
+            >
+              {isThirdPlace && <Medal className="w-4 h-4 text-orange-300 shrink-0" />}
+              <span>{title}</span>
             </h3>
             <p className="text-xs text-purple-300/70 mt-0.5 flex flex-wrap items-center gap-1.5">
               <span>{tx(data.dateLabel) || t('তারিখ নির্ধারিত নয়', 'Date TBD')}</span>
@@ -537,6 +610,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                           ? isEn
                             ? 'Final'
                             : 'ফাইনাল'
+                          : isThirdPlace
+                          ? isEn
+                            ? '3rd Place'
+                            : '৩য় স্থান'
                           : isEn
                           ? 'Semifinal'
                           : 'সেমিফাইনাল',
@@ -916,7 +993,11 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isAdmin && (knockout.sf1.completed || knockout.sf2.completed || knockout.final.completed) && (
+          {isAdmin &&
+            (knockout.sf1.completed ||
+              knockout.sf2.completed ||
+              thirdPlaceData.completed ||
+              knockout.final.completed) && (
             <button
               type="button"
               onClick={onResetScores}
@@ -997,6 +1078,44 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   </span>
                 )}{' '}
                 · {t('রানার্স আপ:', 'Runner-up:')} {tx(runnerUp.captainName)} {t('ও', '&')} {tx(runnerUp.playerName)}
+              </p>
+            )}
+            {thirdPlaceEnabled && thirdPlaceWinner && (
+              <p className="text-xs sm:text-sm text-orange-200/90 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5">
+                <Medal className="w-3.5 h-3.5 text-orange-300 shrink-0" />
+                <span>{t('৩য় স্থান:', '3rd Place:')}</span>
+                <span className="font-semibold text-white">
+                  {onSelectPlayer ? (
+                    <>
+                      <PlayerNameLink
+                        name={thirdPlaceWinner.captainName}
+                        accountId={thirdPlaceWinner.captainAccountId}
+                        legacyPlayers={legacyPlayers}
+                        onSelectPlayer={onSelectPlayer}
+                        showIdTag={false}
+                      />{' '}
+                      {t('ও', '&')}{' '}
+                      <PlayerNameLink
+                        name={thirdPlaceWinner.playerName}
+                        accountId={thirdPlaceWinner.playerAccountId}
+                        legacyPlayers={legacyPlayers}
+                        onSelectPlayer={onSelectPlayer}
+                        showIdTag={false}
+                      />
+                    </>
+                  ) : (
+                    `${tx(thirdPlaceWinner.captainName)} ${t('ও', '&')} ${tx(thirdPlaceWinner.playerName)}`
+                  )}
+                </span>
+                {thirdPlaceData.scoreA !== null && thirdPlaceData.scoreB !== null && (
+                  <span className="font-mono-tabular text-orange-200/85">
+                    ({thirdPlaceData.scoreA} – {thirdPlaceData.scoreB}
+                    {formatSetsSummary(thirdPlaceData.sets)
+                      ? ` · ${formatSetsSummary(thirdPlaceData.sets)}`
+                      : ''}
+                    )
+                  </span>
+                )}
               </p>
             )}
             {autoSavedNotice && (
@@ -1191,37 +1310,68 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             <p className="text-xs text-purple-300/80">
               {isEn ? activeFormatMeta.descEn : activeFormatMeta.descBn}
             </p>
-            {onChangeMatchFormat && (
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[11px] text-purple-300/80">
-                  {t('ম্যাচ ফরম্যাট:', 'Match Format:')}
+                  {t('৩য় স্থান ম্যাচ:', '3rd Place:')}
                 </span>
                 <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25">
                   <button
                     type="button"
-                    onClick={() => onChangeMatchFormat('single')}
+                    onClick={() => onSetThirdPlaceEnabled(true)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                      currentMatchFormat === 'single'
-                        ? 'bg-purple-600 text-white'
+                      thirdPlaceEnabled
+                        ? 'bg-orange-600 text-white'
                         : 'text-purple-200/75 hover:text-white'
                     }`}
                   >
-                    {t('সিঙ্গেল', 'Single')}
+                    {t('চালু', 'ON')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onChangeMatchFormat('triple')}
+                    onClick={() => onSetThirdPlaceEnabled(false)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                      currentMatchFormat === 'triple'
-                        ? 'bg-amber-500 text-slate-950'
+                      !thirdPlaceEnabled
+                        ? 'bg-slate-600 text-white'
                         : 'text-purple-200/75 hover:text-white'
                     }`}
                   >
-                    {t('ট্রিপল (BO3)', 'Triple (BO3)')}
+                    {t('বন্ধ', 'OFF')}
                   </button>
                 </div>
               </div>
-            )}
+              {onChangeMatchFormat && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] text-purple-300/80">
+                    {t('ম্যাচ ফরম্যাট:', 'Match Format:')}
+                  </span>
+                  <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25">
+                    <button
+                      type="button"
+                      onClick={() => onChangeMatchFormat('single')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        currentMatchFormat === 'single'
+                          ? 'bg-purple-600 text-white'
+                          : 'text-purple-200/75 hover:text-white'
+                      }`}
+                    >
+                      {t('সিঙ্গেল', 'Single')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeMatchFormat('triple')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        currentMatchFormat === 'triple'
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'text-purple-200/75 hover:text-white'
+                      }`}
+                    >
+                      {t('ট্রিপল (BO3)', 'Triple (BO3)')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1293,7 +1443,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           )}
         </div>
 
-        <div>
+        <div className="space-y-6">
           {renderSlotCard(
             'final',
             t('গ্র্যান্ড ফাইনাল', 'Grand Final'),
@@ -1303,6 +1453,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             t('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner'),
             true
           )}
+          {thirdPlaceEnabled &&
+            renderSlotCard(
+              'thirdPlace',
+              t('৩য় স্থান নির্ধারণী ম্যাচ', '3rd Place Match'),
+              thirdPlaceResolved.a,
+              thirdPlaceResolved.b,
+              t('সেমিফাইনাল ১ পরাজিত', 'SF1 Loser'),
+              t('সেমিফাইনাল ২ পরাজিত', 'SF2 Loser')
+            )}
         </div>
       </div>
 
@@ -1315,15 +1474,25 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               ? isEn
                 ? 'Final'
                 : 'ফাইনাল'
+              : activeSlot === 'thirdPlace'
+              ? isEn
+                ? '3rd Place'
+                : '৩য় স্থান'
               : isEn
               ? 'Semifinal'
               : 'সেমিফাইনাল'
           }
           match={{
             id: activeSlot,
-            matchNumber: activeSlot === 'sf1' ? 1 : activeSlot === 'sf2' ? 2 : 3,
+            matchNumber:
+              activeSlot === 'sf1' ? 1 : activeSlot === 'sf2' ? 2 : activeSlot === 'thirdPlace' ? 3 : 4,
             groupId: 'knockout',
-            dayLabel: activeSlot === 'final' ? 'Grand Final' : `Semifinal ${activeSlot === 'sf1' ? '1' : '2'}`,
+            dayLabel:
+              activeSlot === 'final'
+                ? 'Grand Final'
+                : activeSlot === 'thirdPlace'
+                ? '3rd Place Match'
+                : `Semifinal ${activeSlot === 'sf1' ? '1' : '2'}`,
             dateLabel: activeData.dateLabel ?? 'TBD',
             timeLabel: activeData.timeLabel,
             teamAId: activeTeams.a.id,
@@ -1339,6 +1508,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           groupName={
             activeSlot === 'final'
               ? t('ফাইনাল', 'Final')
+              : activeSlot === 'thirdPlace'
+              ? t('৩য় স্থান নির্ধারণী', '3rd Place Match')
               : t(`সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`, `Semifinal ${activeSlot === 'sf1' ? '1' : '2'}`)
           }
           onSave={(_, sA, sB, deuce, sets, completed) =>
@@ -1359,16 +1530,25 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               ? isEn
                 ? 'Final'
                 : 'ফাইনাল'
+              : viewingSlot === 'thirdPlace'
+              ? isEn
+                ? '3rd Place'
+                : '৩য় স্থান'
               : isEn
               ? 'Semifinal'
               : 'সেমিফাইনাল'
           }
           match={{
             id: viewingSlot,
-            matchNumber: viewingSlot === 'sf1' ? 1 : viewingSlot === 'sf2' ? 2 : 3,
+            matchNumber:
+              viewingSlot === 'sf1' ? 1 : viewingSlot === 'sf2' ? 2 : viewingSlot === 'thirdPlace' ? 3 : 4,
             groupId: 'knockout',
             dayLabel:
-              viewingSlot === 'final' ? 'Grand Final' : `Semifinal ${viewingSlot === 'sf1' ? '1' : '2'}`,
+              viewingSlot === 'final'
+                ? 'Grand Final'
+                : viewingSlot === 'thirdPlace'
+                ? '3rd Place Match'
+                : `Semifinal ${viewingSlot === 'sf1' ? '1' : '2'}`,
             dateLabel: viewingData.dateLabel ?? 'TBD',
             timeLabel: viewingData.timeLabel,
             teamAId: viewingTeams.a.id,
@@ -1384,6 +1564,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           groupName={
             viewingSlot === 'final'
               ? t('গ্র্যান্ড ফাইনাল', 'Grand Final')
+              : viewingSlot === 'thirdPlace'
+              ? t('৩য় স্থান নির্ধারণী ম্যাচ', '3rd Place Match')
               : t(
                   `সেমিফাইনাল – ${viewingSlot === 'sf1' ? '১' : '২'}`,
                   `Semifinal ${viewingSlot === 'sf1' ? '1' : '2'}`

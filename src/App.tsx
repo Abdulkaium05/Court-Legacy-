@@ -50,7 +50,7 @@ import { useLegacyStore } from './hooks/useLegacyStore';
 import { useLocalTournamentStore } from './hooks/useLocalTournamentStore';
 import { usePlayerApprovals } from './hooks/usePlayerApprovals';
 import { useTournamentStore } from './hooks/useTournamentStore';
-import type { AppTab, GameSetScore } from './types';
+import type { AppTab, GameSetScore, KnockoutSlotKey } from './types';
 import type { LegacyPlayer } from './types/legacy';
 import type { GeneratedPoster } from './utils/exportImage';
 import { buildArchivedTournamentInput, getAutoArchiveId } from './utils/tournament';
@@ -251,7 +251,7 @@ export default function App() {
 
   const handleKnockoutSaveScore = useCallback(
     async (
-      slot: 'sf1' | 'sf2' | 'final',
+      slot: KnockoutSlotKey,
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
@@ -298,7 +298,7 @@ export default function App() {
   );
 
   const handleKnockoutClearScore = useCallback(
-    (slot: 'sf1' | 'sf2' | 'final') => {
+    (slot: KnockoutSlotKey) => {
       activeStore.clearKnockoutScore(slot);
       if (slot === 'final') setAutoSavedNotice(null);
     },
@@ -1124,6 +1124,7 @@ export default function App() {
                 autoSavedNotice={!isHostMode ? autoSavedNotice : null}
                 onSetFormat={activeStore.setKnockoutFormat}
                 onSetGroups={activeStore.setKnockoutGroups}
+                onSetThirdPlaceEnabled={activeStore.setThirdPlaceEnabled}
                 onUpdateSlot={activeStore.updateKnockoutMatch}
                 onSaveScore={handleKnockoutSaveScore}
                 onClearScore={handleKnockoutClearScore}

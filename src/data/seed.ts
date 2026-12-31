@@ -5,6 +5,7 @@ export function createDefaultKnockout(group1Id: string | null = 'grp_a', group2I
     format: 'champion_vs_champion',
     group1Id,
     group2Id,
+    enableThirdPlace: true,
     sf1: {
       scoreA: null,
       scoreB: null,
@@ -24,6 +25,16 @@ export function createDefaultKnockout(group1Id: string | null = 'grp_a', group2I
       customTeamBId: null,
       dateLabel: '31 December 2026',
       timeLabel: '7:40 PM',
+    },
+    thirdPlace: {
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      deuceRule: true,
+      customTeamAId: null,
+      customTeamBId: null,
+      dateLabel: '31 December 2026',
+      timeLabel: '8:05 PM',
     },
     final: {
       scoreA: null,
