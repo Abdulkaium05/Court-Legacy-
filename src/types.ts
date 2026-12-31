@@ -46,8 +46,10 @@ export interface Team {
   id: string;
   captainId: string;
   captainName: string;
+  captainAccountId?: string;
   playerId: string;
   playerName: string;
+  playerAccountId?: string;
   name: string; // e.g. "আব্দুল হাই ও রাফি"
   groupId: string | null;
   seedOrder: number;

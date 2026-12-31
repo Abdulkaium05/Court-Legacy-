@@ -1,16 +1,37 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, CalendarPlus, CheckCircle2, Coins, Download, Eye, Plus, Shuffle, Trash2 } from 'lucide-react';
+import {
+  Calendar,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  Clock,
+  Coins,
+  Download,
+  Eye,
+  IdCard,
+  Plus,
+  Shuffle,
+  Trash2,
+} from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Group, Match, MatchFormat, Team, TournamentSettings } from '../types';
+import type { LegacyPlayer } from '../types/legacy';
 import {
   generateDayMatchesPoster,
   generateScoreboardPoster,
   generateSingleMatchPoster,
   type GeneratedPoster,
 } from '../utils/exportImage';
-import { formatSetsSummary } from '../utils/tournament';
+import {
+  formatIsoToDateLabel,
+  formatSetsSummary,
+  getTodayIso,
+  getTomorrowIso,
+  parseDateLabelToIso,
+} from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { MatchDetailModal } from './MatchDetailModal';
+import { PlayerNameLink } from './PlayerNameLink';
 import { ScoreModal } from './ScoreModal';
 
 interface MatchesViewProps {
@@ -20,21 +41,31 @@ interface MatchesViewProps {
   teams: Team[];
   matches: Match[];
   defaultDeuceRule: boolean;
+  legacyPlayers?: LegacyPlayer[];
+  onSelectPlayer?: (player: LegacyPlayer) => void;
   onAddMatch: (input: Omit<Match, 'id' | 'matchNumber' | 'scoreA' | 'scoreB' | 'completed'>) => void;
+  onUpdateMatchMeta?: (
+    matchId: string,
+    patch: Partial<Pick<Match, 'dayLabel' | 'dateLabel' | 'timeLabel'>>
+  ) => void;
   onDeleteMatch: (matchId: string) => void;
   onSaveScore: (
     matchId: string,
     scoreA: number,
     scoreB: number,
     deuceRule: boolean,
-    sets?: GameSetScore[]
+    sets?: GameSetScore[],
+    completed?: boolean
   ) => void;
   onClearScore: (matchId: string) => void;
   onAutoSchedule: (matchesPerDay: number, startDateIso: string, replaceExisting: boolean) => void;
   onChangeMatchFormat?: (format: MatchFormat) => void;
   onOpenCoinToss?: () => void;
+  onOpenLinkIds?: () => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
+
+const TIME_PRESETS = ['7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM', '9:30 PM', '10:00 PM'];
 
 export const MatchesView: React.FC<MatchesViewProps> = ({
   isAdmin,
@@ -43,13 +74,17 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   teams,
   matches,
   defaultDeuceRule,
+  legacyPlayers = [],
+  onSelectPlayer,
   onAddMatch,
+  onUpdateMatchMeta,
   onDeleteMatch,
   onSaveScore,
   onClearScore,
   onAutoSchedule,
   onChangeMatchFormat,
   onOpenCoinToss,
+  onOpenLinkIds,
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
@@ -59,18 +94,24 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   const [showAutoForm, setShowAutoForm] = useState(false);
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [viewingMatchId, setViewingMatchId] = useState<string | null>(null);
+  const [editingMetaId, setEditingMetaId] = useState<string | null>(null);
+  const [draftTimeLabel, setDraftTimeLabel] = useState('');
+  const [draftDateIso, setDraftDateIso] = useState('');
   const [exportingKey, setExportingKey] = useState<string | null>(null);
+
+  const todayIso = useMemo(() => getTodayIso(), []);
+  const tomorrowIso = useMemo(() => getTomorrowIso(), []);
 
   const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.order - b.order), [groups]);
   const [mGroupId, setMGroupId] = useState<string>(sortedGroups[0]?.id ?? '');
   const [mTeamA, setMTeamA] = useState<string>('');
   const [mTeamB, setMTeamB] = useState<string>('');
   const [mDayLabel, setMDayLabel] = useState('Group Stage – Day 1');
-  const [mDateLabel, setMDateLabel] = useState('29 December 2026 (Tuesday)');
+  const [mDateIso, setMDateIso] = useState(() => getTodayIso());
   const [mTimeLabel, setMTimeLabel] = useState('');
 
   const [autoPerDay, setAutoPerDay] = useState(3);
-  const [autoStartDate, setAutoStartDate] = useState('2026-12-29');
+  const [autoStartDate, setAutoStartDate] = useState(() => getTodayIso());
   const [autoReplace, setAutoReplace] = useState(true);
   const currentMatchFormat: MatchFormat = settings.matchFormat === 'triple' ? 'triple' : 'single';
 
@@ -79,6 +120,27 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
   const effectiveGroupId = groupMap.has(mGroupId) ? mGroupId : sortedGroups[0]?.id ?? '';
   const teamsInSelectedGroup = teams.filter((t) => t.groupId === effectiveGroupId);
+
+  // Build lookup of known schedule dates -> primary dayLabel for automatic merging
+  const existingScheduleDays = useMemo(() => {
+    const map = new Map<string, { iso: string; dateLabel: string; dayLabel: string; count: number }>();
+    for (const m of matches) {
+      const iso = parseDateLabelToIso(m.dateLabel);
+      if (!iso) continue;
+      const existing = map.get(iso);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(iso, {
+          iso,
+          dateLabel: formatIsoToDateLabel(iso),
+          dayLabel: m.dayLabel,
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.iso.localeCompare(b.iso));
+  }, [matches]);
 
   const filteredMatches = useMemo(() => {
     return matches
@@ -91,24 +153,47 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
       .sort((a, b) => a.matchNumber - b.matchNumber);
   }, [matches, groupFilter, statusFilter]);
 
+  // Group strictly by normalized calendar date (ISO) so moving tomorrow's match to today merges them automatically!
   const dayBuckets = useMemo(() => {
-    const map = new Map<string, { key: string; dayLabel: string; dateLabel: string; items: Match[] }>();
+    const map = new Map<
+      string,
+      { key: string; iso: string; dayLabel: string; dateLabel: string; items: Match[] }
+    >();
     for (const m of filteredMatches) {
-      const key = `${m.dayLabel}|||${m.dateLabel}`;
+      const iso = parseDateLabelToIso(m.dateLabel);
+      const key = iso || m.dateLabel || m.dayLabel;
       const existing = map.get(key);
-      if (existing) existing.items.push(m);
-      else map.set(key, { key, dayLabel: m.dayLabel, dateLabel: m.dateLabel, items: [m] });
+      if (existing) {
+        existing.items.push(m);
+      } else {
+        map.set(key, {
+          key,
+          iso,
+          dayLabel: m.dayLabel,
+          dateLabel: iso ? formatIsoToDateLabel(iso) : m.dateLabel,
+          items: [m],
+        });
+      }
     }
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.iso && b.iso) return a.iso.localeCompare(b.iso);
+      if (a.iso) return -1;
+      if (b.iso) return 1;
+      return a.dateLabel.localeCompare(b.dateLabel);
+    });
   }, [filteredMatches]);
 
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!effectiveGroupId || !mTeamA || !mTeamB || mTeamA === mTeamB) return;
+    const matchedDay = mDateIso
+      ? existingScheduleDays.find((d) => d.iso === mDateIso)
+      : undefined;
+    const formattedDate = mDateIso ? formatIsoToDateLabel(mDateIso) : 'TBD';
     onAddMatch({
       groupId: effectiveGroupId,
-      dayLabel: mDayLabel.trim() || 'Group Stage',
-      dateLabel: mDateLabel.trim() || 'TBD',
+      dayLabel: matchedDay?.dayLabel || mDayLabel.trim() || 'Group Stage',
+      dateLabel: formattedDate,
       ...(mTimeLabel.trim() ? { timeLabel: mTimeLabel.trim() } : {}),
       teamAId: mTeamA,
       teamBId: mTeamB,
@@ -188,6 +273,16 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
             <Download className="w-4 h-4 text-purple-300" />
             {exportingKey === 'all' ? t('তৈরি হচ্ছে...', 'Exporting...') : t('স্কোরবোর্ড ছবি', 'Export PNG')}
           </button>
+          {isAdmin && onOpenLinkIds && teams.length > 0 && (
+            <button
+              type="button"
+              onClick={onOpenLinkIds}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/22 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-200 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+            >
+              <IdCard className="w-4 h-4 text-emerald-300" />
+              {t('আইডি রিপ্লেস', 'Link IDs')}
+            </button>
+          )}
           {isAdmin && (
             <>
               {onChangeMatchFormat && (
@@ -370,7 +465,54 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
               </select>
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>দিন / স্টেজ</span>
+              <span>{t('তারিখ (ক্যালেন্ডার)', 'Date (Calendar)')}</span>
+              <input
+                type="date"
+                required
+                value={mDateIso}
+                onChange={(e) => {
+                  const nextIso = e.target.value;
+                  setMDateIso(nextIso);
+                  const matched = existingScheduleDays.find((d) => d.iso === nextIso);
+                  if (matched) setMDayLabel(matched.dayLabel);
+                }}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-400 [color-scheme:dark]"
+              />
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMDateIso(todayIso);
+                    const matched = existingScheduleDays.find((d) => d.iso === todayIso);
+                    if (matched) setMDayLabel(matched.dayLabel);
+                  }}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer ${
+                    mDateIso === todayIso
+                      ? 'bg-emerald-600 border-emerald-400 text-white'
+                      : 'bg-[#0B0714] border-purple-500/25 text-purple-200 hover:bg-purple-500/15'
+                  }`}
+                >
+                  {t('আজ', 'Today')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMDateIso(tomorrowIso);
+                    const matched = existingScheduleDays.find((d) => d.iso === tomorrowIso);
+                    if (matched) setMDayLabel(matched.dayLabel);
+                  }}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-medium border cursor-pointer ${
+                    mDateIso === tomorrowIso
+                      ? 'bg-purple-600 border-purple-400 text-white'
+                      : 'bg-[#0B0714] border-purple-500/25 text-purple-200 hover:bg-purple-500/15'
+                  }`}
+                >
+                  {t('আগামীকাল', 'Tomorrow')}
+                </button>
+              </div>
+            </label>
+            <label className="space-y-1.5 text-xs text-purple-200">
+              <span>{t('দিন / স্টেজ', 'Day / Stage')}</span>
               <input
                 type="text"
                 value={mDayLabel}
@@ -380,17 +522,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
               />
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>তারিখ</span>
-              <input
-                type="text"
-                value={mDateLabel}
-                onChange={(e) => setMDateLabel(e.target.value)}
-                placeholder="29 December 2026 (Tuesday)"
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
-              />
-            </label>
-            <label className="space-y-1.5 text-xs text-purple-200">
-              <span>সময় (ঐচ্ছিক)</span>
+              <span>{t('সময় (ঐচ্ছিক)', 'Time (Optional)')}</span>
               <input
                 type="text"
                 value={mTimeLabel}
@@ -398,6 +530,22 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                 placeholder="7:30 PM"
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
               />
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {TIME_PRESETS.slice(0, 4).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setMTimeLabel(p)}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium border cursor-pointer ${
+                      mTimeLabel === p
+                        ? 'bg-purple-600 border-purple-400 text-white'
+                        : 'bg-[#0B0714] border-purple-500/25 text-purple-200/85'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
             </label>
           </div>
           <div className="flex justify-end gap-2">
@@ -485,9 +633,19 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
             <div key={bucket.key} className="court-panel rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-purple-500/20">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-white truncate">
+                  <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-white flex-wrap">
                     <Calendar className="w-4 h-4 text-purple-300 shrink-0" />
                     <span className="truncate">{bucket.dateLabel}</span>
+                    {bucket.iso === todayIso && (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/18 border border-emerald-400/45 text-[10px] font-bold text-emerald-300 shrink-0">
+                        {t('আজকের ম্যাচ', 'TODAY')}
+                      </span>
+                    )}
+                    {bucket.iso === tomorrowIso && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-[10px] font-bold text-amber-200 shrink-0">
+                        {t('আগামীকাল', 'TOMORROW')}
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-purple-300/75 mt-0.5">
                     {bucket.dayLabel} · {num(bucket.items.length)} {t('টি ম্যাচ', 'matches')}
@@ -538,7 +696,13 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                   const aWon = match.completed && (match.scoreA ?? 0) > (match.scoreB ?? 0);
                   const bWon = match.completed && (match.scoreB ?? 0) > (match.scoreA ?? 0);
                   const setsSummary = formatSetsSummary(match.sets);
-                  const isTripleMatch = Array.isArray(match.sets) && match.sets.length >= 2;
+                  const isTripleMatch = Array.isArray(match.sets) && match.sets.length >= 1;
+                  const isInProgress =
+                    !match.completed &&
+                    isTripleMatch &&
+                    match.scoreA !== null &&
+                    match.scoreB !== null;
+                  const isEditingMeta = editingMetaId === match.id;
                   const margin =
                     match.completed && match.scoreA !== null && match.scoreB !== null
                       ? isTripleMatch
@@ -570,60 +734,134 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                           )}
                         </button>
 
-                        <button
-                          type="button"
+                        <div
+                          role="button"
+                          tabIndex={0}
                           onClick={() =>
                             isAdmin ? setActiveMatchId(match.id) : setViewingMatchId(match.id)
                           }
-                          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left min-w-0 cursor-pointer"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              if (isAdmin) setActiveMatchId(match.id);
+                              else setViewingMatchId(match.id);
+                            }
+                          }}
+                          className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-3 text-left min-w-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded-lg"
                         >
-                          <div className="text-right min-w-0">
+                          <div className="text-right min-w-0 flex flex-col items-end">
                             <div
-                              className={`text-sm sm:text-base font-semibold truncate ${
+                              className={`text-sm sm:text-base font-semibold truncate max-w-full ${
                                 aWon ? 'text-emerald-300' : 'text-white'
                               }`}
                             >
-                              {teamA.captainName}
+                              {onSelectPlayer ? (
+                                <PlayerNameLink
+                                  name={teamA.captainName}
+                                  accountId={teamA.captainAccountId}
+                                  legacyPlayers={legacyPlayers}
+                                  onSelectPlayer={onSelectPlayer}
+                                  showIdTag={false}
+                                />
+                              ) : (
+                                teamA.captainName
+                              )}
                             </div>
-                            <div className="text-[11px] text-purple-300/65 truncate hidden sm:block">
-                              {teamA.playerName}
+                            <div className="text-[11px] text-purple-300/65 truncate hidden sm:block max-w-full">
+                              {onSelectPlayer ? (
+                                <PlayerNameLink
+                                  name={teamA.playerName}
+                                  accountId={teamA.playerAccountId}
+                                  legacyPlayers={legacyPlayers}
+                                  onSelectPlayer={onSelectPlayer}
+                                  showIdTag={false}
+                                />
+                              ) : (
+                                teamA.playerName
+                              )}
                             </div>
                           </div>
 
-                          {match.completed && match.scoreA !== null && match.scoreB !== null ? (
+                          {(match.completed || isInProgress) &&
+                          match.scoreA !== null &&
+                          match.scoreB !== null ? (
                             <div className="flex flex-col items-center px-1 shrink-0">
                               <span className="font-mono-tabular text-sm sm:text-base font-bold text-purple-100 whitespace-nowrap">
-                                <span className={aWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                                <span
+                                  className={
+                                    aWon
+                                      ? 'text-emerald-300'
+                                      : isInProgress && match.scoreA > match.scoreB
+                                      ? 'text-amber-300'
+                                      : 'text-purple-200/70'
+                                  }
+                                >
                                   {match.scoreA}
                                 </span>
                                 <span className="mx-1 text-purple-400">–</span>
-                                <span className={bWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                                <span
+                                  className={
+                                    bWon
+                                      ? 'text-emerald-300'
+                                      : isInProgress && match.scoreB > match.scoreA
+                                      ? 'text-amber-300'
+                                      : 'text-purple-200/70'
+                                  }
+                                >
                                   {match.scoreB}
                                 </span>
                               </span>
-                              <span className="font-mono-tabular text-[10px] text-purple-300/80 whitespace-nowrap">
-                                {setsSummary ? setsSummary : `${t('ব্যবধান', 'diff')} ${margin}`}
+                              <span
+                                className={`font-mono-tabular text-[10px] whitespace-nowrap ${
+                                  isInProgress ? 'text-amber-300 font-semibold' : 'text-purple-300/80'
+                                }`}
+                              >
+                                {isInProgress
+                                  ? `${t('চলমান', 'Live')} · ${setsSummary}`
+                                  : setsSummary
+                                  ? setsSummary
+                                  : `${t('ব্যবধান', 'diff')} ${margin}`}
                               </span>
                             </div>
                           ) : (
                             <VsShield size="sm" />
                           )}
 
-                          <div className="text-left min-w-0">
+                          <div className="text-left min-w-0 flex flex-col items-start">
                             <div
-                              className={`text-sm sm:text-base font-semibold truncate ${
+                              className={`text-sm sm:text-base font-semibold truncate max-w-full ${
                                 bWon ? 'text-emerald-300' : 'text-white'
                               }`}
                             >
-                              {teamB.captainName}
+                              {onSelectPlayer ? (
+                                <PlayerNameLink
+                                  name={teamB.captainName}
+                                  accountId={teamB.captainAccountId}
+                                  legacyPlayers={legacyPlayers}
+                                  onSelectPlayer={onSelectPlayer}
+                                  showIdTag={false}
+                                />
+                              ) : (
+                                teamB.captainName
+                              )}
                             </div>
-                            <div className="text-[11px] text-purple-300/65 truncate hidden sm:block">
-                              {teamB.playerName}
+                            <div className="text-[11px] text-purple-300/65 truncate hidden sm:block max-w-full">
+                              {onSelectPlayer ? (
+                                <PlayerNameLink
+                                  name={teamB.playerName}
+                                  accountId={teamB.playerAccountId}
+                                  legacyPlayers={legacyPlayers}
+                                  onSelectPlayer={onSelectPlayer}
+                                  showIdTag={false}
+                                />
+                              ) : (
+                                teamB.playerName
+                              )}
                             </div>
                           </div>
-                        </button>
+                        </div>
 
-                        {/* Action buttons: Download Match Image, Edit/Score, Delete */}
+                        {/* Action buttons: Download Match Image, Edit Time, Edit/Score, Delete */}
                         <div className="flex items-center gap-1 shrink-0">
                           {match.completed && match.scoreA !== null && match.scoreB !== null && (
                             <button
@@ -668,22 +906,49 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                           )}
                           {isAdmin && (
                             <>
+                              {onUpdateMatchMeta && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (isEditingMeta) {
+                                      setEditingMetaId(null);
+                                    } else {
+                                      setDraftTimeLabel(match.timeLabel ?? '');
+                                      setDraftDateIso(parseDateLabelToIso(match.dateLabel) || todayIso);
+                                      setEditingMetaId(match.id);
+                                    }
+                                  }}
+                                  aria-label={t('ম্যাচের সময় ও তারিখ পরিবর্তন করুন', 'Edit match date & time')}
+                                  title={t('তারিখ ও সময় এডিট', 'Edit Date & Time')}
+                                  className={`p-2 rounded-lg cursor-pointer min-h-[38px] min-w-[34px] flex items-center justify-center transition-colors ${
+                                    isEditingMeta
+                                      ? 'bg-purple-500 text-white'
+                                      : 'text-purple-300/75 hover:text-white hover:bg-purple-500/20'
+                                  }`}
+                                >
+                                  <Clock className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setActiveMatchId(match.id)}
                                 className={`px-2.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] transition-colors ${
                                   match.completed
                                     ? 'text-emerald-300 hover:bg-emerald-500/15 inline-flex items-center gap-1'
+                                    : isInProgress
+                                    ? 'border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
                                     : 'bg-purple-600 hover:bg-purple-500 text-white'
                                 }`}
                               >
                                 {match.completed ? (
                                   <>
                                     <CheckCircle2 className="w-3.5 h-3.5" />
-                                    <span className="hidden sm:inline">এডিট</span>
+                                    <span className="hidden sm:inline">{t('এডিট', 'Edit')}</span>
                                   </>
+                                ) : isInProgress ? (
+                                  t('পরের গেম', 'Next Game')
                                 ) : (
-                                  'স্কোর দিন'
+                                  t('স্কোর দিন', 'Score')
                                 )}
                               </button>
                               <button
@@ -699,10 +964,156 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                         </div>
                       </div>
 
-                      {match.timeLabel && (
-                        <div className="px-3 pb-2 text-[11px] text-purple-300/60 border-t border-purple-500/10 pt-1">
-                          সময়: {match.timeLabel}
+                      {isAdmin && isEditingMeta && onUpdateMatchMeta ? (
+                        <div className="px-3.5 pb-3 pt-2.5 border-t border-purple-500/20 bg-[#120B21] space-y-2.5">
+                          {/* Quick Move-to-Day buttons */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] text-purple-300/80 mr-0.5">
+                              {t('তারিখ পরিবর্তন:', 'Move to:')}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDraftDateIso(todayIso)}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer border transition-colors ${
+                                draftDateIso === todayIso
+                                  ? 'bg-emerald-600 border-emerald-400 text-white'
+                                  : 'bg-[#0B0714] border-emerald-500/35 text-emerald-200 hover:bg-emerald-500/15'
+                              }`}
+                            >
+                              {t('আজকে আনুন', 'Today')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDraftDateIso(tomorrowIso)}
+                              className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer border transition-colors ${
+                                draftDateIso === tomorrowIso
+                                  ? 'bg-purple-600 border-purple-400 text-white'
+                                  : 'bg-[#0B0714] border-purple-500/25 text-purple-200 hover:bg-purple-500/15'
+                              }`}
+                            >
+                              {t('আগামীকাল', 'Tomorrow')}
+                            </button>
+                            {existingScheduleDays
+                              .filter((d) => d.iso !== todayIso && d.iso !== tomorrowIso)
+                              .slice(0, 4)
+                              .map((d) => (
+                                <button
+                                  key={d.iso}
+                                  type="button"
+                                  onClick={() => setDraftDateIso(d.iso)}
+                                  className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer border transition-colors ${
+                                    draftDateIso === d.iso
+                                      ? 'bg-purple-600 border-purple-400 text-white'
+                                      : 'bg-[#0B0714] border-purple-500/25 text-purple-200 hover:bg-purple-500/15'
+                                  }`}
+                                >
+                                  {d.dayLabel.replace(/^Group Stage\s*[–-]\s*/i, '')}
+                                </button>
+                              ))}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] text-purple-300/80 mr-0.5">
+                              {t('সময়:', 'Presets:')}
+                            </span>
+                            {TIME_PRESETS.map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setDraftTimeLabel(preset)}
+                                className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer border transition-colors ${
+                                  draftTimeLabel === preset
+                                    ? 'bg-purple-600 border-purple-400 text-white'
+                                    : 'bg-[#0B0714] border-purple-500/25 text-purple-200 hover:bg-purple-500/15'
+                                }`}
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label className="space-y-1 text-[10px] text-purple-300/80">
+                              <span className="inline-flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                {t('ক্যালেন্ডার থেকে তারিখ নির্বাচন', 'Pick Date')}
+                              </span>
+                              <input
+                                type="date"
+                                value={draftDateIso}
+                                onChange={(e) => setDraftDateIso(e.target.value)}
+                                aria-label={t('ম্যাচের তারিখ', 'Match Date')}
+                                className="w-full rounded-lg bg-[#0B0714] border border-purple-500/35 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-300 [color-scheme:dark]"
+                              />
+                            </label>
+                            <label className="space-y-1 text-[10px] text-purple-300/80">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {t('ম্যাচের সময়', 'Match Time')}
+                              </span>
+                              <input
+                                type="text"
+                                value={draftTimeLabel}
+                                onChange={(e) => setDraftTimeLabel(e.target.value)}
+                                placeholder={t('যেমন: 9:00 PM', 'e.g. 9:00 PM')}
+                                aria-label={t('ম্যাচের সময়', 'Match Time')}
+                                className="w-full rounded-lg bg-[#0B0714] border border-purple-500/35 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-300"
+                              />
+                            </label>
+                          </div>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMetaId(null)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs text-purple-200 hover:bg-purple-500/15 cursor-pointer"
+                            >
+                              {t('বাতিল', 'Cancel')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const targetDateIso = draftDateIso.trim();
+                                const formattedDate = targetDateIso
+                                  ? formatIsoToDateLabel(targetDateIso)
+                                  : undefined;
+                                // Auto-merge dayLabel if moved to an existing match date
+                                const matchedExisting = targetDateIso
+                                  ? existingScheduleDays.find((d) => d.iso === targetDateIso)
+                                  : undefined;
+                                onUpdateMatchMeta(match.id, {
+                                  timeLabel: draftTimeLabel.trim(),
+                                  ...(formattedDate ? { dateLabel: formattedDate } : {}),
+                                  ...(matchedExisting ? { dayLabel: matchedExisting.dayLabel } : {}),
+                                });
+                                setEditingMetaId(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              {t('তারিখ ও সময় সেভ', 'Save Schedule')}
+                            </button>
+                          </div>
                         </div>
+                      ) : (
+                        match.timeLabel && (
+                          <div className="px-3 pb-2 text-[11px] text-purple-300/70 border-t border-purple-500/10 pt-1 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-purple-300/70" />
+                              {t('সময়:', 'Time:')} {match.timeLabel}
+                            </span>
+                            {isAdmin && onUpdateMatchMeta && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDraftTimeLabel(match.timeLabel ?? '');
+                                  setDraftDateIso(parseDateLabelToIso(match.dateLabel) || todayIso);
+                                  setEditingMetaId(match.id);
+                                }}
+                                className="text-[11px] text-purple-300 hover:text-white underline cursor-pointer"
+                              >
+                                {t('পরিবর্তন', 'Change')}
+                              </button>
+                            )}
+                          </div>
+                        )
                       )}
                     </div>
                   );

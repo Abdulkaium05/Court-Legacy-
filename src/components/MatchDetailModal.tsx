@@ -38,7 +38,8 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   }, [onClose]);
 
   const isCompleted = match.completed && match.scoreA !== null && match.scoreB !== null;
-  const sets = Array.isArray(match.sets) && match.sets.length >= 2 ? match.sets : null;
+  const sets = Array.isArray(match.sets) && match.sets.length >= 1 ? match.sets : null;
+  const isInProgress = !isCompleted && Boolean(sets && sets.length > 0 && match.scoreA !== null && match.scoreB !== null);
   const isTriple = Boolean(sets) || (!isCompleted && settings.matchFormat === 'triple');
 
   const scoreA = match.scoreA ?? 0;
@@ -166,19 +167,43 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
               </div>
             </div>
 
-            {isCompleted ? (
+            {isCompleted || isInProgress ? (
               <div className="flex flex-col items-center px-1 shrink-0">
                 <div className="font-mono-tabular text-2xl sm:text-3xl font-extrabold text-white whitespace-nowrap">
-                  <span className={aWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                  <span
+                    className={
+                      aWon
+                        ? 'text-emerald-300'
+                        : isInProgress && scoreA > scoreB
+                        ? 'text-amber-300'
+                        : 'text-purple-200/70'
+                    }
+                  >
                     {num(scoreA)}
                   </span>
                   <span className="mx-1.5 text-purple-400">–</span>
-                  <span className={bWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                  <span
+                    className={
+                      bWon
+                        ? 'text-emerald-300'
+                        : isInProgress && scoreB > scoreA
+                        ? 'text-amber-300'
+                        : 'text-purple-200/70'
+                    }
+                  >
                     {num(scoreB)}
                   </span>
                 </div>
-                <span className="text-[10px] uppercase tracking-wider text-purple-300/75 mt-0.5">
-                  {sets ? t('সেট জয়', 'Sets Won') : t('চূড়ান্ত স্কোর', 'Final Score')}
+                <span
+                  className={`text-[10px] uppercase tracking-wider mt-0.5 ${
+                    isInProgress ? 'text-amber-300 font-semibold' : 'text-purple-300/75'
+                  }`}
+                >
+                  {isInProgress
+                    ? t('চলমান · সেট', 'In Progress')
+                    : sets
+                    ? t('সেট জয়', 'Sets Won')
+                    : t('চূড়ান্ত স্কোর', 'Final Score')}
                 </span>
               </div>
             ) : (
@@ -383,6 +408,52 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                 </div>
               </div>
             </>
+          ) : isInProgress && sets ? (
+            <div className="space-y-3">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-4 py-3 text-xs text-amber-200">
+                {t(
+                  'ম্যাচটি চলমান রয়েছে। এখন পর্যন্ত সম্পন্ন হওয়া গেমগুলোর স্কোর নিচে দেওয়া হলো:',
+                  'Match is currently in progress. Completed games so far:'
+                )}
+              </div>
+              <div className="space-y-2">
+                {sets.map((g, idx) => {
+                  const gAWon = g.a > g.b;
+                  const gBWon = g.b > g.a;
+                  const gMargin = Math.abs(g.a - g.b);
+                  const gWinnerName = gAWon ? teamA.captainName : teamB.captainName;
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-[#0B0714] border border-purple-500/25 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">
+                          {t(`গেম ${num(idx + 1)}`, `Game ${idx + 1}`)}
+                        </div>
+                        <div className="text-[11px] text-purple-300/75 truncate mt-0.5">
+                          {gWinnerName} {t('জয়ী', 'won')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="font-mono-tabular text-base font-bold text-white">
+                          <span className={gAWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                            {num(g.a)}
+                          </span>
+                          <span className="mx-1.5 text-purple-400">–</span>
+                          <span className={gBWon ? 'text-emerald-300' : 'text-purple-200/70'}>
+                            {num(g.b)}
+                          </span>
+                        </div>
+                        <div className="font-mono-tabular text-xs font-bold text-emerald-300 min-w-[68px] text-right">
+                          {t('ব্যবধান', 'diff')} +{num(gMargin)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <div className="rounded-xl bg-[#0B0714] border border-purple-500/25 p-4 text-center space-y-1.5">
               <div className="text-sm font-semibold text-purple-100">

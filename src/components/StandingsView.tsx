@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Crown, Download, Trophy } from 'lucide-react';
+import { ArrowRight, Crown, Download, IdCard, Trophy } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
+import type { LegacyPlayer } from '../types/legacy';
 import {
   generatePointsTablePoster,
   generateSingleGroupPoster,
   type GeneratedPoster,
 } from '../utils/exportImage';
 import { computeGroupStandings } from '../utils/tournament';
+import { PlayerNameLink } from './PlayerNameLink';
 
 interface StandingsViewProps {
   isAdmin: boolean;
@@ -15,6 +17,9 @@ interface StandingsViewProps {
   groups: Group[];
   teams: Team[];
   matches: Match[];
+  legacyPlayers?: LegacyPlayer[];
+  onSelectPlayer?: (player: LegacyPlayer) => void;
+  onOpenLinkIds?: () => void;
   onNavigateToMatches: () => void;
   onNavigateToKnockout: () => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
@@ -26,6 +31,9 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
   groups,
   teams,
   matches,
+  legacyPlayers = [],
+  onSelectPlayer,
+  onOpenLinkIds,
   onNavigateToMatches,
   onNavigateToKnockout,
   onPreviewPoster,
@@ -79,6 +87,16 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isAdmin && onOpenLinkIds && teams.length > 0 && (
+            <button
+              type="button"
+              onClick={onOpenLinkIds}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/22 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-200 whitespace-nowrap cursor-pointer min-h-[40px]"
+            >
+              <IdCard className="w-4 h-4" />
+              {t('আইডি রিপ্লেস', 'Replace IDs')}
+            </button>
+          )}
           <button
             type="button"
             disabled={exportingId === 'all' || groupTables.length === 0}
@@ -174,12 +192,33 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
                                 {isLeader && (
                                   <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                                 )}
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex flex-wrap items-center gap-x-1.5">
                                   <span className="text-sm font-semibold text-white">
-                                    {row.team.captainName}
+                                    {onSelectPlayer ? (
+                                      <PlayerNameLink
+                                        name={row.team.captainName}
+                                        accountId={row.team.captainAccountId}
+                                        legacyPlayers={legacyPlayers}
+                                        onSelectPlayer={onSelectPlayer}
+                                        showIdTag={false}
+                                      />
+                                    ) : (
+                                      row.team.captainName
+                                    )}
                                   </span>
-                                  <span className="text-xs text-purple-300/65 ml-1.5">
-                                    & {row.team.playerName}
+                                  <span className="text-xs text-purple-300/65 inline-flex items-center gap-1">
+                                    &amp;{' '}
+                                    {onSelectPlayer ? (
+                                      <PlayerNameLink
+                                        name={row.team.playerName}
+                                        accountId={row.team.playerAccountId}
+                                        legacyPlayers={legacyPlayers}
+                                        onSelectPlayer={onSelectPlayer}
+                                        showIdTag={false}
+                                      />
+                                    ) : (
+                                      row.team.playerName
+                                    )}
                                   </span>
                                 </div>
                               </div>

@@ -320,11 +320,18 @@ export function useTournamentStore(isAdmin: boolean) {
     [updateState]
   );
 
-  // Full manual edit for an existing team
+  // Full manual edit + account linking for an existing team
   const updateTeamFull = useCallback(
     (
       teamId: string,
-      patch: { captainName?: string; playerName?: string; name?: string; groupId?: string | null }
+      patch: {
+        captainName?: string;
+        playerName?: string;
+        captainAccountId?: string | null;
+        playerAccountId?: string | null;
+        name?: string;
+        groupId?: string | null;
+      }
     ) => {
       updateState((prev) => ({
         ...prev,
@@ -339,13 +346,18 @@ export function useTournamentStore(isAdmin: boolean) {
               : t.name === `${t.captainName} ও ${t.playerName}`
               ? autoName
               : t.name;
-          return {
+          const next: Team = {
             ...t,
             captainName,
             playerName,
             name,
             groupId: patch.groupId !== undefined ? patch.groupId : t.groupId,
           };
+          if (patch.captainAccountId === null) delete next.captainAccountId;
+          else if (patch.captainAccountId !== undefined) next.captainAccountId = patch.captainAccountId;
+          if (patch.playerAccountId === null) delete next.playerAccountId;
+          else if (patch.playerAccountId !== undefined) next.playerAccountId = patch.playerAccountId;
+          return stripUndefined(next);
         }),
       }));
     },
@@ -371,20 +383,26 @@ export function useTournamentStore(isAdmin: boolean) {
         ...prev,
         teams: prev.teams.map((t) => {
           if (t.id === teamAId) {
-            return {
+            const next: Team = {
               ...t,
               playerId: b.playerId,
               playerName: b.playerName,
               name: `${t.captainName} ও ${b.playerName}`,
             };
+            if (b.playerAccountId) next.playerAccountId = b.playerAccountId;
+            else delete next.playerAccountId;
+            return next;
           }
           if (t.id === teamBId) {
-            return {
+            const next: Team = {
               ...t,
               playerId: a.playerId,
               playerName: a.playerName,
               name: `${t.captainName} ও ${a.playerName}`,
             };
+            if (a.playerAccountId) next.playerAccountId = a.playerAccountId;
+            else delete next.playerAccountId;
+            return next;
           }
           return t;
         }),
@@ -491,7 +509,8 @@ export function useTournamentStore(isAdmin: boolean) {
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
-      sets?: GameSetScore[]
+      sets?: GameSetScore[],
+      completed = true
     ) => {
       updateState((prev) => ({
         ...prev,
@@ -502,10 +521,10 @@ export function useTournamentStore(isAdmin: boolean) {
             scoreA,
             scoreB,
             deuceRule,
-            completed: true,
+            completed,
             updatedAt: Date.now(),
           };
-          if (Array.isArray(sets) && sets.length >= 2) {
+          if (Array.isArray(sets) && sets.length >= 1) {
             next.sets = sets.map((s) => ({ a: s.a, b: s.b }));
           } else {
             delete next.sets;
@@ -619,7 +638,8 @@ export function useTournamentStore(isAdmin: boolean) {
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
-      sets?: GameSetScore[]
+      sets?: GameSetScore[],
+      completed = true
     ) => {
       updateState((prev) => {
         const updatedSlot: KnockoutMatch = {
@@ -627,9 +647,9 @@ export function useTournamentStore(isAdmin: boolean) {
           scoreA,
           scoreB,
           deuceRule,
-          completed: true,
+          completed,
         };
-        if (Array.isArray(sets) && sets.length >= 2) {
+        if (Array.isArray(sets) && sets.length >= 1) {
           updatedSlot.sets = sets.map((s) => ({ a: s.a, b: s.b }));
         } else {
           delete updatedSlot.sets;
@@ -638,8 +658,8 @@ export function useTournamentStore(isAdmin: boolean) {
           ...prev.knockout,
           [slot]: updatedSlot,
         };
-        // If a Semifinal result changes in an automatic format, clear Final score
-        if ((slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
+        // Only clear Final if Semifinal result is completed and changes in automatic format
+        if (completed && (slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
           nextKnockout.final = resetKoSlot(prev.knockout.final);
         }
         return {

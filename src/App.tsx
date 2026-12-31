@@ -33,8 +33,10 @@ import { IntroSplash } from './components/IntroSplash';
 import { KnockoutView } from './components/KnockoutView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LegacyHomeView } from './components/LegacyHomeView';
+import { LinkPlayerIdsModal, type TeamAccountLinkUpdate } from './components/LinkPlayerIdsModal';
 import { MatchesView } from './components/MatchesView';
 import { MoreMenuDrawer, type AppMode, type AppTheme } from './components/MoreMenuDrawer';
+import { PlayerQuickProfileModal } from './components/PlayerQuickProfileModal';
 import { PlayersPageView } from './components/PlayersPageView';
 import { PosterView } from './components/PosterView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
@@ -47,18 +49,15 @@ import { useLegacyStore } from './hooks/useLegacyStore';
 import { useLocalTournamentStore } from './hooks/useLocalTournamentStore';
 import { usePlayerApprovals } from './hooks/usePlayerApprovals';
 import { useTournamentStore } from './hooks/useTournamentStore';
-import type { AppTab, KnockoutMatch, Team } from './types';
+import type { AppTab, GameSetScore } from './types';
+import type { LegacyPlayer } from './types/legacy';
 import type { GeneratedPoster } from './utils/exportImage';
-import {
-  computeAllTeamStandings,
-  computeGroupStandings,
-  formatSetsSummary,
-} from './utils/tournament';
+import { buildArchivedTournamentInput, getAutoArchiveId } from './utils/tournament';
 
 const THEME_STORAGE_KEY = 'court_legacy_theme_v1';
 const VIEWER_MODE_KEY = 'court_legacy_viewer_mode';
 
-const VALID_THEMES: AppTheme[] = ['dark', 'sky', 'emerald', 'sunset', 'crimson', 'ocean'];
+const VALID_THEMES: AppTheme[] = ['dark', 'sky', 'emerald', 'sunset', 'crimson', 'ocean', 'admin'];
 
 const TOURNAMENT_NAV_ITEMS: Array<{
   id: AppTab;
@@ -106,6 +105,9 @@ export default function App() {
     }
   });
   const [previewPoster, setPreviewPoster] = useState<GeneratedPoster | null>(null);
+  const [selectedQuickPlayer, setSelectedQuickPlayer] = useState<LegacyPlayer | null>(null);
+  const [showLinkIdsModal, setShowLinkIdsModal] = useState(false);
+  const [autoSavedNotice, setAutoSavedNotice] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [theme, setTheme] = useState<AppTheme>(() => {
@@ -166,6 +168,17 @@ export default function App() {
 
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
 
+  const autoAdminThemeAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!auth.authReady) return;
+    if (isAdmin && !autoAdminThemeAppliedRef.current) {
+      autoAdminThemeAppliedRef.current = true;
+      setTheme('admin');
+    } else if (!isAdmin) {
+      autoAdminThemeAppliedRef.current = false;
+    }
+  }, [auth.authReady, isAdmin]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -203,123 +216,11 @@ export default function App() {
   );
 
   const handleArchiveLiveTournament = useCallback(async (): Promise<string> => {
-    const allStandings = computeAllTeamStandings(state.groups, state.teams, state.matches);
-    const sortedGroups = [...state.groups].sort((a, b) => a.order - b.order);
-    const teamMap = new Map(state.teams.map((t) => [t.id, t]));
-
-    const g1 =
-      sortedGroups.find((g) => g.id === state.knockout.group1Id) ?? sortedGroups[0] ?? null;
-    const g2 =
-      sortedGroups.find((g) => g.id === state.knockout.group2Id && g.id !== g1?.id) ??
-      sortedGroups.find((g) => g.id !== g1?.id) ??
-      null;
-
-    const g1Standings = g1 ? computeGroupStandings(g1, state.teams, state.matches) : [];
-    const g2Standings = g2 ? computeGroupStandings(g2, state.teams, state.matches) : [];
-
-    const g1Champ = g1Standings[0]?.team ?? null;
-    const g1Runner = g1Standings[1]?.team ?? null;
-    const g2Champ = g2Standings[0]?.team ?? null;
-    const g2Runner = g2Standings[1]?.team ?? null;
-
-    const resolveSf = (slot: 'sf1' | 'sf2'): { a: Team | null; b: Team | null } => {
-      const data = state.knockout[slot];
-      if (state.knockout.format === 'custom') {
-        return {
-          a: data.customTeamAId ? teamMap.get(data.customTeamAId) ?? null : null,
-          b: data.customTeamBId ? teamMap.get(data.customTeamBId) ?? null : null,
-        };
-      }
-      if (state.knockout.format === 'cross') {
-        return slot === 'sf1'
-          ? { a: g1Champ, b: g2Runner }
-          : { a: g2Champ, b: g1Runner };
-      }
-      return slot === 'sf1'
-        ? { a: g1Champ, b: g2Champ }
-        : { a: g1Runner, b: g2Runner };
-    };
-
-    const getWinner = (
-      slotData: KnockoutMatch,
-      a: Team | null,
-      b: Team | null
-    ): Team | null => {
-      if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) {
-        return null;
-      }
-      if (slotData.scoreA > slotData.scoreB) return a;
-      if (slotData.scoreB > slotData.scoreA) return b;
-      return null;
-    };
-
-    const sf1Res = resolveSf('sf1');
-    const sf2Res = resolveSf('sf2');
-    const sf1Winner = getWinner(state.knockout.sf1, sf1Res.a, sf1Res.b);
-    const sf2Winner = getWinner(state.knockout.sf2, sf2Res.a, sf2Res.b);
-
-    const finalA =
-      state.knockout.format === 'custom' && state.knockout.final.customTeamAId
-        ? teamMap.get(state.knockout.final.customTeamAId) ?? sf1Winner
-        : sf1Winner;
-    const finalB =
-      state.knockout.format === 'custom' && state.knockout.final.customTeamBId
-        ? teamMap.get(state.knockout.final.customTeamBId) ?? sf2Winner
-        : sf2Winner;
-
-    let champion = allStandings[0]?.team.name ?? 'অনির্ধারিত';
-    let runnerUp = allStandings[1]?.team.name ?? 'অনির্ধারিত';
-    let finalScore = 'গ্রুপ টেবিল অনুযায়ী';
-
-    if (
-      state.knockout.final.completed &&
-      state.knockout.final.scoreA !== null &&
-      state.knockout.final.scoreB !== null
-    ) {
-      const winner = getWinner(state.knockout.final, finalA, finalB);
-      const loser = winner && finalA && winner.id === finalA.id ? finalB : finalA;
-      if (winner) champion = winner.name;
-      if (loser) runnerUp = loser.name;
-      const setsText = formatSetsSummary(state.knockout.final.sets);
-      finalScore = setsText
-        ? `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB} (${setsText})`
-        : `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB}`;
-    }
-
-    const participantSet = new Set<string>();
-    state.teams.forEach((t) => {
-      if (t.captainName.trim()) participantSet.add(t.captainName.trim());
-      if (t.playerName.trim()) participantSet.add(t.playerName.trim());
-    });
-
-    const year = new Date().getFullYear();
-    const res = await legacyStore.addTournament({
-      name: `${state.settings.title} (সিজন ${legacy.club.currentSeason})`,
-      year,
-      season: legacy.club.currentSeason,
-      dateRange: new Date().toLocaleDateString('bn-BD', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-      champion,
-      runnerUp,
-      finalScore,
-      participants: Array.from(participantSet),
-      notes: state.settings.subtitle,
-      imageKey: 'trophy',
-      imageUrl: '',
-      table: allStandings.map((row) => ({
-        rank: row.rank,
-        teamName: row.team.name,
-        groupName: row.groupName,
-        played: row.played,
-        won: row.won,
-        lost: row.lost,
-        pointDiff: row.pointDiff,
-        matchPoints: row.matchPoints,
-      })),
-    });
+    const input = buildArchivedTournamentInput(state, legacy.club.currentSeason);
+    const res = await legacyStore.upsertTournament(
+      getAutoArchiveId(state, legacy.club.currentSeason),
+      input
+    );
 
     return res.ok
       ? 'চলমান টুর্নামেন্টের স্ন্যাপশট সফলভাবে হিস্টরিতে ও Firebase-এ সংরক্ষিত হয়েছে!'
@@ -331,6 +232,96 @@ export default function App() {
   const activeStore = isHostMode ? localStore : store;
   const activeState = activeStore.state;
   const canEditTournament = isHostMode ? true : isAdmin;
+
+  const handleKnockoutSaveScore = useCallback(
+    async (
+      slot: 'sf1' | 'sf2' | 'final',
+      scoreA: number,
+      scoreB: number,
+      deuceRule: boolean,
+      sets?: GameSetScore[],
+      completed = true
+    ) => {
+      activeStore.saveKnockoutScore(slot, scoreA, scoreB, deuceRule, sets, completed);
+
+      // Automatically archive completed tournament into Firestore History when Live Grand Final finishes
+      if (!isHostMode && isAdmin && slot === 'final' && completed) {
+        const nextFinal = {
+          ...activeState.knockout.final,
+          scoreA,
+          scoreB,
+          deuceRule,
+          completed: true,
+        };
+        if (sets && sets.length > 0) {
+          nextFinal.sets = sets;
+        } else {
+          delete nextFinal.sets;
+        }
+        const nextState = {
+          ...activeState,
+          knockout: {
+            ...activeState.knockout,
+            final: nextFinal,
+          },
+        };
+        const archiveId = getAutoArchiveId(nextState, legacy.club.currentSeason);
+        const input = buildArchivedTournamentInput(nextState, legacy.club.currentSeason);
+        const res = await legacyStore.upsertTournament(archiveId, input);
+        if (res.ok) {
+          setAutoSavedNotice(
+            t(
+              'ফাইনাল সম্পন্ন হয়েছে — টুর্নামেন্ট অটোমেটিকলি হিস্টরিতে সেভ হয়েছে!',
+              'Grand Final complete — automatically saved to Tournament History!'
+            )
+          );
+        }
+      }
+    },
+    [activeStore, activeState, isHostMode, isAdmin, legacy.club.currentSeason, legacyStore, t]
+  );
+
+  const handleKnockoutClearScore = useCallback(
+    (slot: 'sf1' | 'sf2' | 'final') => {
+      activeStore.clearKnockoutScore(slot);
+      if (slot === 'final') setAutoSavedNotice(null);
+    },
+    [activeStore]
+  );
+
+  const handleApplyPlayerIdLinks = useCallback(
+    async (updates: TeamAccountLinkUpdate[]) => {
+      if (updates.length === 0) return;
+      const updateMap = new Map(updates.map((u) => [u.teamId, u]));
+      for (const u of updates) {
+        activeStore.updateTeamFull(u.teamId, {
+          captainAccountId: u.captainAccountId,
+          playerAccountId: u.playerAccountId,
+          ...(u.captainName ? { captainName: u.captainName } : {}),
+          ...(u.playerName ? { playerName: u.playerName } : {}),
+        });
+      }
+
+      if (!isHostMode && isAdmin && activeState.knockout.final.completed) {
+        const updatedTeams = activeState.teams.map((tm) => {
+          const u = updateMap.get(tm.id);
+          if (!u) return tm;
+          return {
+            ...tm,
+            captainName: u.captainName ?? tm.captainName,
+            playerName: u.playerName ?? tm.playerName,
+            captainAccountId: u.captainAccountId ?? undefined,
+            playerAccountId: u.playerAccountId ?? undefined,
+          };
+        });
+        const nextState = { ...activeState, teams: updatedTeams };
+        const archiveId = getAutoArchiveId(nextState, legacy.club.currentSeason);
+        const input = buildArchivedTournamentInput(nextState, legacy.club.currentSeason);
+        await legacyStore.upsertTournament(archiveId, input);
+      }
+    },
+    [activeStore, activeState, isHostMode, isAdmin, legacy.club.currentSeason, legacyStore]
+  );
 
   const activeCompletedMatches = useMemo(
     () => activeState.matches.filter((m) => m.completed).length,
@@ -530,21 +521,21 @@ export default function App() {
               title={isAdmin ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account') : user ? t('খেলোয়াড় অ্যাকাউন্ট', 'Player Account') : t('সাইন-ইন', 'Sign In')}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 sm:px-3 h-10 cursor-pointer transition-colors ${
                 isAdmin
-                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  ? 'border-cyan-400/55 bg-[#061611] text-emerald-200 hover:bg-emerald-950 shadow-[0_0_16px_-6px_rgba(34,211,238,0.6)]'
                   : isApprovedPlayer
                   ? 'border-purple-400/45 bg-purple-500/20 text-purple-100'
                   : 'border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 text-purple-100'
               }`}
             >
               {isAdmin ? (
-                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <ShieldCheck className="w-4 h-4 shrink-0 text-cyan-300" />
               ) : user ? (
                 <UserCheck className="w-4 h-4 shrink-0" />
               ) : (
                 <LogIn className="w-4 h-4 shrink-0" />
               )}
-              <span className="hidden lg:inline text-xs font-medium whitespace-nowrap">
-                {isAdmin ? t('অ্যাডমিন', 'Admin') : user ? userLabel || t('প্রোফাইল', 'Profile') : t('সাইন-ইন', 'Sign In')}
+              <span className={`hidden lg:inline text-xs whitespace-nowrap ${isAdmin ? 'font-mono-tabular font-bold tracking-wide text-emerald-200' : 'font-medium'}`}>
+                {isAdmin ? t('ADMIN_CONSOLE', 'ADMIN') : user ? userLabel || t('প্রোফাইল', 'Profile') : t('সাইন-ইন', 'Sign In')}
               </span>
             </button>
 
@@ -602,6 +593,10 @@ export default function App() {
           <HistoryPageView
             tournaments={legacy.tournaments}
             currentSeason={legacy.club.currentSeason}
+            legacyPlayers={legacy.players}
+            isAdmin={isAdmin}
+            onSelectPlayer={setSelectedQuickPlayer}
+            onUpdateTournament={legacyStore.updateTournament}
           />
         )}
 
@@ -986,6 +981,9 @@ export default function App() {
                 teams={activeState.teams}
                 groups={activeState.groups}
                 hasCompletedMatches={hasCompletedMatches}
+                legacyPlayers={legacy.players}
+                onSelectPlayer={setSelectedQuickPlayer}
+                onOpenLinkIds={() => setShowLinkIdsModal(true)}
                 onAddCaptain={activeStore.addCaptain}
                 onAddCaptainsBulk={activeStore.addCaptainsBulk}
                 onRemoveCaptain={activeStore.removeCaptain}
@@ -1026,7 +1024,11 @@ export default function App() {
                 teams={activeState.teams}
                 matches={activeState.matches}
                 defaultDeuceRule={activeState.settings.defaultDeuceRule}
+                legacyPlayers={legacy.players}
+                onSelectPlayer={setSelectedQuickPlayer}
+                onOpenLinkIds={() => setShowLinkIdsModal(true)}
                 onAddMatch={activeStore.addMatch}
+                onUpdateMatchMeta={activeStore.updateMatchMeta}
                 onDeleteMatch={activeStore.deleteMatch}
                 onSaveScore={activeStore.saveMatchScore}
                 onClearScore={activeStore.clearMatchScore}
@@ -1055,6 +1057,9 @@ export default function App() {
                 groups={activeState.groups}
                 teams={activeState.teams}
                 matches={activeState.matches}
+                legacyPlayers={legacy.players}
+                onSelectPlayer={setSelectedQuickPlayer}
+                onOpenLinkIds={() => setShowLinkIdsModal(true)}
                 onNavigateToMatches={() => setActiveTab('matches')}
                 onNavigateToKnockout={() => setActiveTab('knockout')}
                 onPreviewPoster={setPreviewPoster}
@@ -1069,12 +1074,19 @@ export default function App() {
                 teams={activeState.teams}
                 matches={activeState.matches}
                 knockout={activeState.knockout}
+                legacyPlayers={legacy.players}
+                onSelectPlayer={setSelectedQuickPlayer}
+                onOpenLinkIds={() => setShowLinkIdsModal(true)}
+                autoSavedNotice={!isHostMode ? autoSavedNotice : null}
                 onSetFormat={activeStore.setKnockoutFormat}
                 onSetGroups={activeStore.setKnockoutGroups}
                 onUpdateSlot={activeStore.updateKnockoutMatch}
-                onSaveScore={activeStore.saveKnockoutScore}
-                onClearScore={activeStore.clearKnockoutScore}
-                onResetScores={activeStore.resetKnockoutScores}
+                onSaveScore={handleKnockoutSaveScore}
+                onClearScore={handleKnockoutClearScore}
+                onResetScores={() => {
+                  activeStore.resetKnockoutScores();
+                  setAutoSavedNotice(null);
+                }}
                 onChangeMatchFormat={(matchFormat) => activeStore.updateSettings({ matchFormat })}
                 onPreviewPoster={setPreviewPoster}
               />
@@ -1086,6 +1098,8 @@ export default function App() {
                 groups={activeState.groups}
                 teams={activeState.teams}
                 matches={activeState.matches}
+                legacyPlayers={legacy.players}
+                onSelectPlayer={setSelectedQuickPlayer}
                 onPreviewPoster={setPreviewPoster}
               />
             )}
@@ -1186,6 +1200,25 @@ export default function App() {
       {/* Universal PNG Image Preview & Download Modal */}
       {previewPoster && (
         <ImagePreviewModal poster={previewPoster} onClose={() => setPreviewPoster(null)} />
+      )}
+
+      {/* Signed-in Player Quick Profile & ID Modal */}
+      {selectedQuickPlayer && (
+        <PlayerQuickProfileModal
+          player={selectedQuickPlayer}
+          onClose={() => setSelectedQuickPlayer(null)}
+        />
+      )}
+
+      {/* Link Tournament Participants to Signed-in Player IDs */}
+      {showLinkIdsModal && canEditTournament && (
+        <LinkPlayerIdsModal
+          teams={activeState.teams}
+          legacyPlayers={legacy.players}
+          tournamentEnded={activeState.knockout.final.completed}
+          onApplyLinks={handleApplyPlayerIdLinks}
+          onClose={() => setShowLinkIdsModal(false)}
+        />
       )}
 
       {/* Settings & Offline Backup Modal (Admin in Live mode, Everyone in Offline Host mode) */}

@@ -256,7 +256,14 @@ export function useLocalTournamentStore() {
   const updateTeamFull = useCallback(
     (
       teamId: string,
-      patch: { captainName?: string; playerName?: string; name?: string; groupId?: string | null }
+      patch: {
+        captainName?: string;
+        playerName?: string;
+        captainAccountId?: string | null;
+        playerAccountId?: string | null;
+        name?: string;
+        groupId?: string | null;
+      }
     ) => {
       updateState((prev) => ({
         ...prev,
@@ -273,13 +280,18 @@ export function useLocalTournamentStore() {
               : t.name === `${t.captainName} ও ${t.playerName}`
               ? autoName
               : t.name;
-          return {
+          const next: Team = {
             ...t,
             captainName,
             playerName,
             name,
             groupId: patch.groupId !== undefined ? patch.groupId : t.groupId,
           };
+          if (patch.captainAccountId === null) delete next.captainAccountId;
+          else if (patch.captainAccountId !== undefined) next.captainAccountId = patch.captainAccountId;
+          if (patch.playerAccountId === null) delete next.playerAccountId;
+          else if (patch.playerAccountId !== undefined) next.playerAccountId = patch.playerAccountId;
+          return next;
         }),
       }));
     },
@@ -309,20 +321,26 @@ export function useLocalTournamentStore() {
           ...prev,
           teams: prev.teams.map((t) => {
             if (t.id === teamAId) {
-              return {
+              const next: Team = {
                 ...t,
                 playerId: b.playerId,
                 playerName: b.playerName,
                 name: `${t.captainName} ও ${b.playerName}`,
               };
+              if (b.playerAccountId) next.playerAccountId = b.playerAccountId;
+              else delete next.playerAccountId;
+              return next;
             }
             if (t.id === teamBId) {
-              return {
+              const next: Team = {
                 ...t,
                 playerId: a.playerId,
                 playerName: a.playerName,
                 name: `${t.captainName} ও ${a.playerName}`,
               };
+              if (a.playerAccountId) next.playerAccountId = a.playerAccountId;
+              else delete next.playerAccountId;
+              return next;
             }
             return t;
           }),
@@ -412,6 +430,24 @@ export function useLocalTournamentStore() {
     [updateState]
   );
 
+  const updateMatchMeta = useCallback(
+    (
+      matchId: string,
+      patch: Partial<Pick<Match, 'dayLabel' | 'dateLabel' | 'timeLabel' | 'groupId' | 'teamAId' | 'teamBId'>>
+    ) => {
+      updateState((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) => {
+          if (m.id !== matchId) return m;
+          const next = { ...m, ...patch };
+          if (next.timeLabel === '') delete next.timeLabel;
+          return next;
+        }),
+      }));
+    },
+    [updateState]
+  );
+
   const deleteMatch = useCallback(
     (matchId: string) => {
       updateState((prev) => {
@@ -430,7 +466,8 @@ export function useLocalTournamentStore() {
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
-      sets?: GameSetScore[]
+      sets?: GameSetScore[],
+      completed = true
     ) => {
       updateState((prev) => ({
         ...prev,
@@ -441,10 +478,10 @@ export function useLocalTournamentStore() {
             scoreA,
             scoreB,
             deuceRule,
-            completed: true,
+            completed,
             updatedAt: Date.now(),
           };
-          if (Array.isArray(sets) && sets.length >= 2) {
+          if (Array.isArray(sets) && sets.length >= 1) {
             next.sets = sets.map((s) => ({ a: s.a, b: s.b }));
           } else {
             delete next.sets;
@@ -572,7 +609,8 @@ export function useLocalTournamentStore() {
       scoreA: number,
       scoreB: number,
       deuceRule: boolean,
-      sets?: GameSetScore[]
+      sets?: GameSetScore[],
+      completed = true
     ) => {
       updateState((prev) => {
         const updatedSlot: KnockoutMatch = {
@@ -580,9 +618,9 @@ export function useLocalTournamentStore() {
           scoreA,
           scoreB,
           deuceRule,
-          completed: true,
+          completed,
         };
-        if (Array.isArray(sets) && sets.length >= 2) {
+        if (Array.isArray(sets) && sets.length >= 1) {
           updatedSlot.sets = sets.map((s) => ({ a: s.a, b: s.b }));
         } else {
           delete updatedSlot.sets;
@@ -591,7 +629,7 @@ export function useLocalTournamentStore() {
           ...prev.knockout,
           [slot]: updatedSlot,
         };
-        if ((slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
+        if (completed && (slot === 'sf1' || slot === 'sf2') && prev.knockout.format !== 'custom') {
           nextKnockout.final = resetKoSlot(prev.knockout.final);
         }
         return {
@@ -699,6 +737,7 @@ export function useLocalTournamentStore() {
     deleteGroup,
     autoBalanceGroups,
     addMatch,
+    updateMatchMeta,
     deleteMatch,
     saveMatchScore,
     clearMatchScore,

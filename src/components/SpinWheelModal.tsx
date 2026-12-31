@@ -86,6 +86,16 @@ const THEME_WHEEL_PALETTES: Record<
     halo: 'radial-gradient(circle,rgba(6,182,212,0.45) 0%,rgba(2,132,199,0.14) 58%,transparent 72%)',
     titleDropShadow: 'drop-shadow(0 4px 16px rgba(6,182,212,0.55))',
   },
+  admin: {
+    slices: ['#065F46', '#061410', '#0E7490', '#041E17', '#10B981', '#08262C'],
+    confetti: ['#10B981', '#22D3EE', '#6EE7B7', '#A5F3FC', '#FFFFFF', '#34D399'],
+    rimBg: '#030A08',
+    rimStroke: '#34D399',
+    sliceStroke: 'rgba(110,231,183,0.30)',
+    pointerStroke: '#064E3B',
+    halo: 'radial-gradient(circle,rgba(16,185,129,0.44) 0%,rgba(34,211,238,0.16) 58%,transparent 72%)',
+    titleDropShadow: 'drop-shadow(0 4px 16px rgba(16,185,129,0.58))',
+  },
 };
 
 export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
@@ -104,7 +114,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   const activeTheme = useMemo<AppTheme>(() => {
     if (typeof document === 'undefined') return 'dark';
     const val = document.documentElement.getAttribute('data-theme');
-    return val === 'sky' || val === 'emerald' || val === 'sunset' || val === 'crimson' || val === 'ocean'
+    return val === 'sky' || val === 'emerald' || val === 'sunset' || val === 'crimson' || val === 'ocean' || val === 'admin'
       ? val
       : 'dark';
   }, []);

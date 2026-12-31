@@ -505,6 +505,50 @@ export function useLegacyStore(isAdmin: boolean) {
     [isAdmin, legacy.tournaments]
   );
 
+  const upsertTournament = useCallback(
+    async (
+      id: string,
+      input: Omit<ArchivedTournament, 'id'>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      const payload = {
+        name: input.name.trim().slice(0, 200),
+        year: Math.max(1900, Math.min(2100, Math.round(input.year || new Date().getFullYear()))),
+        season: Math.max(1, Math.min(200, Math.round(input.season || 1))),
+        dateRange: input.dateRange.trim().slice(0, 160),
+        champion: input.champion.trim().slice(0, 200),
+        runnerUp: input.runnerUp.trim().slice(0, 200),
+        finalScore: input.finalScore.trim().slice(0, 80),
+        participants: input.participants.slice(0, 100),
+        notes: input.notes.trim().slice(0, 2000),
+        imageKey: input.imageKey,
+        imageUrl: sanitizeImageUrl(input.imageUrl),
+        table: input.table.slice(0, 100),
+      };
+      setLegacy((prev) => {
+        const exists = prev.tournaments.some((t) => t.id === id);
+        return {
+          ...prev,
+          tournaments: exists
+            ? prev.tournaments.map((t) => (t.id === id ? { id, ...payload } : t))
+            : [{ id, ...payload }, ...prev.tournaments],
+        };
+      });
+      try {
+        await setDoc(doc(db, 'tournamentsHistory', id), {
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return { ok: true };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `tournamentsHistory/${id}`);
+        return { ok: false, error: 'টুর্নামেন্ট অটো-আর্কাইভ করা যায়নি।' };
+      }
+    },
+    [isAdmin]
+  );
+
   const deleteTournament = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
       if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
@@ -631,6 +675,7 @@ export function useLegacyStore(isAdmin: boolean) {
     deleteMemory,
     addTournament,
     updateTournament,
+    upsertTournament,
     deleteTournament,
     publishSeedToFirebase,
     resetLegacyMock,

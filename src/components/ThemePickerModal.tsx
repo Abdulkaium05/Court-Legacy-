@@ -67,6 +67,8 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
                 type="button"
                 onClick={() => onSelectTheme(opt.id)}
                 className={`group relative rounded-2xl border p-3.5 text-left cursor-pointer transition-all ${
+                  opt.id === 'admin' ? 'sm:col-span-2' : ''
+                } ${
                   active
                     ? 'border-purple-400 ring-2 ring-purple-500/35 bg-purple-500/10'
                     : 'border-purple-500/25 bg-[#0B0714] hover:border-purple-400/60'
@@ -74,10 +76,17 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
               >
                 {/* Live Mini Preview Card */}
                 <div
-                  className="rounded-xl p-3 mb-3 border overflow-hidden"
+                  className={`rounded-xl p-3 mb-3 border overflow-hidden ${
+                    opt.id === 'admin' ? 'admin-console-surface' : ''
+                  }`}
                   style={{
                     backgroundColor: bg,
-                    borderColor: opt.mode === 'light' ? 'rgba(2,132,199,0.22)' : 'rgba(255,255,255,0.1)',
+                    borderColor:
+                      opt.id === 'admin'
+                        ? 'rgba(16,185,129,0.4)'
+                        : opt.mode === 'light'
+                        ? 'rgba(2,132,199,0.22)'
+                        : 'rgba(255,255,255,0.1)',
                   }}
                 >
                   <div className="flex items-center justify-between mb-2">

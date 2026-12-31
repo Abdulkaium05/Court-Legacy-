@@ -27,19 +27,32 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
 }) => {
   const { lang, t, num } = useLanguage();
   const [eraFilter, setEraFilter] = useState<'all' | 'active' | 'future'>('all');
+  const [seasonSort, setSeasonSort] = useState<'rarest' | 'chronological'>('rarest');
   const [badgeCategory, setBadgeCategory] = useState<'all' | BadgeCategory>('all');
   const [selectedEmblem, setSelectedEmblem] = useState<SeasonEmblem | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadgeDef | null>(null);
 
   const filteredEmblems = useMemo(() => {
-    if (eraFilter === 'active') return SEASON_EMBLEMS.filter((e) => e.era !== 'future');
-    if (eraFilter === 'future') return SEASON_EMBLEMS.filter((e) => e.era === 'future');
-    return SEASON_EMBLEMS;
-  }, [eraFilter]);
+    const base =
+      eraFilter === 'active'
+        ? SEASON_EMBLEMS.filter((e) => e.era !== 'future')
+        : eraFilter === 'future'
+        ? SEASON_EMBLEMS.filter((e) => e.era === 'future')
+        : SEASON_EMBLEMS;
+    if (seasonSort === 'rarest') {
+      return [...base].sort((a, b) => a.rarityRank - b.rarityRank);
+    }
+    return [...base].sort((a, b) => a.season - b.season);
+  }, [eraFilter, seasonSort]);
 
   const filteredBadges = useMemo(() => {
-    if (badgeCategory === 'all') return ACHIEVEMENT_BADGES;
-    return ACHIEVEMENT_BADGES.filter((b) => b.category === badgeCategory);
+    const base =
+      badgeCategory === 'all'
+        ? ACHIEVEMENT_BADGES
+        : ACHIEVEMENT_BADGES.filter((b) => b.category === badgeCategory);
+    return [...base].sort(
+      (a, b) => TIER_META[b.tier].rank - TIER_META[a.tier].rank || b.prestigeScore - a.prestigeScore
+    );
   }, [badgeCategory]);
 
   const playersBySeason = useMemo(() => {
@@ -123,25 +136,62 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
-            {([
-              ['all', t('সব (২০১৮–২০৩৩)', 'All (2018–2033)')],
-              ['active', t('অর্জিত ও চলমান', 'Earned & Active')],
-              ['future', t('আগামী (২০২৭–২০৩৩)', 'Upcoming (2027–2033)')],
-            ] as const).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setEraFilter(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  eraFilter === key
-                    ? 'bg-purple-600 text-white'
-                    : 'text-purple-200/75 hover:text-white'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
+              {([
+                ['rarest', t('সবচেয়ে বিরল আগে', 'Rarest First')],
+                ['chronological', t('২০১৮ → ২০৩৩', '2018 → 2033')],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSeasonSort(key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    seasonSort === key
+                      ? 'bg-amber-500 text-slate-950 font-semibold'
+                      : 'text-purple-200/75 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
+              {([
+                ['all', t('সব (২০১৮–২০৩৩)', 'All (2018–2033)')],
+                ['active', t('অর্জিত ও চলমান', 'Earned & Active')],
+                ['future', t('আগামী (২০২৭–২০৩৩)', 'Upcoming (2027–2033)')],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setEraFilter(key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    eraFilter === key
+                      ? 'bg-purple-600 text-white'
+                      : 'text-purple-200/75 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Rarity Tier Context Callout */}
+        <div className="rounded-2xl border border-amber-400/30 bg-[#100B1B] px-4 py-3 text-xs text-purple-200/85 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span className="font-bold text-amber-300">
+              {t('ঐতিহাসিক বিরলতা ক্রম:', 'Club Rarity Hierarchy:')}
+            </span>{' '}
+            <span>
+              {t(
+                '#১ সিজন ১ (২০১৮) — অপ্রতিদ্বন্দ্বী প্রতিষ্ঠাকালীন ব্যাচ · #২–৩ সিজন ৩–৪ (২০২০ ও ২০২১) — খেলোয়াড় সংকটের কঠিন সময়ে কোর্ট টিকিয়ে রাখার বিরলতম অর্জন।',
+                '#1 Season 1 (2018) Unobtainable Founding Vault · #2–3 Seasons 3–4 (2020–2021) Drought-Era Survivor Relics — strictly rarer than 2019 & 2022–2033.'
+              )}
+            </span>
           </div>
         </div>
 
@@ -155,7 +205,13 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
             return (
               <div
                 key={emblem.season}
-                className="court-panel rounded-2xl p-3.5 space-y-3 hover:border-purple-400/50 transition-colors"
+                className={`court-panel rounded-2xl p-3.5 space-y-2.5 hover:border-purple-400/50 transition-colors ${
+                  emblem.rarityRank === 1
+                    ? 'border-amber-400/50'
+                    : emblem.rarityRank <= 3
+                    ? 'border-teal-400/40'
+                    : ''
+                }`}
               >
                 <SeasonEmblemBar
                   emblem={emblem}
@@ -163,6 +219,9 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
                   showSubtitle
                   onClick={() => setSelectedEmblem(emblem)}
                 />
+                <p className="text-[11px] text-purple-200/75 px-1 line-clamp-1">
+                  {lang === 'en' ? emblem.rarityNoteEn : emblem.rarityNoteBn}
+                </p>
                 <div className="flex items-center justify-between gap-2 px-1 text-xs text-purple-200/80">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold" style={{ color: tierInfo.accent }}>
@@ -304,6 +363,14 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
               const earners = playersBySeason.get(selectedEmblem.season) ?? [];
               return (
                 <>
+                  <div className="rounded-xl border border-purple-500/20 bg-[#0B0714] px-4 py-3 text-xs text-purple-200/90 flex items-center justify-between gap-3">
+                    <span>
+                      {lang === 'en' ? selectedEmblem.rarityNoteEn : selectedEmblem.rarityNoteBn}
+                    </span>
+                    <span className="font-mono-tabular font-bold text-amber-300 shrink-0">
+                      #{num(selectedEmblem.rarityRank)} / {num(SEASON_EMBLEMS.length)}
+                    </span>
+                  </div>
                   {yearTours.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">

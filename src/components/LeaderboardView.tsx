@@ -2,14 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { Award, Crown, Download, Medal, Trophy } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
+import type { LegacyPlayer } from '../types/legacy';
 import { generateLeaderboardPoster, type GeneratedPoster } from '../utils/exportImage';
 import { computeAllTeamStandings, computePlayerLeaderboard } from '../utils/tournament';
+import { PlayerNameLink } from './PlayerNameLink';
 
 interface LeaderboardViewProps {
   settings: TournamentSettings;
   groups: Group[];
   teams: Team[];
   matches: Match[];
+  legacyPlayers?: LegacyPlayer[];
+  onSelectPlayer?: (player: LegacyPlayer) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
 
@@ -21,12 +25,16 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   groups,
   teams,
   matches,
+  legacyPlayers = [],
+  onSelectPlayer,
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
   const [filter, setFilter] = useState<LeaderboardFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('points');
   const [exporting, setExporting] = useState(false);
+
+  const teamMap = useMemo(() => new Map(teams.map((tm) => [tm.id, tm])), [teams]);
 
   const playerRows = useMemo(
     () => computePlayerLeaderboard(groups, teams, matches),
@@ -200,7 +208,24 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     )}
                     <span>#{num(idx + 1)}</span>
                   </div>
-                  <div className="text-base font-bold text-white truncate mt-1">{name}</div>
+                  <div className="text-base font-bold text-white truncate mt-1">
+                    {onSelectPlayer ? (
+                      <PlayerNameLink
+                        name={name}
+                        accountId={
+                          'team' in item
+                            ? item.team.captainAccountId
+                            : item.role === 'captain'
+                            ? teamMap.get(item.teamId)?.captainAccountId
+                            : teamMap.get(item.teamId)?.playerAccountId
+                        }
+                        legacyPlayers={legacyPlayers}
+                        onSelectPlayer={onSelectPlayer}
+                      />
+                    ) : (
+                      name
+                    )}
+                  </div>
                   <div className="text-xs text-purple-300/75 truncate">{sub}</div>
                 </div>
                 <div className="text-right font-mono-tabular shrink-0">
@@ -251,9 +276,32 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           {row.rank}
                         </td>
                         <td className="py-3 px-3 text-sm font-semibold text-white">
-                          {row.team.captainName}{' '}
-                          <span className="text-xs font-normal text-purple-300/65">
-                            & {row.team.playerName}
+                          <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                            {onSelectPlayer ? (
+                              <PlayerNameLink
+                                name={row.team.captainName}
+                                accountId={row.team.captainAccountId}
+                                legacyPlayers={legacyPlayers}
+                                onSelectPlayer={onSelectPlayer}
+                                showIdTag={false}
+                              />
+                            ) : (
+                              row.team.captainName
+                            )}
+                            <span className="text-xs font-normal text-purple-300/65 inline-flex items-center gap-1">
+                              &amp;{' '}
+                              {onSelectPlayer ? (
+                                <PlayerNameLink
+                                  name={row.team.playerName}
+                                  accountId={row.team.playerAccountId}
+                                  legacyPlayers={legacyPlayers}
+                                  onSelectPlayer={onSelectPlayer}
+                                  showIdTag={false}
+                                />
+                              ) : (
+                                row.team.playerName
+                              )}
+                            </span>
                           </span>
                         </td>
                         <td className="py-3 px-3 text-xs text-purple-300/80">{row.groupName}</td>
@@ -278,13 +326,28 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         </td>
                       </tr>
                     ))
-                  : sortedPlayers.map((row) => (
+                  : sortedPlayers.map((row) => {
+                      const rowTeam = teamMap.get(row.teamId);
+                      const rowAcctId =
+                        row.role === 'captain' ? rowTeam?.captainAccountId : rowTeam?.playerAccountId;
+                      return (
                       <tr key={row.id} className="hover:bg-purple-500/8 transition-colors">
                         <td className="py-3 pl-4 sm:pl-5 pr-2 font-mono-tabular text-sm font-bold text-purple-200">
                           {row.rank}
                         </td>
                         <td className="py-3 px-3">
-                          <span className="text-sm font-semibold text-white">{row.name}</span>
+                          <span className="text-sm font-semibold text-white">
+                            {onSelectPlayer ? (
+                              <PlayerNameLink
+                                name={row.name}
+                                accountId={rowAcctId}
+                                legacyPlayers={legacyPlayers}
+                                onSelectPlayer={onSelectPlayer}
+                              />
+                            ) : (
+                              row.name
+                            )}
+                          </span>
                           <span className="text-xs text-purple-300/65 ml-1.5">
                             · {row.partnerName}
                           </span>
@@ -310,7 +373,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           {row.winRate}%
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
               </tbody>
             </table>
           </div>

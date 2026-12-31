@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Crown, Download, Eye, RotateCcw, Trophy } from 'lucide-react';
+import { Check, Clock, Crown, Download, Eye, IdCard, RotateCcw, Trophy } from 'lucide-react';
 import type {
   GameSetScore,
   Group,
@@ -11,6 +11,7 @@ import type {
   Team,
   TournamentSettings,
 } from '../types';
+import type { LegacyPlayer } from '../types/legacy';
 import {
   generateChampionJourneyPoster,
   generateDayMatchesPoster,
@@ -20,9 +21,18 @@ import {
   type GeneratedPoster,
 } from '../utils/exportImage';
 import { useLanguage } from '../context/LanguageContext';
-import { computeGroupStandings, formatSetsSummary, toBanglaNum } from '../utils/tournament';
+import {
+  computeGroupStandings,
+  formatIsoToDateLabel,
+  formatSetsSummary,
+  getTodayIso,
+  getTomorrowIso,
+  parseDateLabelToIso,
+  toBanglaNum,
+} from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { MatchDetailModal } from './MatchDetailModal';
+import { PlayerNameLink } from './PlayerNameLink';
 import { ScoreModal } from './ScoreModal';
 
 interface KnockoutViewProps {
@@ -32,6 +42,10 @@ interface KnockoutViewProps {
   teams: Team[];
   matches: Match[];
   knockout: KnockoutState;
+  legacyPlayers?: LegacyPlayer[];
+  onSelectPlayer?: (player: LegacyPlayer) => void;
+  onOpenLinkIds?: () => void;
+  autoSavedNotice?: string | null;
   onSetFormat: (format: KnockoutFormat) => void;
   onSetGroups: (group1Id: string, group2Id: string) => void;
   onUpdateSlot: (slot: 'sf1' | 'sf2' | 'final', patch: Partial<KnockoutMatch>) => void;
@@ -40,7 +54,8 @@ interface KnockoutViewProps {
     scoreA: number,
     scoreB: number,
     deuceRule: boolean,
-    sets?: GameSetScore[]
+    sets?: GameSetScore[],
+    completed?: boolean
   ) => void;
   onClearScore: (slot: 'sf1' | 'sf2' | 'final') => void;
   onResetScores: () => void;
@@ -73,6 +88,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   teams,
   matches,
   knockout,
+  legacyPlayers = [],
+  onSelectPlayer,
+  onOpenLinkIds,
+  autoSavedNotice,
   onSetFormat,
   onSetGroups,
   onUpdateSlot,
@@ -85,6 +104,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const { t, num } = useLanguage();
   const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
   const [viewingSlot, setViewingSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
+  const [editingTimeSlot, setEditingTimeSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
+  const [draftSlotTime, setDraftSlotTime] = useState('');
+  const [draftSlotDate, setDraftSlotDate] = useState('');
   const [exportingKey, setExportingKey] = useState<string | null>(null);
   const currentMatchFormat: MatchFormat = settings.matchFormat === 'triple' ? 'triple' : 'single';
 
@@ -448,6 +470,13 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     const data = knockout[slot];
     const aWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreA > data.scoreB;
     const bWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreB > data.scoreA;
+    const isInProgress =
+      !data.completed &&
+      Array.isArray(data.sets) &&
+      data.sets.length >= 1 &&
+      data.scoreA !== null &&
+      data.scoreB !== null;
+    const isEditingTime = editingTimeSlot === slot;
     const ready = Boolean(teamA && teamB);
 
     return (
@@ -461,9 +490,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             <h3 className={`text-lg font-bold ${isFinal ? 'text-amber-200' : 'text-white'}`}>
               {title}
             </h3>
-            <p className="text-xs text-purple-300/70 mt-0.5">
-              {data.dateLabel || 'তারিখ নির্ধারিত নয়'}
-              {data.timeLabel ? ` · ${data.timeLabel}` : ''}
+            <p className="text-xs text-purple-300/70 mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span>{data.dateLabel || t('তারিখ নির্ধারিত নয়', 'Date TBD')}</span>
+              {data.timeLabel && <span>· {data.timeLabel}</span>}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -509,17 +538,128 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               </button>
             )}
             {isAdmin && (
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() => setActiveSlot(slot)}
-                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold text-white whitespace-nowrap cursor-pointer min-h-[38px]"
-              >
-                {data.completed ? 'স্কোর এডিট' : 'স্কোর দিন'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isEditingTime) {
+                      setEditingTimeSlot(null);
+                    } else {
+                      setDraftSlotTime(data.timeLabel ?? '');
+                      setDraftSlotDate(parseDateLabelToIso(data.dateLabel ?? '') || getTodayIso());
+                      setEditingTimeSlot(slot);
+                    }
+                  }}
+                  aria-label={t(`${title} সময় এডিট করুন`, `Edit ${title} time`)}
+                  title={t('সময় ও তারিখ এডিট', 'Edit Date & Time')}
+                  className={`p-2 rounded-xl border cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center transition-colors ${
+                    isEditingTime
+                      ? 'bg-purple-600 border-purple-400 text-white'
+                      : 'border-purple-500/35 text-purple-200 hover:bg-purple-500/20'
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!ready}
+                  onClick={() => setActiveSlot(slot)}
+                  className={`px-3.5 py-2 rounded-xl disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] ${
+                    isInProgress
+                      ? 'border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      : 'bg-purple-600 hover:bg-purple-500 text-white'
+                  }`}
+                >
+                  {data.completed
+                    ? t('স্কোর এডিট', 'Edit Score')
+                    : isInProgress
+                    ? t('পরের গেম', 'Next Game')
+                    : t('স্কোর দিন', 'Score')}
+                </button>
+              </>
             )}
           </div>
         </div>
+
+        {isAdmin && isEditingTime && (
+          <div className="rounded-xl bg-[#0B0714] border border-purple-500/30 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { iso: getTodayIso(), label: t('আজ', 'Today') },
+                { iso: getTomorrowIso(), label: t('আগামীকাল', 'Tomorrow') },
+              ].map((d) => (
+                <button
+                  key={d.iso}
+                  type="button"
+                  onClick={() => setDraftSlotDate(d.iso)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer border ${
+                    draftSlotDate === d.iso
+                      ? 'bg-emerald-600 border-emerald-400 text-white'
+                      : 'bg-[#140D24] border-purple-500/25 text-emerald-200 hover:bg-emerald-500/15'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+              {['8:00 PM', '8:30 PM', '9:00 PM', '9:30 PM', '10:00 PM'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDraftSlotTime(preset)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer border ${
+                    draftSlotTime === preset
+                      ? 'bg-purple-600 border-purple-400 text-white'
+                      : 'bg-[#140D24] border-purple-500/25 text-purple-200'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="date"
+                value={draftSlotDate}
+                onChange={(e) => setDraftSlotDate(e.target.value)}
+                aria-label={t('তারিখ নির্বাচন করুন', 'Select date')}
+                className="rounded-lg bg-[#140D24] border border-purple-500/35 px-2.5 py-1.5 text-xs text-white [color-scheme:dark]"
+              />
+              <input
+                type="text"
+                value={draftSlotTime}
+                onChange={(e) => setDraftSlotTime(e.target.value)}
+                placeholder={t('সময় (যেমন 9:00 PM)', 'Time (e.g. 9:00 PM)')}
+                className="rounded-lg bg-[#140D24] border border-purple-500/35 px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingTimeSlot(null)}
+                className="px-2.5 py-1 rounded-lg text-xs text-purple-200 hover:bg-purple-500/15 cursor-pointer"
+              >
+                {t('বাতিল', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextDateLabel = draftSlotDate
+                    ? formatIsoToDateLabel(draftSlotDate)
+                    : '';
+                  onUpdateSlot(slot, {
+                    timeLabel: draftSlotTime.trim(),
+                    dateLabel: nextDateLabel,
+                  });
+                  setEditingTimeSlot(null);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                {t('সেভ', 'Save')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {isAdmin && knockout.format === 'custom' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -574,39 +714,87 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             }`}
           >
             <div
-              className={`rounded-xl px-3.5 py-3 border text-right min-w-0 ${
+              className={`rounded-xl px-3.5 py-3 border text-right min-w-0 flex flex-col items-end ${
                 aWon
                   ? 'bg-emerald-500/12 border-emerald-400/40'
                   : 'bg-[#0B0714] border-purple-500/25'
               }`}
             >
-              <div className="text-[10px] text-purple-300/70 truncate">{labelA}</div>
+              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{labelA}</div>
               <div
-                className={`text-sm sm:text-base font-bold truncate mt-0.5 ${
+                className={`text-sm sm:text-base font-bold truncate mt-0.5 max-w-full ${
                   aWon ? 'text-emerald-300' : 'text-white'
                 }`}
               >
-                {teamA ? teamA.captainName : 'অপেক্ষমাণ'}
+                {teamA ? (
+                  onSelectPlayer ? (
+                    <PlayerNameLink
+                      name={teamA.captainName}
+                      accountId={teamA.captainAccountId}
+                      legacyPlayers={legacyPlayers}
+                      onSelectPlayer={onSelectPlayer}
+                      showIdTag={false}
+                    />
+                  ) : (
+                    teamA.captainName
+                  )
+                ) : (
+                  'অপেক্ষমাণ'
+                )}
               </div>
               {teamA && (
-                <div className="text-[11px] text-purple-300/65 truncate">{teamA.playerName}</div>
+                <div className="text-[11px] text-purple-300/65 truncate max-w-full">
+                  {onSelectPlayer ? (
+                    <PlayerNameLink
+                      name={teamA.playerName}
+                      accountId={teamA.playerAccountId}
+                      legacyPlayers={legacyPlayers}
+                      onSelectPlayer={onSelectPlayer}
+                      showIdTag={false}
+                    />
+                  ) : (
+                    teamA.playerName
+                  )}
+                </div>
               )}
             </div>
 
-            {data.completed && data.scoreA !== null && data.scoreB !== null ? (
+            {(data.completed || isInProgress) && data.scoreA !== null && data.scoreB !== null ? (
               <div className="flex flex-col items-center gap-1 shrink-0">
                 <div className="font-mono-tabular text-base sm:text-lg font-bold text-white bg-purple-900/60 border border-purple-400/40 px-3 py-1.5 rounded-xl">
-                  <span className={aWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                  <span
+                    className={
+                      aWon
+                        ? 'text-emerald-300'
+                        : isInProgress && data.scoreA > data.scoreB
+                        ? 'text-amber-300'
+                        : 'text-purple-200/75'
+                    }
+                  >
                     {data.scoreA}
                   </span>
                   <span className="mx-1 text-purple-400">–</span>
-                  <span className={bWon ? 'text-emerald-300' : 'text-purple-200/75'}>
+                  <span
+                    className={
+                      bWon
+                        ? 'text-emerald-300'
+                        : isInProgress && data.scoreB > data.scoreA
+                        ? 'text-amber-300'
+                        : 'text-purple-200/75'
+                    }
+                  >
                     {data.scoreB}
                   </span>
                 </div>
                 {formatSetsSummary(data.sets) && (
-                  <div className="font-mono-tabular text-[10px] text-purple-200/80 whitespace-nowrap">
-                    {formatSetsSummary(data.sets)}
+                  <div
+                    className={`font-mono-tabular text-[10px] whitespace-nowrap ${
+                      isInProgress ? 'text-amber-300 font-semibold' : 'text-purple-200/80'
+                    }`}
+                  >
+                    {isInProgress
+                      ? `${t('চলমান', 'Live')} · ${formatSetsSummary(data.sets)}`
+                      : formatSetsSummary(data.sets)}
                   </div>
                 )}
               </div>
@@ -615,22 +803,48 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             )}
 
             <div
-              className={`rounded-xl px-3.5 py-3 border text-left min-w-0 ${
+              className={`rounded-xl px-3.5 py-3 border text-left min-w-0 flex flex-col items-start ${
                 bWon
                   ? 'bg-emerald-500/12 border-emerald-400/40'
                   : 'bg-[#0B0714] border-purple-500/25'
               }`}
             >
-              <div className="text-[10px] text-purple-300/70 truncate">{labelB}</div>
+              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{labelB}</div>
               <div
-                className={`text-sm sm:text-base font-bold truncate mt-0.5 ${
+                className={`text-sm sm:text-base font-bold truncate mt-0.5 max-w-full ${
                   bWon ? 'text-emerald-300' : 'text-white'
                 }`}
               >
-                {teamB ? teamB.captainName : 'অপেক্ষমাণ'}
+                {teamB ? (
+                  onSelectPlayer ? (
+                    <PlayerNameLink
+                      name={teamB.captainName}
+                      accountId={teamB.captainAccountId}
+                      legacyPlayers={legacyPlayers}
+                      onSelectPlayer={onSelectPlayer}
+                      showIdTag={false}
+                    />
+                  ) : (
+                    teamB.captainName
+                  )
+                ) : (
+                  'অপেক্ষমাণ'
+                )}
               </div>
               {teamB && (
-                <div className="text-[11px] text-purple-300/65 truncate">{teamB.playerName}</div>
+                <div className="text-[11px] text-purple-300/65 truncate max-w-full">
+                  {onSelectPlayer ? (
+                    <PlayerNameLink
+                      name={teamB.playerName}
+                      accountId={teamB.playerAccountId}
+                      legacyPlayers={legacyPlayers}
+                      onSelectPlayer={onSelectPlayer}
+                      showIdTag={false}
+                    />
+                  ) : (
+                    teamB.playerName
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -711,10 +925,28 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           <div className="text-center space-y-2.5">
             <Crown className="w-12 h-12 text-amber-300 mx-auto" />
             <div className="text-xs font-semibold text-amber-200 tracking-wide">
-              টুর্নামেন্ট চ্যাম্পিয়ন
+              {t('টুর্নামেন্ট চ্যাম্পিয়ন', 'Tournament Champions')}
             </div>
-            <h3 className="text-2xl sm:text-4xl font-bold text-white">
-              {champion.captainName} ও {champion.playerName}
+            <h3 className="text-2xl sm:text-4xl font-bold text-white flex flex-wrap items-center justify-center gap-x-2">
+              {onSelectPlayer ? (
+                <>
+                  <PlayerNameLink
+                    name={champion.captainName}
+                    accountId={champion.captainAccountId}
+                    legacyPlayers={legacyPlayers}
+                    onSelectPlayer={onSelectPlayer}
+                  />
+                  <span>ও</span>
+                  <PlayerNameLink
+                    name={champion.playerName}
+                    accountId={champion.playerAccountId}
+                    legacyPlayers={legacyPlayers}
+                    onSelectPlayer={onSelectPlayer}
+                  />
+                </>
+              ) : (
+                `${champion.captainName} ও ${champion.playerName}`
+              )}
             </h3>
             {runnerUp && (
               <p className="text-sm text-purple-200/80">
@@ -730,7 +962,12 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 · {t('রানার্স আপ:', 'Runner-up:')} {runnerUp.captainName} ও {runnerUp.playerName}
               </p>
             )}
-            <div className="pt-2">
+            {autoSavedNotice && (
+              <div className="mx-auto max-w-md rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-2 text-xs font-semibold text-emerald-200">
+                {autoSavedNotice}
+              </div>
+            )}
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 disabled={exportingKey === 'journey'}
@@ -742,6 +979,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   ? 'পোস্টার তৈরি হচ্ছে...'
                   : 'চ্যাম্পিয়ন জার্নি পোস্টার ডাউনলোড'}
               </button>
+              {isAdmin && onOpenLinkIds && (
+                <button
+                  type="button"
+                  onClick={onOpenLinkIds}
+                  className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-4 py-2.5 text-sm font-semibold text-emerald-200 cursor-pointer transition-colors"
+                >
+                  <IdCard className="w-4 h-4" />
+                  {t('সাইন-ইন আইডি দিয়ে নাম রিপ্লেস', 'Replace Names with Player IDs')}
+                </button>
+              )}
             </div>
           </div>
 
@@ -1034,7 +1281,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           teamA={activeTeams.a}
           teamB={activeTeams.b}
           groupName={activeSlot === 'final' ? 'ফাইনাল' : `সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`}
-          onSave={(_, sA, sB, deuce, sets) => onSaveScore(activeSlot, sA, sB, deuce, sets)}
+          onSave={(_, sA, sB, deuce, sets, completed) =>
+            onSaveScore(activeSlot, sA, sB, deuce, sets, completed)
+          }
           onClear={() => onClearScore(activeSlot)}
           onPreviewPoster={onPreviewPoster}
           onClose={() => setActiveSlot(null)}

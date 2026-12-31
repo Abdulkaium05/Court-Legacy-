@@ -21,7 +21,8 @@ interface ScoreModalProps {
     scoreA: number,
     scoreB: number,
     deuceRule: boolean,
-    sets?: GameSetScore[]
+    sets?: GameSetScore[],
+    completed?: boolean
   ) => void;
   onClear: (matchId: string) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
@@ -41,7 +42,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   onClose,
 }) => {
   const { t, num } = useLanguage();
-  const hasExistingSets = Array.isArray(match.sets) && match.sets.length >= 2;
+  const hasExistingSets = Array.isArray(match.sets) && match.sets.length >= 1;
   const activeFormat: MatchFormat = hasExistingSets
     ? 'triple'
     : settings.matchFormat === 'triple'
@@ -93,7 +94,8 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   );
 
   const isTriple = activeFormat === 'triple';
-  const isValid = isTriple ? tripleValidation.valid : singleValidation.valid;
+  const canSave = isTriple ? tripleValidation.canSaveProgress : singleValidation.valid;
+  const isCompleteSave = isTriple ? tripleValidation.isMatchComplete : singleValidation.valid;
 
   const stepScore = (side: 'A' | 'B', delta: number) => {
     const maxCap = deuceRule ? 30 : 21;
@@ -138,15 +140,17 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
     }
   };
 
-  const commitSave = () => {
+  const commitSave = (requireComplete = false) => {
     if (isTriple) {
-      if (!tripleValidation.valid || !tripleValidation.sets) return null;
+      if (!tripleValidation.canSaveProgress || !tripleValidation.sets) return null;
+      if (requireComplete && !tripleValidation.isMatchComplete) return null;
       onSave(
         match.id,
         tripleValidation.setsWonA,
         tripleValidation.setsWonB,
         deuceRule,
-        tripleValidation.sets
+        tripleValidation.sets,
+        tripleValidation.isMatchComplete
       );
       return {
         sA: tripleValidation.setsWonA,
@@ -155,18 +159,18 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
       };
     }
     if (!singleValidation.valid || parsedA === null || parsedB === null) return null;
-    onSave(match.id, parsedA, parsedB, deuceRule);
+    onSave(match.id, parsedA, parsedB, deuceRule, undefined, true);
     return { sA: parsedA, sB: parsedB, sets: undefined };
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commitSave()) return;
+    if (!commitSave(false)) return;
     onClose();
   };
 
   const handleSaveAndPreview = async () => {
-    const saved = commitSave();
+    const saved = commitSave(true);
     if (!saved) return;
     await openMatchImage(saved.sA, saved.sB, saved.sets);
     onClose();
@@ -394,15 +398,24 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                 <>
                   <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3.5 py-2 text-xs text-amber-200">
                     {t(
-                      '১–১ সমতা! বিজয়ী নির্ধারণ করতে ৩য় ও শেষ গেমের স্কোর দিন।',
-                      'Tied 1–1! Enter Game 3 (decider) score to finish the match.'
+                      '১–১ সমতা! এখনই এই অবস্থা সেভ করে রাখতে পারেন, অথবা ৩য় গেমের স্কোর দিয়ে ম্যাচ শেষ করুন।',
+                      'Tied 1–1! Save progress now or enter Game 3 (decider) to finish.'
                     )}
                   </div>
                   {renderSetRow(2, t('গেম ৩ (ফয়সালা)', 'Game 3 (Decider)'), 'decider')}
                 </>
               )}
 
-              {!tripleValidation.valid && anySetInput && (
+              {tripleValidation.canSaveProgress && !tripleValidation.isMatchComplete && !tripleValidation.needsThird && (
+                <div className="rounded-xl bg-purple-500/12 border border-purple-400/35 px-3.5 py-2.5 text-xs text-purple-100">
+                  {t(
+                    'গেম ১-এর স্কোর প্রস্তুত! এখনই সেভ করে রাখুন — পরের গেম শেষ হলে আবার খুলে বাকি স্কোর ইনপুট দিতে পারবেন।',
+                    'Game 1 is ready! You can save progress now and add Game 2 later.'
+                  )}
+                </div>
+              )}
+
+              {!tripleValidation.valid && !tripleValidation.canSaveProgress && anySetInput && tripleValidation.error && (
                 <div className="rounded-xl bg-rose-500/10 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
                   {tripleValidation.error}
                 </div>
@@ -613,7 +626,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
 
           {/* Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-purple-500/20">
-            {match.completed ? (
+            {match.completed || (Array.isArray(match.sets) && match.sets.length > 0) ? (
               <button
                 type="button"
                 onClick={() => {
@@ -638,7 +651,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <button
                 type="button"
-                disabled={!isValid || busy}
+                disabled={!isCompleteSave || busy}
                 onClick={handleSaveAndPreview}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-400/45 bg-purple-900/45 hover:bg-purple-800/55 disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-medium text-purple-100 cursor-pointer min-h-[42px]"
               >
@@ -647,11 +660,13 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={!isValid}
+                disabled={!canSave}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm font-semibold text-white cursor-pointer min-h-[42px]"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {t('সেভ করুন', 'Save')}
+                {isTriple && canSave && !isCompleteSave
+                  ? t('চলমান স্কোর সেভ', 'Save Progress')
+                  : t('সেভ করুন', 'Save')}
               </button>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Terminal,
   Trash2,
   UserCheck,
   Users,
@@ -464,20 +465,26 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Studio Header */}
-      <section className="court-panel rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Court Legacy অ্যাডমিন স্টুডিও</span>
+      {/* Studio Header — Command Console */}
+      <section className="admin-console-surface relative overflow-hidden rounded-3xl border border-emerald-400/40 bg-[#040B08] p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-[0_16px_44px_-18px_rgba(16,185,129,0.5)]">
+        <span aria-hidden="true" className="admin-scan-bar" />
+        <div className="relative z-10 space-y-1.5">
+          <div className="inline-flex items-center gap-2 font-mono-tabular text-[11px] font-bold tracking-wider uppercase text-cyan-300">
+            <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+            <span>COMMAND_CENTER // {t('অ্যাডমিন কনসোল', 'ADMIN_CONSOLE')}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">কন্টেন্ট ও প্লেয়ার ম্যানেজমেন্ট</h1>
-          <p className="text-xs sm:text-sm text-purple-200/80">
-            আপনার প্রতিটি পরিবর্তন সাথে সাথে সব দর্শক ও অনুমোদিত খেলোয়াড়ের কাছে লাইভ আপডেট হবে।
+          <h1 className="text-2xl sm:text-3xl font-bold text-emerald-50">
+            {t('কন্টেন্ট ও প্লেয়ার ম্যানেজমেন্ট', 'Content & Player Management')}
+          </h1>
+          <p className="text-xs sm:text-sm text-emerald-200/75">
+            {t(
+              'আপনার প্রতিটি পরিবর্তন সাথে সাথে সব দর্শক ও অনুমোদিত খেলোয়াড়ের কাছে লাইভ আপডেট হবে।',
+              'Every change syncs live to all viewers and approved players.'
+            )}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
           {!hasRemoteData && (
             <button
               type="button"
@@ -503,9 +510,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               await onPublishLiveTournament();
               notify(true, 'লাইভ টুর্নামেন্ট ডেটা Firebase-এ সিঙ্ক হয়েছে!');
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-xs sm:text-sm font-medium text-purple-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-[#061410] hover:bg-emerald-950 px-4 py-2.5 text-xs sm:text-sm font-semibold text-cyan-200 cursor-pointer transition-colors"
           >
-            <CloudUpload className="w-4 h-4 text-purple-300" />
+            <CloudUpload className="w-4 h-4 text-emerald-400" />
             {isRemoteLive ? 'লাইভ ডেটা আপডেট' : 'লাইভ টুর্নামেন্ট সিঙ্ক'}
           </button>
         </div>
@@ -524,7 +531,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#100B1B] border border-purple-500/20 overflow-x-auto">
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#06120E] border border-emerald-500/25 overflow-x-auto">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -534,7 +541,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               type="button"
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                active ? 'bg-purple-600 text-white' : 'text-purple-200/80 hover:text-white hover:bg-purple-500/10'
+                active
+                  ? 'bg-gradient-to-r from-emerald-600 to-cyan-600 text-white border border-emerald-300/35'
+                  : 'text-emerald-200/80 hover:text-emerald-50 hover:bg-emerald-500/12'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />

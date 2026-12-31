@@ -1,13 +1,16 @@
 import type {
   GameSetScore,
   Group,
+  KnockoutMatch,
   Match,
   PlayerEntry,
   PlayerLeaderboardRow,
   ScoreValidationResult,
   Team,
   TeamStanding,
+  TournamentState,
 } from '../types';
+import type { ArchivedTournament } from '../types/legacy';
 
 export function uid(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}_${Date.now().toString(36)}`;
@@ -119,6 +122,8 @@ export function validateMatchScore(
 
 export interface TripleMatchValidationResult {
   valid: boolean;
+  canSaveProgress: boolean;
+  isMatchComplete: boolean;
   winner?: 'A' | 'B';
   setsWonA: number;
   setsWonB: number;
@@ -134,9 +139,9 @@ export interface TripleMatchValidationResult {
 
 /**
  * Validate a Best-of-3 (Triple Match) score:
- * - Game 1 and Game 2 must both be valid 21-point games.
- * - If one team wins both Game 1 and Game 2 (2-0), the match ends immediately and Game 3 is NOT played or saved.
- * - If tied 1-1 after Game 2, Game 3 becomes required to decide the 2-1 winner.
+ * - Game 1 alone OR Game 1+2 tied 1-1 can be saved as partial progress (completed = false).
+ * - If one team wins both Game 1 and Game 2 (2-0), the match finishes immediately and Game 3 is NOT played or saved.
+ * - If tied 1-1 after Game 2, Game 3 finishes the match (2-1).
  */
 export function validateTripleMatchScore(
   rawSets: Array<{ a: number | null; b: number | null }>,
@@ -146,107 +151,186 @@ export function validateTripleMatchScore(
   const g2Raw = rawSets[1] ?? { a: null, b: null };
   const g3Raw = rawSets[2] ?? { a: null, b: null };
 
-  const v1 = validateMatchScore(g1Raw.a, g1Raw.b, deuceRule);
-  const v2 = validateMatchScore(g2Raw.a, g2Raw.b, deuceRule);
-
-  let setsWonA = 0;
-  let setsWonB = 0;
-  if (v1.valid && v1.winner) {
-    if (v1.winner === 'A') setsWonA += 1;
-    else setsWonB += 1;
-  }
-  if (v2.valid && v2.winner) {
-    if (v2.winner === 'A') setsWonA += 1;
-    else setsWonB += 1;
-  }
-
-  const earlyWin = v1.valid && v2.valid && (setsWonA === 2 || setsWonB === 2);
-  const needsThird = v1.valid && v2.valid && setsWonA === 1 && setsWonB === 1;
-
-  const setErrors: Array<string | null> = [
-    v1.valid ? null : v1.error ?? 'গেম ১-এর স্কোর সঠিক নয়।',
-    v2.valid ? null : v2.error ?? 'গেম ২-এর স্কোর সঠিক নয়।',
-    null,
+  const filled = [
+    g1Raw.a !== null || g1Raw.b !== null,
+    g2Raw.a !== null || g2Raw.b !== null,
+    g3Raw.a !== null || g3Raw.b !== null,
   ];
 
-  if (!v1.valid || !v2.valid) {
+  const v1 = validateMatchScore(g1Raw.a, g1Raw.b, deuceRule);
+  if (!filled[0]) {
     return {
       valid: false,
-      setsWonA,
-      setsWonB,
+      canSaveProgress: false,
+      isMatchComplete: false,
+      setsWonA: 0,
+      setsWonB: 0,
       totalA: 0,
       totalB: 0,
       needsThird: false,
       earlyWin: false,
-      error: !v1.valid ? `গেম ১: ${setErrors[0]}` : `গেম ২: ${setErrors[1]}`,
-      setErrors,
+      error: filled[1] || filled[2] ? 'প্রথমে গেম ১-এর স্কোর দিন।' : 'কমপক্ষে গেম ১-এর স্কোর দিন।',
+      setErrors: ['গেম ১-এর স্কোর দিন।', null, null],
     };
   }
 
-  if (earlyWin) {
-    const sets: GameSetScore[] = [
-      { a: g1Raw.a as number, b: g1Raw.b as number },
-      { a: g2Raw.a as number, b: g2Raw.b as number },
-    ];
-    const totalA = sets[0].a + sets[1].a;
-    const totalB = sets[0].b + sets[1].b;
+  if (!v1.valid || !v1.winner) {
+    return {
+      valid: false,
+      canSaveProgress: false,
+      isMatchComplete: false,
+      setsWonA: 0,
+      setsWonB: 0,
+      totalA: 0,
+      totalB: 0,
+      needsThird: false,
+      earlyWin: false,
+      error: `গেম ১: ${v1.error ?? 'সঠিক স্কোর দিন।'}`,
+      setErrors: [v1.error ?? 'গেম ১-এর স্কোর সঠিক নয়।', null, null],
+    };
+  }
+
+  const g1Sets: GameSetScore[] = [{ a: g1Raw.a as number, b: g1Raw.b as number }];
+  const g1WonA = v1.winner === 'A' ? 1 : 0;
+  const g1WonB = v1.winner === 'B' ? 1 : 0;
+
+  // Game 1 only -> valid incremental progress save!
+  if (!filled[1]) {
+    if (filled[2]) {
+      return {
+        valid: false,
+        canSaveProgress: false,
+        isMatchComplete: false,
+        setsWonA: g1WonA,
+        setsWonB: g1WonB,
+        totalA: g1Sets[0].a,
+        totalB: g1Sets[0].b,
+        needsThird: false,
+        earlyWin: false,
+        error: 'গেম ৩-এর আগে গেম ২-এর স্কোর দিন।',
+        setErrors: [null, 'গেম ২-এর স্কোর দিন।', null],
+      };
+    }
+    return {
+      valid: false,
+      canSaveProgress: true,
+      isMatchComplete: false,
+      setsWonA: g1WonA,
+      setsWonB: g1WonB,
+      totalA: g1Sets[0].a,
+      totalB: g1Sets[0].b,
+      sets: g1Sets,
+      needsThird: false,
+      earlyWin: false,
+      setErrors: [null, null, null],
+    };
+  }
+
+  const v2 = validateMatchScore(g2Raw.a, g2Raw.b, deuceRule);
+  if (!v2.valid || !v2.winner) {
+    return {
+      valid: false,
+      canSaveProgress: false,
+      isMatchComplete: false,
+      setsWonA: g1WonA,
+      setsWonB: g1WonB,
+      totalA: g1Sets[0].a,
+      totalB: g1Sets[0].b,
+      needsThird: false,
+      earlyWin: false,
+      error: `গেম ২: ${v2.error ?? 'সঠিক স্কোর দিন।'}`,
+      setErrors: [null, v2.error ?? 'গেম ২-এর স্কোর সঠিক নয়।', null],
+    };
+  }
+
+  const setsWonA = g1WonA + (v2.winner === 'A' ? 1 : 0);
+  const setsWonB = g1WonB + (v2.winner === 'B' ? 1 : 0);
+  const twoSets: GameSetScore[] = [
+    ...g1Sets,
+    { a: g2Raw.a as number, b: g2Raw.b as number },
+  ];
+  const totalTwoA = twoSets[0].a + twoSets[1].a;
+  const totalTwoB = twoSets[0].b + twoSets[1].b;
+
+  // First 2 games won by same team -> match finishes immediately (2-0)
+  if (setsWonA === 2 || setsWonB === 2) {
     const winner: 'A' | 'B' = setsWonA === 2 ? 'A' : 'B';
     return {
       valid: true,
+      canSaveProgress: true,
+      isMatchComplete: true,
       winner,
       setsWonA,
       setsWonB,
-      totalA,
-      totalB,
-      margin: Math.abs(totalA - totalB),
-      sets,
+      totalA: totalTwoA,
+      totalB: totalTwoB,
+      margin: Math.abs(totalTwoA - totalTwoB),
+      sets: twoSets,
       needsThird: false,
       earlyWin: true,
-      setErrors,
+      setErrors: [null, null, null],
     };
   }
 
-  // Tied 1-1: Game 3 is required
-  const v3 = validateMatchScore(g3Raw.a, g3Raw.b, deuceRule);
-  if (!v3.valid || !v3.winner) {
-    setErrors[2] = v3.error ?? 'গেম ৩-এর স্কোর লিখুন।';
+  // Tied 1-1 -> Game 3 not entered yet: allow saving 1-1 partial progress!
+  if (!filled[2]) {
     return {
       valid: false,
-      setsWonA,
-      setsWonB,
-      totalA: (g1Raw.a as number) + (g2Raw.a as number),
-      totalB: (g1Raw.b as number) + (g2Raw.b as number),
+      canSaveProgress: true,
+      isMatchComplete: false,
+      setsWonA: 1,
+      setsWonB: 1,
+      totalA: totalTwoA,
+      totalB: totalTwoB,
+      sets: twoSets,
       needsThird: true,
       earlyWin: false,
-      error: `১–১ সমতা! বিজয়ী নির্ধারণ করতে গেম ৩-এর স্কোর দিন (${setErrors[2]})`,
-      setErrors,
+      setErrors: [null, null, null],
     };
   }
 
-  if (v3.winner === 'A') setsWonA += 1;
-  else setsWonB += 1;
+  // Game 3 entered
+  const v3 = validateMatchScore(g3Raw.a, g3Raw.b, deuceRule);
+  if (!v3.valid || !v3.winner) {
+    return {
+      valid: false,
+      canSaveProgress: false,
+      isMatchComplete: false,
+      setsWonA: 1,
+      setsWonB: 1,
+      totalA: totalTwoA,
+      totalB: totalTwoB,
+      needsThird: true,
+      earlyWin: false,
+      error: `গেম ৩: ${v3.error ?? 'সঠিক স্কোর দিন।'}`,
+      setErrors: [null, null, v3.error ?? 'গেম ৩-এর স্কোর সঠিক নয়।'],
+    };
+  }
 
-  const sets: GameSetScore[] = [
-    { a: g1Raw.a as number, b: g1Raw.b as number },
-    { a: g2Raw.a as number, b: g2Raw.b as number },
+  const finalSetsWonA = setsWonA + (v3.winner === 'A' ? 1 : 0);
+  const finalSetsWonB = setsWonB + (v3.winner === 'B' ? 1 : 0);
+  const threeSets: GameSetScore[] = [
+    ...twoSets,
     { a: g3Raw.a as number, b: g3Raw.b as number },
   ];
-  const totalA = sets[0].a + sets[1].a + sets[2].a;
-  const totalB = sets[0].b + sets[1].b + sets[2].b;
-  const winner: 'A' | 'B' = setsWonA > setsWonB ? 'A' : 'B';
+  const totalA = threeSets[0].a + threeSets[1].a + threeSets[2].a;
+  const totalB = threeSets[0].b + threeSets[1].b + threeSets[2].b;
+  const winner: 'A' | 'B' = finalSetsWonA > finalSetsWonB ? 'A' : 'B';
 
   return {
     valid: true,
+    canSaveProgress: true,
+    isMatchComplete: true,
     winner,
-    setsWonA,
-    setsWonB,
+    setsWonA: finalSetsWonA,
+    setsWonB: finalSetsWonB,
     totalA,
     totalB,
     margin: Math.abs(totalA - totalB),
-    sets,
+    sets: threeSets,
     needsThird: true,
     earlyWin: false,
-    setErrors,
+    setErrors: [null, null, null],
   };
 }
 
@@ -478,6 +562,81 @@ export function computePlayerLeaderboard(
   return rows.map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
+const ENGLISH_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export function getLocalDateIso(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTodayIso(): string {
+  return getLocalDateIso(new Date());
+}
+
+export function getTomorrowIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return getLocalDateIso(d);
+}
+
+/** Convert YYYY-MM-DD into "29 December 2026 (Tuesday)" */
+export function formatIsoToDateLabel(isoDate: string): string {
+  const trimmed = isoDate.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(`${trimmed}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return trimmed;
+  const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+  const dayNum = d.getDate();
+  const monthName = d.toLocaleDateString('en-US', { month: 'long' });
+  const yearNum = d.getFullYear();
+  return `${dayNum} ${monthName} ${yearNum} (${weekday})`;
+}
+
+/** Parse "29 December 2026 (Tuesday)" or ISO date string back into YYYY-MM-DD */
+export function parseDateLabelToIso(dateLabel?: string): string {
+  if (!dateLabel) return '';
+  const trimmed = dateLabel.trim();
+  if (!trimmed) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  // Match "29 December 2026" optionally followed by "(Tuesday)"
+  const dmy = trimmed.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const monthStr = dmy[2].toLowerCase();
+    const year = Number(dmy[3]);
+    const monthIdx = ENGLISH_MONTHS.findIndex(
+      (m) => m.toLowerCase() === monthStr || m.toLowerCase().slice(0, 3) === monthStr.slice(0, 3)
+    );
+    if (monthIdx >= 0 && day >= 1 && day <= 31 && year >= 1990) {
+      return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+
+  // Fallback native Date.parse without weekday parentheses
+  const cleaned = trimmed.replace(/\([^)]*\)/g, '').trim();
+  const parsed = new Date(cleaned);
+  if (!Number.isNaN(parsed.getTime())) {
+    return getLocalDateIso(parsed);
+  }
+  return '';
+}
+
 /**
  * Generate randomized round-robin matches across all groups.
  * Each matchup stays strictly inside its own group, while the day and order
@@ -518,20 +677,8 @@ export function generateRoundRobinSchedule(
     const dayIndex = Math.floor(idx / safePerDay);
     const d = new Date(baseDate);
     d.setDate(baseDate.getDate() + dayIndex);
-    const dateLabel = d.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      weekday: 'long',
-    });
-    // Format as "29 December 2026 (Tuesday)"
-    const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
-    const dayNum = d.getDate();
-    const monthName = d.toLocaleDateString('en-US', { month: 'long' });
-    const yearNum = d.getFullYear();
-    const formattedDate = Number.isNaN(d.getTime())
-      ? dateLabel
-      : `${dayNum} ${monthName} ${yearNum} (${weekday})`;
+    const iso = getLocalDateIso(d);
+    const formattedDate = formatIsoToDateLabel(iso);
 
     return {
       id: uid('match'),
@@ -547,4 +694,126 @@ export function generateRoundRobinSchedule(
       deuceRule: defaultDeuceRule,
     };
   });
+}
+
+export function getAutoArchiveId(state: TournamentState, currentSeason: number): string {
+  const slug =
+    state.settings.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 20) || 'tour';
+  return state.lastDrawAt ? `auto_${state.lastDrawAt}` : `auto_s${currentSeason}_${slug}`;
+}
+
+export function buildArchivedTournamentInput(
+  state: TournamentState,
+  currentSeason: number
+): Omit<ArchivedTournament, 'id'> {
+  const allStandings = computeAllTeamStandings(state.groups, state.teams, state.matches);
+  const sortedGroups = [...state.groups].sort((a, b) => a.order - b.order);
+  const teamMap = new Map(state.teams.map((t) => [t.id, t]));
+
+  const g1 = sortedGroups.find((g) => g.id === state.knockout.group1Id) ?? sortedGroups[0] ?? null;
+  const g2 =
+    sortedGroups.find((g) => g.id === state.knockout.group2Id && g.id !== g1?.id) ??
+    sortedGroups.find((g) => g.id !== g1?.id) ??
+    null;
+
+  const g1Standings = g1 ? computeGroupStandings(g1, state.teams, state.matches) : [];
+  const g2Standings = g2 ? computeGroupStandings(g2, state.teams, state.matches) : [];
+
+  const g1Champ = g1Standings[0]?.team ?? null;
+  const g1Runner = g1Standings[1]?.team ?? null;
+  const g2Champ = g2Standings[0]?.team ?? null;
+  const g2Runner = g2Standings[1]?.team ?? null;
+
+  const resolveSf = (slot: 'sf1' | 'sf2'): { a: Team | null; b: Team | null } => {
+    const data = state.knockout[slot];
+    if (state.knockout.format === 'custom') {
+      return {
+        a: data.customTeamAId ? teamMap.get(data.customTeamAId) ?? null : null,
+        b: data.customTeamBId ? teamMap.get(data.customTeamBId) ?? null : null,
+      };
+    }
+    if (state.knockout.format === 'cross') {
+      return slot === 'sf1' ? { a: g1Champ, b: g2Runner } : { a: g2Champ, b: g1Runner };
+    }
+    return slot === 'sf1' ? { a: g1Champ, b: g2Champ } : { a: g1Runner, b: g2Runner };
+  };
+
+  const getWinner = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return a;
+    if (slotData.scoreB > slotData.scoreA) return b;
+    return null;
+  };
+
+  const sf1Res = resolveSf('sf1');
+  const sf2Res = resolveSf('sf2');
+  const sf1Winner = getWinner(state.knockout.sf1, sf1Res.a, sf1Res.b);
+  const sf2Winner = getWinner(state.knockout.sf2, sf2Res.a, sf2Res.b);
+
+  const finalA =
+    state.knockout.format === 'custom' && state.knockout.final.customTeamAId
+      ? teamMap.get(state.knockout.final.customTeamAId) ?? sf1Winner
+      : sf1Winner;
+  const finalB =
+    state.knockout.format === 'custom' && state.knockout.final.customTeamBId
+      ? teamMap.get(state.knockout.final.customTeamBId) ?? sf2Winner
+      : sf2Winner;
+
+  let champion = allStandings[0]?.team.name ?? 'অনির্ধারিত';
+  let runnerUp = allStandings[1]?.team.name ?? 'অনির্ধারিত';
+  let finalScore = 'গ্রুপ টেবিল অনুযায়ী';
+
+  if (
+    state.knockout.final.completed &&
+    state.knockout.final.scoreA !== null &&
+    state.knockout.final.scoreB !== null
+  ) {
+    const winner = getWinner(state.knockout.final, finalA, finalB);
+    const loser = winner && finalA && winner.id === finalA.id ? finalB : finalA;
+    if (winner) champion = winner.name;
+    if (loser) runnerUp = loser.name;
+    const setsText = formatSetsSummary(state.knockout.final.sets);
+    finalScore = setsText
+      ? `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB} (${setsText})`
+      : `${state.knockout.final.scoreA} – ${state.knockout.final.scoreB}`;
+  }
+
+  const participantSet = new Set<string>();
+  state.teams.forEach((t) => {
+    if (t.captainName.trim()) participantSet.add(t.captainName.trim());
+    if (t.playerName.trim()) participantSet.add(t.playerName.trim());
+  });
+
+  const year = new Date().getFullYear();
+  return {
+    name: `${state.settings.title} (সিজন ${currentSeason})`,
+    year,
+    season: currentSeason,
+    dateRange: new Date().toLocaleDateString('bn-BD', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+    champion,
+    runnerUp,
+    finalScore,
+    participants: Array.from(participantSet),
+    notes: state.settings.subtitle,
+    imageKey: 'trophy',
+    imageUrl: '',
+    table: allStandings.map((row) => ({
+      rank: row.rank,
+      teamName: row.team.name,
+      groupName: row.groupName,
+      played: row.played,
+      won: row.won,
+      lost: row.lost,
+      pointDiff: row.pointDiff,
+      matchPoints: row.matchPoints,
+    })),
+  };
 }

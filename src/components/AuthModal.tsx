@@ -4,6 +4,7 @@ import {
   Clock,
   LogOut,
   ShieldCheck,
+  Terminal,
   UserCheck,
   UserPlus,
   X,
@@ -216,16 +217,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* 2) Signed in as Verified Owner Admin */}
         {user && isAdmin && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 flex items-center gap-3.5">
-              <AvatarImage src={user.photoURL} alt={user.displayName || 'Admin'} sizeClass="w-12 h-12" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-sm font-bold text-white">
-                  <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-                  <span className="truncate">{user.displayName || 'Admin'}</span>
-                </div>
-                <div className="text-xs text-emerald-200/90 truncate">{ADMIN_EMAIL}</div>
-                <div className="text-[11px] text-purple-200/75 mt-0.5">
-                  পূর্ণ এডিট ও প্লেয়ার অ্যাপ্রুভাল ক্ষমতা সক্রিয়
+            <div className="admin-console-surface relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-[#040B08] p-4 space-y-3 shadow-[0_12px_30px_-14px_rgba(16,185,129,0.5)]">
+              <span aria-hidden="true" className="admin-scan-bar" />
+              <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-emerald-500/25 font-mono-tabular text-[10px] tracking-widest uppercase">
+                <span className="inline-flex items-center gap-1.5 text-cyan-300 font-bold">
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                  CLEARANCE: OWNER_ADMIN
+                </span>
+                <span className="text-emerald-300 font-bold">ROOT</span>
+              </div>
+              <div className="relative z-10 flex items-center gap-3.5">
+                <AvatarImage src={user.photoURL} alt={user.displayName || 'Admin'} sizeClass="w-12 h-12" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-50">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">{user.displayName || 'Admin'}</span>
+                  </div>
+                  <div className="font-mono-tabular text-xs text-cyan-300/90 truncate">{ADMIN_EMAIL}</div>
+                  <div className="text-[11px] text-emerald-200/75 mt-0.5">
+                    পূর্ণ এডিট ও প্লেয়ার অ্যাপ্রুভাল ক্ষমতা সক্রিয়
+                  </div>
                 </div>
               </div>
             </div>
@@ -238,15 +249,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClose();
                     onOpenAdminStudio();
                   }}
-                  className="flex-1 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-300/40 px-4 py-2.5 text-sm font-bold text-white cursor-pointer"
                 >
-                  অ্যাডমিন স্টুডিও খুলুন
+                  <Terminal className="w-4 h-4" />
+                  কমান্ড স্টুডিও খুলুন
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => void signOutUser()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm text-purple-100 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#06120E] hover:bg-emerald-950 px-4 py-2.5 text-sm text-emerald-100 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 লগআউট

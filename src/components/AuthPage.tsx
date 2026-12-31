@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Code2,
   Eye,
   EyeOff,
   Lock,
@@ -13,6 +14,7 @@ import {
   Phone,
   ShieldAlert,
   ShieldCheck,
+  Terminal,
   UserPlus,
   XCircle,
 } from 'lucide-react';
@@ -440,79 +442,66 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   {mode === 'admin' ? (
                     <div className="space-y-4 py-1">
-                      <div
-                        className={`rounded-2xl border p-5 space-y-3 text-center ${
-                          isSky
-                            ? 'border-emerald-200 bg-emerald-50/70'
-                            : 'border-emerald-400/30 bg-emerald-500/8'
-                        }`}
-                      >
-                        <div
-                          className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
-                            isSky
-                              ? 'bg-white border-emerald-300 text-emerald-600'
-                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                          }`}
-                        >
-                          <ShieldCheck className="w-7 h-7" />
-                        </div>
-                        <div className="space-y-1">
-                          <h2
-                            className={`text-lg font-bold ${
-                              isSky ? 'text-slate-900' : 'text-white'
-                            }`}
-                          >
-                            নিরাপদ অ্যাডমিন পোর্টাল
-                          </h2>
-                          <p
-                            className={`text-xs leading-relaxed ${
-                              isSky ? 'text-slate-600' : 'text-purple-200/80'
-                            }`}
-                          >
-                            শুধুমাত্র অনুমোদিত ক্লাব মালিকের ভেরিফায়েড Google অ্যাকাউন্ট দিয়ে এই
-                            প্যানেলে প্রবেশ করা যাবে।
-                          </p>
+                      <div className="admin-console-surface relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-[#040B08] p-5 space-y-4 text-left shadow-[0_14px_40px_-14px_rgba(16,185,129,0.45)]">
+                        {/* Subtle cyan scan sweep */}
+                        <span aria-hidden="true" className="admin-scan-bar" />
+
+                        {/* Console top chrome */}
+                        <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-500/25">
+                          <div className="flex items-center gap-2 font-mono-tabular text-[11px] font-semibold tracking-wider text-cyan-300">
+                            <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>CONSOLE // ADMIN_ACCESS</span>
+                          </div>
+                          <span className="font-mono-tabular text-[10px] font-bold tracking-widest text-emerald-300/90 uppercase">
+                            OWNER
+                          </span>
                         </div>
 
-                        <div
-                          className={`rounded-xl border px-3 py-2 text-xs font-mono-tabular truncate ${
-                            isSky
-                              ? 'border-emerald-200 bg-white text-emerald-800'
-                              : 'border-emerald-400/25 bg-[#0B0714] text-emerald-200'
-                          }`}
-                        >
-                          {ADMIN_EMAIL}
+                        <div className="relative z-10 flex items-center gap-3.5">
+                          <div className="relative w-14 h-14 shrink-0 rounded-2xl bg-[#071611] border border-emerald-400/50 flex items-center justify-center text-emerald-300 shadow-[0_0_24px_-6px_rgba(34,211,238,0.55)]">
+                            <ShieldCheck className="w-7 h-7" />
+                            <Code2 className="w-3.5 h-3.5 text-cyan-300 absolute -bottom-1 -right-1 bg-[#040B08] rounded p-0.5 border border-cyan-400/50" />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <h2 className="text-lg font-bold text-emerald-50 leading-tight">
+                              {t('অ্যাডমিন কমান্ড পোর্টাল', 'Admin Command Portal')}
+                            </h2>
+                            <p className="text-xs text-emerald-200/75 leading-relaxed">
+                              {t(
+                                'শুধুমাত্র অনুমোদিত ক্লাব মালিকের ভেরিফায়েড Google অ্যাকাউন্ট দিয়ে প্রবেশ।',
+                                'Restricted to the verified club owner Google account.'
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="relative z-10 rounded-xl border border-cyan-400/30 bg-[#020705]/90 px-3 py-2 flex items-center justify-between gap-2">
+                          <span className="font-mono-tabular text-[10px] uppercase tracking-wider text-cyan-400/80 shrink-0">
+                            ID:
+                          </span>
+                          <span className="font-mono-tabular text-xs font-medium text-emerald-200 truncate">
+                            {ADMIN_EMAIL}
+                          </span>
                         </div>
                       </div>
 
-                      <div
-                        className={`rounded-2xl border p-4 space-y-2 ${
-                          isSky
-                            ? 'border-sky-200 bg-sky-50/60'
-                            : 'border-purple-500/20 bg-[#0B0714]/70'
-                        }`}
-                      >
-                        <div
-                          className={`text-[11px] font-semibold uppercase tracking-wider ${
-                            isSky ? 'text-sky-800' : 'text-purple-300/80'
-                          }`}
-                        >
-                          অ্যাডমিন নিয়ন্ত্রণসমূহ
+                      <div className="rounded-2xl border border-emerald-500/25 bg-[#050E0B] p-4 space-y-2.5">
+                        <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-cyan-300/90 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          <span>{t('অ্যাডমিন নিয়ন্ত্রণসমূহ', 'PRIVILEGE_SCOPE')}</span>
                         </div>
-                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                           {[
-                            'পোস্ট ও হিস্টরি প্রকাশ',
-                            'খেলোয়াড় ও ব্যাচ প্রদান',
-                            'প্লেয়ার সাইন-আপ অ্যাপ্রুভাল',
-                            'লাইভ স্কোর ও ড্র পরিচালনা',
+                            t('পোস্ট ও হিস্টরি প্রকাশ', 'Posts & History'),
+                            t('খেলোয়াড় ও ব্যাচ প্রদান', 'Players & Badges'),
+                            t('প্লেয়ার সাইন-আপ অ্যাপ্রুভাল', 'Player Approvals'),
+                            t('লাইভ স্কোর ও ড্র পরিচালনা', 'Live Scores & Draw'),
                           ].map((perm) => (
                             <li
                               key={perm}
-                              className={`flex items-center gap-1.5 ${
-                                isSky ? 'text-slate-700' : 'text-purple-100/90'
-                              }`}
+                              className="flex items-center gap-1.5 text-emerald-100/90"
                             >
-                              <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                               <span>{perm}</span>
                             </li>
                           ))}
@@ -523,25 +512,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         type="button"
                         disabled={adminSigningIn}
                         onClick={() => void handleAdminGoogleSignIn()}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
+                        className="w-full relative overflow-hidden inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 disabled:opacity-60 border border-emerald-300/40 px-5 py-3 text-sm font-bold text-white cursor-pointer transition-all shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)]"
                       >
-                        <ShieldCheck className="w-4 h-4 shrink-0" />
-                        <span>
-                          {adminSigningIn ? 'যাচাই করা হচ্ছে...' : 'Google দিয়ে অ্যাডমিন লগইন'}
+                        <Terminal className="w-4 h-4 shrink-0" />
+                        <span className="font-mono-tabular tracking-wide">
+                          {adminSigningIn
+                            ? t('যাচাই করা হচ্ছে...', 'VERIFYING...')
+                            : t('Google দিয়ে অ্যাডমিন লগইন', 'AUTH // Google Admin')}
                         </span>
                       </button>
 
-                      <div
-                        className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed ${
-                          isSky
-                            ? 'border-amber-200 bg-amber-50 text-amber-900'
-                            : 'border-amber-400/25 bg-amber-500/8 text-amber-200/90'
-                        }`}
-                      >
-                        <ShieldAlert className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
+                      <div className="flex items-start gap-2 rounded-xl border border-amber-400/30 bg-[#120D04] px-3 py-2.5 text-[11px] leading-relaxed text-amber-200/90">
+                        <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
                         <span>
-                          অন্য কোনো অ্যাকাউন্ট দিয়ে লগইন করলে এডিট অ্যাক্সেস পাওয়া যাবে না; আপনি
-                          শুধুমাত্র ভিউয়ার বা অনুমোদিত প্লেয়ার হিসেবে দেখতে পারবেন।
+                          {t(
+                            'অন্য কোনো অ্যাকাউন্ট দিয়ে লগইন করলে এডিট অ্যাক্সেস পাওয়া যাবে না; আপনি শুধুমাত্র ভিউয়ার বা অনুমোদিত প্লেয়ার হিসেবে দেখতে পারবেন।',
+                            'Other accounts receive viewer or approved player read-only access only.'
+                          )}
                         </span>
                       </div>
                     </div>
@@ -828,59 +815,56 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               {/* STATE B: Signed in as Admin */}
               {user && isAdmin && (
                 <div className="space-y-4">
-                  <div
-                    className={`rounded-2xl border p-4 flex items-center gap-3.5 ${
-                      isSky
-                        ? 'border-emerald-300 bg-emerald-50'
-                        : 'border-emerald-400/35 bg-emerald-500/10'
-                    }`}
-                  >
-                    <AvatarImage
-                      src={user.photoURL}
-                      alt={user.displayName || 'Admin'}
-                      sizeClass="w-12 h-12"
-                    />
-                    <div className="min-w-0">
-                      <div
-                        className={`flex items-center gap-1.5 text-sm font-bold ${
-                          isSky ? 'text-slate-900' : 'text-white'
-                        }`}
-                      >
-                        <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                        <span className="truncate">{user.displayName || 'অ্যাডমিন'}</span>
-                      </div>
-                      <div
-                        className={`text-xs truncate ${
-                          isSky ? 'text-emerald-700' : 'text-emerald-200/90'
-                        }`}
-                      >
-                        {ADMIN_EMAIL}
+                  <div className="admin-console-surface relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-[#040B08] p-4 space-y-3 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.45)]">
+                    <span aria-hidden="true" className="admin-scan-bar" />
+                    <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-emerald-500/25 font-mono-tabular text-[10px] tracking-widest uppercase">
+                      <span className="inline-flex items-center gap-1.5 text-cyan-300 font-bold">
+                        <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+                        OWNER_ADMIN
+                      </span>
+                      <span className="text-emerald-300 font-bold">VERIFIED</span>
+                    </div>
+                    <div className="relative z-10 flex items-center gap-3.5">
+                      <AvatarImage
+                        src={user.photoURL}
+                        alt={user.displayName || 'Admin'}
+                        sizeClass="w-12 h-12"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-emerald-50">
+                          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span className="truncate">{user.displayName || 'Admin'}</span>
+                        </div>
+                        <div className="font-mono-tabular text-xs text-cyan-300/90 truncate">
+                          {ADMIN_EMAIL}
+                        </div>
                       </div>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={onEnterApp}
-                      className="rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                      onClick={onOpenAdminStudio}
+                      className="rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-300/40 px-4 py-2.5 text-sm font-bold text-white cursor-pointer inline-flex items-center justify-center gap-1.5"
                     >
-                      হোমপেজে যান
+                      <Terminal className="w-4 h-4" />
+                      {t('কমান্ড স্টুডিও', 'Admin Studio')}
                     </button>
                     <button
                       type="button"
-                      onClick={onOpenAdminStudio}
-                      className={subtleBtnClass}
+                      onClick={onEnterApp}
+                      className="rounded-xl border border-emerald-400/35 bg-[#06120E] hover:bg-emerald-950 px-4 py-2.5 text-sm font-semibold text-emerald-100 cursor-pointer"
                     >
-                      অ্যাডমিন স্টুডিও
+                      {t('হোমপেজে যান', 'Enter App')}
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs text-rose-400 hover:underline py-1 cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs text-rose-400 hover:underline py-1 cursor-pointer font-mono-tabular"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    লগআউট করুন
+                    {t('লগআউট করুন', 'SIGN_OUT')}
                   </button>
                 </div>
               )}

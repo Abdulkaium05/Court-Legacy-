@@ -1,4 +1,4 @@
-export type AppTheme = 'dark' | 'sky' | 'emerald' | 'sunset' | 'crimson' | 'ocean';
+export type AppTheme = 'dark' | 'sky' | 'emerald' | 'sunset' | 'crimson' | 'ocean' | 'admin';
 
 export interface ThemeMeta {
   id: AppTheme;
@@ -57,5 +57,13 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     mode: 'dark',
     swatches: ['#040B16', '#0B182B', '#06B6D4'],
     accentHex: '#06B6D4',
+  },
+  {
+    id: 'admin',
+    label: 'কমান্ড কনসোল (Admin)',
+    subtitle: 'ইঞ্জিনিয়ার ও ক্রিয়েটার · অবসিডিয়ান ও এমারেল্ড সায়ান',
+    mode: 'dark',
+    swatches: ['#040907', '#0A1612', '#10B981'],
+    accentHex: '#10B981',
   },
 ];

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Edit3,
+  IdCard,
   Plus,
   RefreshCw,
   Shuffle,
@@ -15,7 +16,9 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, PlayerEntry, Team } from '../types';
+import type { LegacyPlayer } from '../types/legacy';
 import { generateRandomTeams, toBanglaNum } from '../utils/tournament';
+import { PlayerNameLink } from './PlayerNameLink';
 import { SpinWheelModal } from './SpinWheelModal';
 
 interface DrawViewProps {
@@ -25,6 +28,9 @@ interface DrawViewProps {
   teams: Team[];
   groups: Group[];
   hasCompletedMatches: boolean;
+  legacyPlayers?: LegacyPlayer[];
+  onSelectPlayer?: (player: LegacyPlayer) => void;
+  onOpenLinkIds?: () => void;
   onAddCaptain: (name: string) => void;
   onAddCaptainsBulk: (names: string[]) => void;
   onRemoveCaptain: (id: string) => void;
@@ -42,7 +48,14 @@ interface DrawViewProps {
   }) => void;
   onUpdateTeamFull: (
     teamId: string,
-    patch: { captainName?: string; playerName?: string; name?: string; groupId?: string | null }
+    patch: {
+      captainName?: string;
+      playerName?: string;
+      captainAccountId?: string | null;
+      playerAccountId?: string | null;
+      name?: string;
+      groupId?: string | null;
+    }
   ) => void;
   onDeleteTeam: (teamId: string) => void;
   onSwapPartners: (teamAId: string, teamBId: string) => void;
@@ -251,6 +264,9 @@ export const DrawView: React.FC<DrawViewProps> = ({
   teams,
   groups,
   hasCompletedMatches,
+  legacyPlayers = [],
+  onSelectPlayer,
+  onOpenLinkIds,
   onAddCaptain,
   onAddCaptainsBulk,
   onRemoveCaptain,
@@ -616,7 +632,17 @@ export const DrawView: React.FC<DrawViewProps> = ({
             )}
           </div>
           {teams.length > 0 && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {isAdmin && onOpenLinkIds && (
+                <button
+                  type="button"
+                  onClick={onOpenLinkIds}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/22 px-3 py-1.5 text-xs font-semibold text-emerald-200 cursor-pointer transition-colors"
+                >
+                  <IdCard className="w-3.5 h-3.5" />
+                  {t('আইডি রিপ্লেস / লিঙ্ক', 'Replace Name with ID')}
+                </button>
+              )}
               {isAdmin && swapSourceId && (
                 <button
                   type="button"
@@ -792,14 +818,34 @@ export const DrawView: React.FC<DrawViewProps> = ({
                   ) : (
                     <>
                       <div className="text-base font-bold text-white mb-2 truncate">{team.name}</div>
-                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-purple-500/15 text-xs">
-                        <span className="text-purple-100 truncate">
-                          <span className="text-purple-300/65">{t('ক্যাপ্টেন:', 'C:')}</span>{' '}
-                          <strong className="font-semibold text-white">{team.captainName}</strong>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-purple-500/15 text-xs">
+                        <span className="text-purple-100 truncate flex items-center gap-1 min-w-0">
+                          <span className="text-purple-300/65 shrink-0">{t('ক্যাপ্টেন:', 'C:')}</span>
+                          <strong className="font-semibold text-white truncate">
+                            {onSelectPlayer ? (
+                              <PlayerNameLink
+                                name={team.captainName}
+                                accountId={team.captainAccountId}
+                                legacyPlayers={legacyPlayers}
+                                onSelectPlayer={onSelectPlayer}
+                              />
+                            ) : (
+                              team.captainName
+                            )}
+                          </strong>
                         </span>
-                        <span className="text-purple-200 truncate">
-                          <span className="text-purple-300/65">{t('পার্টনার:', 'P:')}</span>{' '}
-                          {team.playerName}
+                        <span className="text-purple-200 truncate flex items-center gap-1 min-w-0">
+                          <span className="text-purple-300/65 shrink-0">{t('পার্টনার:', 'P:')}</span>
+                          {onSelectPlayer ? (
+                            <PlayerNameLink
+                              name={team.playerName}
+                              accountId={team.playerAccountId}
+                              legacyPlayers={legacyPlayers}
+                              onSelectPlayer={onSelectPlayer}
+                            />
+                          ) : (
+                            team.playerName
+                          )}
                         </span>
                       </div>
                     </>
