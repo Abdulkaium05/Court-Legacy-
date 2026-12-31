@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Check, Palette, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { THEME_OPTIONS, type AppTheme } from '../types/theme';
 
 interface ThemePickerModalProps {
@@ -13,6 +14,7 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
   onSelectTheme,
   onClose,
 }) => {
+  const { lang, t } = useLanguage();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -40,17 +42,20 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
             </div>
             <div>
               <h3 id="theme-picker-title" className="text-lg sm:text-xl font-bold text-white">
-                অ্যাপের থিম নির্বাচন করুন
+                {t('অ্যাপের থিম নির্বাচন করুন', 'Choose App Theme')}
               </h3>
               <p className="text-xs text-purple-300/75">
-                পছন্দের থিম বেছে নিন — স্বয়ংক্রিয়ভাবে সেভ হয়ে থাকবে।
+                {t(
+                  'পছন্দের থিম বেছে নিন — স্বয়ংক্রিয়ভাবে সেভ হয়ে থাকবে।',
+                  'Pick your preferred look — saved automatically.'
+                )}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t('বন্ধ করুন', 'Close')}
             className="p-2 rounded-xl text-purple-200/75 hover:text-white hover:bg-purple-500/15 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -120,9 +125,11 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-sm font-bold text-white flex items-center gap-1.5">
-                      <span>{opt.label}</span>
+                      <span>{lang === 'en' ? opt.labelEn : opt.label}</span>
                     </div>
-                    <div className="text-[11px] text-purple-300/75 mt-0.5">{opt.subtitle}</div>
+                    <div className="text-[11px] text-purple-300/75 mt-0.5">
+                      {lang === 'en' ? opt.subtitleEn : opt.subtitle}
+                    </div>
                   </div>
                   {active && (
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-purple-600 text-white shrink-0">
@@ -141,7 +148,7 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({
             onClick={onClose}
             className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
           >
-            সম্পন্ন
+            {t('সম্পন্ন', 'Done')}
           </button>
         </div>
       </div>

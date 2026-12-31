@@ -12,6 +12,7 @@ import type {
   TournamentSettings,
   TournamentState,
 } from '../types';
+import { pickLang } from '../utils/lang';
 import { generateRoundRobinSchedule, uid } from '../utils/tournament';
 
 const LOCAL_HOST_STORAGE_KEY = 'court_legacy_offline_host_v1';
@@ -23,7 +24,10 @@ function createInitialOfflineTournament(): TournamentState {
     settings: {
       ...base.settings,
       title: 'My Local Tournament',
-      subtitle: 'অফলাইন টুর্নামেন্ট · শুধুমাত্র এই ডিভাইসে সংরক্ষিত',
+      subtitle: pickLang(
+        'অফলাইন টুর্নামেন্ট · শুধুমাত্র এই ডিভাইসে সংরক্ষিত',
+        'Offline Tournament · Saved only on this device'
+      ),
     },
   };
 }
@@ -243,7 +247,7 @@ export function useLocalTournamentStore() {
           captainName: capName,
           playerId: uid('plr'),
           playerName: plrName,
-          name: input.teamName?.trim() || `${capName} ও ${plrName}`,
+          name: input.teamName?.trim() || `${capName} ${pickLang('ও', '&')} ${plrName}`,
           groupId: input.groupId,
           seedOrder: nextSeed,
         };
@@ -273,11 +277,13 @@ export function useLocalTournamentStore() {
             patch.captainName !== undefined ? patch.captainName.trim() || t.captainName : t.captainName;
           const playerName =
             patch.playerName !== undefined ? patch.playerName.trim() || t.playerName : t.playerName;
-          const autoName = `${captainName} ও ${playerName}`;
+          const sep = pickLang('ও', '&');
+          const autoName = `${captainName} ${sep} ${playerName}`;
           const name =
             patch.name !== undefined
               ? patch.name.trim() || autoName
-              : t.name === `${t.captainName} ও ${t.playerName}`
+              : t.name === `${t.captainName} ও ${t.playerName}` ||
+                t.name === `${t.captainName} & ${t.playerName}`
               ? autoName
               : t.name;
           const next: Team = {
@@ -325,7 +331,7 @@ export function useLocalTournamentStore() {
                 ...t,
                 playerId: b.playerId,
                 playerName: b.playerName,
-                name: `${t.captainName} ও ${b.playerName}`,
+                name: `${t.captainName} ${pickLang('ও', '&')} ${b.playerName}`,
               };
               if (b.playerAccountId) next.playerAccountId = b.playerAccountId;
               else delete next.playerAccountId;
@@ -336,7 +342,7 @@ export function useLocalTournamentStore() {
                 ...t,
                 playerId: a.playerId,
                 playerName: a.playerName,
-                name: `${t.captainName} ও ${a.playerName}`,
+                name: `${t.captainName} ${pickLang('ও', '&')} ${a.playerName}`,
               };
               if (a.playerAccountId) next.playerAccountId = a.playerAccountId;
               else delete next.playerAccountId;
@@ -680,7 +686,10 @@ export function useLocalTournamentStore() {
       settings: {
         ...sample.settings,
         title: 'My Local Tournament',
-        subtitle: 'অফলাইন নমুনা টুর্নামেন্ট · শুধুমাত্র এই ডিভাইসে সংরক্ষিত',
+        subtitle: pickLang(
+          'অফলাইন নমুনা টুর্নামেন্ট · শুধুমাত্র এই ডিভাইসে সংরক্ষিত',
+          'Offline Sample Tournament · Saved only on this device'
+        ),
       },
     });
   }, [updateState]);
@@ -699,12 +708,18 @@ export function useLocalTournamentStore() {
           !Array.isArray(parsed.teams) ||
           !Array.isArray(parsed.matches)
         ) {
-          return { ok: false, error: 'ফাইলের ফরম্যাট সঠিক নয়।' };
+          return {
+            ok: false,
+            error: pickLang('ফাইলের ফরম্যাট সঠিক নয়।', 'Invalid backup file format.'),
+          };
         }
         updateState(normalizeLocalTournament(parsed));
         return { ok: true };
       } catch {
-        return { ok: false, error: 'JSON ফাইল পড়া যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('JSON ফাইল পড়া যায়নি।', 'Failed to read JSON file.'),
+        };
       }
     },
     [updateState]

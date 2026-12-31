@@ -14,10 +14,11 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, PlayerEntry, Team } from '../types';
 import type { LegacyPlayer } from '../types/legacy';
-import { generateRandomTeams, toBanglaNum } from '../utils/tournament';
+import { generateRandomTeams } from '../utils/tournament';
 import { PlayerNameLink } from './PlayerNameLink';
 import { SpinWheelModal } from './SpinWheelModal';
 
@@ -83,6 +84,8 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
   onRemove,
   onRename,
 }) => {
+  const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [inputValue, setInputValue] = useState('');
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -137,7 +140,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
             onClick={() => setBulkMode((v) => !v)}
             className="text-xs text-[#C084FC] hover:text-white underline underline-offset-2 mt-0.5 whitespace-nowrap cursor-pointer"
           >
-            {bulkMode ? 'একটি করে লিখুন' : 'একসাথে পেস্ট'}
+            {bulkMode ? t('একটি করে লিখুন', 'Single Entry') : t('একসাথে পেস্ট', 'Bulk Paste')}
           </button>
         </div>
       </div>
@@ -148,7 +151,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder={items.length >= 10 ? 'সর্বোচ্চ ১০ জন যুক্ত হয়েছে' : placeholder}
+            placeholder={items.length >= 10 ? t('সর্বোচ্চ ১০ জন যুক্ত হয়েছে', 'Maximum 10 added') : placeholder}
             disabled={items.length >= 10}
             className="flex-1 min-w-0 rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2.5 text-sm text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400 disabled:opacity-50"
           />
@@ -158,7 +161,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
             className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer min-h-[42px]"
           >
             <Plus className="w-4 h-4" />
-            যোগ
+            {t('যোগ', 'Add')}
           </button>
         </form>
       ) : (
@@ -167,7 +170,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
             rows={3}
-            placeholder="প্রতি লাইনে বা কমা দিয়ে নাম লিখুন (যেমন: রাকিব, সাকিব, তামিম)"
+            placeholder={t('প্রতি লাইনে বা কমা দিয়ে নাম লিখুন (যেমন: রাকিব, সাকিব, তামিম)', 'Enter names separated by lines or commas (e.g. Rakib, Sakib, Tamim)')}
             className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2.5 text-sm text-white placeholder:text-purple-300/40 focus:outline-none focus:border-purple-400 resize-none"
           />
           <div className="flex justify-end gap-2">
@@ -176,14 +179,14 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
               onClick={() => setBulkMode(false)}
               className="px-3 py-1.5 text-xs text-purple-200 hover:text-white cursor-pointer"
             >
-              বাতিল
+              {t('বাতিল', 'Cancel')}
             </button>
             <button
               type="button"
               onClick={handleBulkSubmit}
               className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white cursor-pointer"
             >
-              তালিকায় যুক্ত করুন
+              {t('তালিকায় যুক্ত করুন', 'Add to List')}
             </button>
           </div>
         </div>
@@ -192,7 +195,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
       {items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center text-sm text-purple-200/50 border border-dashed border-purple-500/20 rounded-xl">
           <Users className="w-6 h-6 mb-2 opacity-60" />
-          <span>কমপক্ষে ৪ জন এবং সর্বোচ্চ ১০ জনের নাম যুক্ত করুন</span>
+          <span>{t('কমপক্ষে ৪ জন এবং সর্বোচ্চ ১০ জনের নাম যুক্ত করুন', 'Add between 4 and 10 names')}</span>
         </div>
       ) : (
         <ul className="divide-y divide-purple-500/15 -mx-1">
@@ -202,7 +205,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
               className="flex items-center gap-3 px-2 py-2.5 hover:bg-purple-500/5 rounded-lg transition-colors"
             >
               <span className="font-mono-tabular text-xs text-purple-300/70 w-5 shrink-0">
-                {toBanglaNum(idx + 1)}.
+                {num(idx + 1)}.
               </span>
               {editingId === item.id ? (
                 <div className="flex-1 flex items-center gap-2 min-w-0">
@@ -220,7 +223,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
                   <button
                     type="button"
                     onClick={saveEdit}
-                    aria-label="নাম সংরক্ষণ করুন"
+                    aria-label={t('নাম সংরক্ষণ করুন', 'Save name')}
                     className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
@@ -229,12 +232,12 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
               ) : (
                 <>
                   <span className="flex-1 text-sm font-medium text-[#F5F3FF] truncate">
-                    {item.name}
+                    {tx(item.name)}
                   </span>
                   <button
                     type="button"
                     onClick={() => startEdit(item)}
-                    aria-label={`${item.name} সম্পাদনা করুন`}
+                    aria-label={t(`${item.name} সম্পাদনা করুন`, `Edit ${item.name}`)}
                     className="p-1.5 rounded-lg text-purple-300/60 hover:text-purple-100 hover:bg-purple-500/15 transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -242,7 +245,7 @@ const RosterColumn: React.FC<RosterColumnProps> = ({
                   <button
                     type="button"
                     onClick={() => onRemove(item.id)}
-                    aria-label={`${item.name} মুছুন`}
+                    aria-label={t(`${item.name} মুছুন`, `Remove ${item.name}`)}
                     className="p-1.5 rounded-lg text-rose-300/60 hover:text-rose-200 hover:bg-rose-500/15 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -283,6 +286,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
   onNavigateToGroups,
 }) => {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [spinModalTeams, setSpinModalTeams] = useState<Team[] | null>(null);
   const [drawMessage, setDrawMessage] = useState<string | null>(null);
   const [pendingConfirmRedraw, setPendingConfirmRedraw] = useState<'spin' | 'instant' | null>(null);
@@ -316,7 +320,12 @@ export const DrawView: React.FC<DrawViewProps> = ({
     const finalTeams = generateRandomTeams(captains, players, groups);
     onCommitTeams(finalTeams, true);
     setSpinModalTeams(finalTeams);
-    setDrawMessage(`${toBanglaNum(finalTeams.length)}টি দল সফলভাবে তৈরি হয়েছে এবং গ্রুপে বণ্টন করা হয়েছে।`);
+    setDrawMessage(
+      t(
+        `${num(finalTeams.length)}টি দল সফলভাবে তৈরি হয়েছে এবং গ্রুপে বণ্টন করা হয়েছে।`,
+        `${finalTeams.length} teams successfully created and assigned to groups.`
+      )
+    );
   };
 
   const executeInstantDraw = () => {
@@ -324,7 +333,12 @@ export const DrawView: React.FC<DrawViewProps> = ({
     setSwapSourceId(null);
     const finalTeams = generateRandomTeams(captains, players, groups);
     onCommitTeams(finalTeams, true);
-    setDrawMessage(`${toBanglaNum(finalTeams.length)}টি দল তাৎক্ষণিকভাবে তৈরি হয়েছে এবং গ্রুপে বণ্টন করা হয়েছে।`);
+    setDrawMessage(
+      t(
+        `${num(finalTeams.length)}টি দল তাৎক্ষণিকভাবে তৈরি হয়েছে এবং গ্রুপে বণ্টন করা হয়েছে।`,
+        `${finalTeams.length} teams created instantly and assigned to groups.`
+      )
+    );
   };
 
   const requestDraw = (mode: 'spin' | 'instant') => {
@@ -350,7 +364,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
     setManPlayer('');
     setManTeamName('');
     setShowManualForm(false);
-    setDrawMessage('নতুন ম্যানুয়াল দল সফলভাবে যুক্ত হয়েছে।');
+    setDrawMessage(t('নতুন ম্যানুয়াল দল সফলভাবে যুক্ত হয়েছে।', 'New manual team added successfully.'));
   };
 
   const startTeamEdit = (team: Team) => {
@@ -411,7 +425,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
             >
               <UserPlus className="w-4 h-4 text-purple-300" />
-              ম্যানুয়াল দল যোগ
+              {t('ম্যানুয়াল দল যোগ', 'Add Manual Team')}
             </button>
             <button
               type="button"
@@ -420,7 +434,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-medium text-purple-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
             >
               <Zap className="w-4 h-4 text-purple-300" />
-              তাৎক্ষণিক ড্র
+              {t('তাৎক্ষণিক ড্র', 'Instant Draw')}
             </button>
             <button
               type="button"
@@ -429,7 +443,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-700 via-purple-600 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 disabled:opacity-40 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white transition-all whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
             >
               <Shuffle className="w-4 h-4" />
-              স্পিন ড্র শুরু করুন
+              {t('স্পিন ড্র শুরু করুন', 'Start Spin Draw')}
             </button>
           </div>
         )}
@@ -442,10 +456,10 @@ export const DrawView: React.FC<DrawViewProps> = ({
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-purple-300" />
-                নিজের পছন্দমতো দল তৈরি করুন
+                {t('নিজের পছন্দমতো দল তৈরি করুন', 'Create a Custom Team')}
               </h3>
               <p className="text-xs text-purple-300/75 mt-0.5">
-                তালিকা থেকে নির্বাচন করুন অথবা সরাসরি নতুন নাম টাইপ করুন।
+                {t('তালিকা থেকে নির্বাচন করুন অথবা সরাসরি নতুন নাম টাইপ করুন।', 'Pick from the roster or type new names directly.')}
               </p>
             </div>
             <button
@@ -470,47 +484,47 @@ export const DrawView: React.FC<DrawViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>ক্যাপ্টেনের নাম *</span>
+              <span>{t('ক্যাপ্টেনের নাম *', 'Captain Name *')}</span>
               <input
                 type="text"
                 list="captain-suggestions"
                 value={manCaptain}
                 onChange={(e) => setManCaptain(e.target.value)}
                 required
-                placeholder="নাম লিখুন বা বেছে নিন"
+                placeholder={t('নাম লিখুন বা বেছে নিন', 'Type or select a name')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>পার্টনারের নাম *</span>
+              <span>{t('পার্টনারের নাম *', 'Partner Name *')}</span>
               <input
                 type="text"
                 list="player-suggestions"
                 value={manPlayer}
                 onChange={(e) => setManPlayer(e.target.value)}
                 required
-                placeholder="নাম লিখুন বা বেছে নিন"
+                placeholder={t('নাম লিখুন বা বেছে নিন', 'Type or select a name')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>দলের নাম (ঐচ্ছিক)</span>
+              <span>{t('দলের নাম (ঐচ্ছিক)', 'Team Name (Optional)')}</span>
               <input
                 type="text"
                 value={manTeamName}
                 onChange={(e) => setManTeamName(e.target.value)}
-                placeholder="ফাঁকা রাখলে স্বয়ংক্রিয়"
+                placeholder={t('ফাঁকা রাখলে স্বয়ংক্রিয়', 'Auto-generated if empty')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </label>
             <label className="space-y-1.5 text-xs text-purple-200">
-              <span>গ্রুপ</span>
+              <span>{t('গ্রুপ', 'Group')}</span>
               <select
                 value={manGroupId}
                 onChange={(e) => setManGroupId(e.target.value)}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               >
-                <option value="">গ্রুপহীন</option>
+                <option value="">{t('গ্রুপহীন', 'Unassigned')}</option>
                 {sortedGroups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -526,14 +540,14 @@ export const DrawView: React.FC<DrawViewProps> = ({
               onClick={() => setShowManualForm(false)}
               className="px-4 py-2 rounded-xl text-sm text-purple-200 hover:bg-purple-500/10 cursor-pointer"
             >
-              বাতিল
+              {t('বাতিল', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={!manCaptain.trim() || !manPlayer.trim()}
               className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-sm font-semibold text-white cursor-pointer"
             >
-              দল যুক্ত করুন
+              {t('দল যুক্ত করুন', 'Add Team')}
             </button>
           </div>
         </form>
@@ -543,7 +557,10 @@ export const DrawView: React.FC<DrawViewProps> = ({
       {pendingConfirmRedraw && (
         <div className="court-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/40 bg-amber-950/20">
           <p className="text-sm text-amber-100">
-            নতুন করে ড্র দিলে আগের ম্যাচ শিডিউল, স্কোর ও নকআউট ফলাফল মুছে যাবে। আপনি কি নতুন দল তৈরি করতে চান?
+            {t(
+              'নতুন করে ড্র দিলে আগের ম্যাচ শিডিউল, স্কোর ও নকআউট ফলাফল মুছে যাবে। আপনি কি নতুন দল তৈরি করতে চান?',
+              'Re-drawing teams will clear existing match schedules, scores, and knockout results. Proceed?'
+            )}
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -551,7 +568,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
               onClick={() => setPendingConfirmRedraw(null)}
               className="px-4 py-2 rounded-xl border border-purple-500/30 text-sm text-purple-100 hover:bg-purple-500/10 cursor-pointer"
             >
-              না, রাখুন
+              {t('না, রাখুন', 'No, Keep')}
             </button>
             <button
               type="button"
@@ -560,7 +577,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
               }
               className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
             >
-              হ্যাঁ, নতুন ড্র দিন
+              {t('হ্যাঁ, নতুন ড্র দিন', 'Yes, Re-Draw')}
             </button>
           </div>
         </div>
@@ -571,12 +588,18 @@ export const DrawView: React.FC<DrawViewProps> = ({
           {/* Warnings & messages */}
           {!canDraw && (
             <div className="text-sm text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-xl px-4 py-3">
-              স্পিন ড্র চালু করতে কমপক্ষে ৪ জন ক্যাপ্টেন এবং ৪ জন সাধারণ প্লেয়ার যুক্ত করুন — অথবা উপরের “ম্যানুয়াল দল যোগ” ব্যবহার করুন।
+              {t(
+                'স্পিন ড্র চালু করতে কমপক্ষে ৪ জন ক্যাপ্টেন এবং ৪ জন সাধারণ প্লেয়ার যুক্ত করুন — অথবা উপরের “ম্যানুয়াল দল যোগ” ব্যবহার করুন।',
+                'Add at least 4 captains and 4 players to start the spin draw — or use "Add Manual Team" above.'
+              )}
             </div>
           )}
           {countMismatch && (
             <div className="text-sm text-purple-200 bg-purple-500/10 border border-purple-400/25 rounded-xl px-4 py-3">
-              ক্যাপ্টেন ({toBanglaNum(captains.length)}) ও প্লেয়ার ({toBanglaNum(players.length)}) সংখ্যা সমান নয় — ড্র দিলে প্রথম {toBanglaNum(minCount)} জন করে পেয়ার তৈরি হবে।
+              {t(
+                `ক্যাপ্টেন (${num(captains.length)}) ও প্লেয়ার (${num(players.length)}) সংখ্যা সমান নয় — ড্র দিলে প্রথম ${num(minCount)} জন করে পেয়ার তৈরি হবে।`,
+                `Captain (${captains.length}) and player (${players.length}) counts differ — the draw will pair the first ${minCount} from each list.`
+              )}
             </div>
           )}
           {drawMessage && !spinModalTeams && (
@@ -587,7 +610,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                 onClick={onNavigateToGroups}
                 className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold hover:text-white cursor-pointer"
               >
-                গ্রুপ দেখুন <ArrowRight className="w-4 h-4" />
+                {t('গ্রুপ দেখুন', 'View Groups')} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           )}
@@ -595,9 +618,9 @@ export const DrawView: React.FC<DrawViewProps> = ({
           {/* Two input columns: Captains & Normal Players */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             <RosterColumn
-              title="ক্যাপ্টেন তালিকা"
-              subtitle="প্রতি দলের নেতৃত্ব দেবেন (৪–১০ জন)"
-              placeholder="ক্যাপ্টেনের নাম লিখুন..."
+              title={t('ক্যাপ্টেন তালিকা', 'Captains Roster')}
+              subtitle={t('প্রতি দলের নেতৃত্ব দেবেন (৪–১০ জন)', 'Team leaders (4–10 players)')}
+              placeholder={t('ক্যাপ্টেনের নাম লিখুন...', 'Enter captain name...')}
               items={captains}
               onAdd={onAddCaptain}
               onBulkAdd={onAddCaptainsBulk}
@@ -605,9 +628,9 @@ export const DrawView: React.FC<DrawViewProps> = ({
               onRename={onUpdateCaptainName}
             />
             <RosterColumn
-              title="সাধারণ প্লেয়ার তালিকা"
-              subtitle="স্পিন ড্র-এর মাধ্যমে ক্যাপ্টেনের সাথে পেয়ার হবেন (৪–১০ জন)"
-              placeholder="প্লেয়ারের নাম লিখুন..."
+              title={t('সাধারণ প্লেয়ার তালিকা', 'Players Roster')}
+              subtitle={t('স্পিন ড্র-এর মাধ্যমে ক্যাপ্টেনের সাথে পেয়ার হবেন (৪–১০ জন)', 'Paired with captains via spin draw (4–10 players)')}
+              placeholder={t('প্লেয়ারের নাম লিখুন...', 'Enter player name...')}
               items={players}
               onAdd={onAddPlayer}
               onBulkAdd={onAddPlayersBulk}
@@ -701,10 +724,12 @@ export const DrawView: React.FC<DrawViewProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="text-xs text-purple-300/80 font-medium">
-                      <span>দল #{toBanglaNum(idx + 1)}</span>
+                      <span>{t(`দল #${num(idx + 1)}`, `Team #${idx + 1}`)}</span>
                       <span aria-hidden="true" className="mx-1.5">·</span>
                       <span>
-                        {team.groupId ? groupNameMap.get(team.groupId) ?? 'গ্রুপহীন' : 'গ্রুপহীন'}
+                        {team.groupId
+                          ? tx(groupNameMap.get(team.groupId)) || t('গ্রুপহীন', 'Unassigned')
+                          : t('গ্রুপহীন', 'Unassigned')}
                       </span>
                     </div>
                     {isAdmin && !isEditing && (
@@ -715,8 +740,8 @@ export const DrawView: React.FC<DrawViewProps> = ({
                             e.stopPropagation();
                             startTeamEdit(team);
                           }}
-                          aria-label="দল এডিট করুন"
-                          title="দল এডিট করুন"
+                          aria-label={t('দল এডিট করুন', 'Edit team')}
+                          title={t('দল এডিট করুন', 'Edit team')}
                           className="p-1.5 rounded-lg text-purple-300/70 hover:text-white hover:bg-purple-500/20 cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -727,8 +752,8 @@ export const DrawView: React.FC<DrawViewProps> = ({
                             e.stopPropagation();
                             setSwapSourceId(isSwapSelected ? null : team.id);
                           }}
-                          aria-label="পার্টনার অদলবদল করুন"
-                          title="পার্টনার অদলবদল করুন"
+                          aria-label={t('পার্টনার অদলবদল করুন', 'Swap partner')}
+                          title={t('পার্টনার অদলবদল করুন', 'Swap partner')}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isSwapSelected
                               ? 'bg-purple-500 text-white'
@@ -743,8 +768,8 @@ export const DrawView: React.FC<DrawViewProps> = ({
                             e.stopPropagation();
                             onDeleteTeam(team.id);
                           }}
-                          aria-label="দল মুছুন"
-                          title="দল মুছুন"
+                          aria-label={t('দল মুছুন', 'Delete team')}
+                          title={t('দল মুছুন', 'Delete team')}
                           className="p-1.5 rounded-lg text-rose-300/60 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -756,7 +781,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                   {isAdmin && isEditing ? (
                     <div className="space-y-2.5" onClick={(e) => e.stopPropagation()}>
                       <label className="block text-[11px] text-purple-300">
-                        ক্যাপ্টেন
+                        {t('ক্যাপ্টেন', 'Captain')}
                         <input
                           type="text"
                           value={editCap}
@@ -765,7 +790,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                         />
                       </label>
                       <label className="block text-[11px] text-purple-300">
-                        পার্টনার
+                        {t('পার্টনার', 'Partner')}
                         <input
                           type="text"
                           value={editPlr}
@@ -774,7 +799,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                         />
                       </label>
                       <label className="block text-[11px] text-purple-300">
-                        দলের নাম
+                        {t('দলের নাম', 'Team Name')}
                         <input
                           type="text"
                           value={editName}
@@ -783,13 +808,13 @@ export const DrawView: React.FC<DrawViewProps> = ({
                         />
                       </label>
                       <label className="block text-[11px] text-purple-300">
-                        গ্রুপ
+                        {t('গ্রুপ', 'Group')}
                         <select
                           value={editGroupId}
                           onChange={(e) => setEditGroupId(e.target.value)}
                           className="mt-1 w-full rounded-lg bg-[#0B0714] border border-purple-400/50 px-2.5 py-1.5 text-sm text-white"
                         >
-                          <option value="">গ্রুপহীন</option>
+                          <option value="">{t('গ্রুপহীন', 'Unassigned')}</option>
                           {sortedGroups.map((g) => (
                             <option key={g.id} value={g.id}>
                               {g.name}
@@ -803,7 +828,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                           onClick={() => setEditingTeamId(null)}
                           className="px-3 py-1.5 rounded-lg text-xs text-purple-200 hover:bg-purple-500/15 cursor-pointer"
                         >
-                          বাতিল
+                          {t('বাতিল', 'Cancel')}
                         </button>
                         <button
                           type="button"
@@ -811,13 +836,13 @@ export const DrawView: React.FC<DrawViewProps> = ({
                           className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          সংরক্ষণ
+                          {t('সংরক্ষণ', 'Save')}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <>
-                      <div className="text-base font-bold text-white mb-2 truncate">{team.name}</div>
+                      <div className="text-base font-bold text-white mb-2 truncate">{tx(team.name)}</div>
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-purple-500/15 text-xs">
                         <span className="text-purple-100 truncate flex items-center gap-1 min-w-0">
                           <span className="text-purple-300/65 shrink-0">{t('ক্যাপ্টেন:', 'C:')}</span>
@@ -830,7 +855,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                                 onSelectPlayer={onSelectPlayer}
                               />
                             ) : (
-                              team.captainName
+                              tx(team.captainName)
                             )}
                           </strong>
                         </span>
@@ -844,7 +869,7 @@ export const DrawView: React.FC<DrawViewProps> = ({
                               onSelectPlayer={onSelectPlayer}
                             />
                           ) : (
-                            team.playerName
+                            tx(team.playerName)
                           )}
                         </span>
                       </div>

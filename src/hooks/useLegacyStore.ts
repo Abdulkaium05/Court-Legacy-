@@ -20,6 +20,7 @@ import type {
   LegacyPlayer,
   LegacyState,
 } from '../types/legacy';
+import { pickLang } from '../utils/lang';
 import { uid } from '../utils/tournament';
 
 const LEGACY_STORAGE_KEY = 'court_legacy_archive_v2';
@@ -79,6 +80,7 @@ export function useLegacyStore(isAdmin: boolean) {
               introText: String(data.introText ?? prev.club.introText),
               courtLocation: String(data.courtLocation ?? prev.club.courtLocation),
               tagline: String(data.tagline ?? prev.club.tagline),
+              heroImageUrl: typeof data.heroImageUrl === 'string' ? data.heroImageUrl : '',
             },
           }));
         } else {
@@ -190,7 +192,12 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const updateClub = useCallback(
     async (patch: Partial<LegacyClubInfo>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const next: LegacyClubInfo = { ...legacy.club, ...patch };
       setLegacy((prev) => ({ ...prev, club: next }));
       setSyncError(null);
@@ -204,13 +211,19 @@ export function useLegacyStore(isAdmin: boolean) {
           introText: next.introText.trim().slice(0, 1500),
           courtLocation: next.courtLocation.trim().slice(0, 200),
           tagline: next.tagline.trim().slice(0, 160),
+          heroImageUrl: sanitizeImageUrl(next.heroImageUrl),
           updatedAt: serverTimestamp(),
         });
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'club/main');
-        setSyncError('ক্লাব তথ্য Firebase-এ সেভ করা যায়নি।');
-        return { ok: false, error: 'ক্লাব তথ্য সেভ করা যায়নি।' };
+        setSyncError(
+          pickLang('ক্লাব তথ্য Firebase-এ সেভ করা যায়নি।', 'Failed to save club info to Firebase.')
+        );
+        return {
+          ok: false,
+          error: pickLang('ক্লাব তথ্য সেভ করা যায়নি।', 'Failed to save club info.'),
+        };
       }
     },
     [isAdmin, legacy.club]
@@ -219,7 +232,12 @@ export function useLegacyStore(isAdmin: boolean) {
   // Players CRUD
   const addPlayer = useCallback(
     async (input: Omit<LegacyPlayer, 'id'>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const id = uid('lp');
       const payload = {
         name: input.name.trim().slice(0, 120),
@@ -248,7 +266,10 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `legacyPlayers/${id}`);
-        return { ok: false, error: 'খেলোয়াড় যোগ করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('খেলোয়াড় যোগ করা যায়নি।', 'Failed to add player.'),
+        };
       }
     },
     [isAdmin]
@@ -256,9 +277,19 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const updatePlayer = useCallback(
     async (id: string, patch: Partial<LegacyPlayer>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const existing = legacy.players.find((p) => p.id === id);
-      if (!existing) return { ok: false, error: 'খেলোয়াড় পাওয়া যায়নি।' };
+      if (!existing) {
+        return {
+          ok: false,
+          error: pickLang('খেলোয়াড় পাওয়া যায়নি।', 'Player not found.'),
+        };
+      }
       const merged = { ...existing, ...patch };
       const payload = {
         name: merged.name.trim().slice(0, 120),
@@ -295,7 +326,10 @@ export function useLegacyStore(isAdmin: boolean) {
           return { ok: true };
         } catch (err2) {
           handleFirestoreError(err2, OperationType.UPDATE, `legacyPlayers/${id}`);
-          return { ok: false, error: 'খেলোয়াড় আপডেট করা যায়নি।' };
+          return {
+            ok: false,
+            error: pickLang('খেলোয়াড় আপডেট করা যায়নি।', 'Failed to update player.'),
+          };
         }
       }
     },
@@ -304,7 +338,12 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const deletePlayer = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       setLegacy((prev) => ({
         ...prev,
         players: prev.players.filter((p) => p.id !== id),
@@ -314,7 +353,10 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `legacyPlayers/${id}`);
-        return { ok: false, error: 'খেলোয়াড় মুছে ফেলা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('খেলোয়াড় মুছে ফেলা যায়নি।', 'Failed to delete player.'),
+        };
       }
     },
     [isAdmin]
@@ -323,7 +365,12 @@ export function useLegacyStore(isAdmin: boolean) {
   // Memories CRUD
   const addMemory = useCallback(
     async (input: Omit<LegacyMemory, 'id'>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const id = uid('mem');
       const payload = {
         year: Math.max(1900, Math.min(2100, Math.round(input.year || new Date().getFullYear()))),
@@ -349,7 +396,10 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `memories/${id}`);
-        return { ok: false, error: 'পোস্ট প্রকাশ করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('পোস্ট প্রকাশ করা যায়নি।', 'Failed to publish post.'),
+        };
       }
     },
     [isAdmin]
@@ -357,9 +407,16 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const updateMemory = useCallback(
     async (id: string, patch: Partial<LegacyMemory>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const existing = legacy.memories.find((m) => m.id === id);
-      if (!existing) return { ok: false, error: 'পোস্ট পাওয়া যায়নি।' };
+      if (!existing) {
+        return { ok: false, error: pickLang('পোস্ট পাওয়া যায়নি।', 'Post not found.') };
+      }
       const merged = { ...existing, ...patch };
       const payload = {
         year: Math.max(1900, Math.min(2100, Math.round(merged.year || new Date().getFullYear()))),
@@ -392,7 +449,10 @@ export function useLegacyStore(isAdmin: boolean) {
           return { ok: true };
         } catch (err2) {
           handleFirestoreError(err2, OperationType.UPDATE, `memories/${id}`);
-          return { ok: false, error: 'পোস্ট আপডেট করা যায়নি।' };
+          return {
+            ok: false,
+            error: pickLang('পোস্ট আপডেট করা যায়নি।', 'Failed to update post.'),
+          };
         }
       }
     },
@@ -401,7 +461,12 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const deleteMemory = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       setLegacy((prev) => ({
         ...prev,
         memories: prev.memories.filter((m) => m.id !== id),
@@ -411,7 +476,7 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `memories/${id}`);
-        return { ok: false, error: 'পোস্ট মোছা যায়নি।' };
+        return { ok: false, error: pickLang('পোস্ট মোছা যায়নি।', 'Failed to delete post.') };
       }
     },
     [isAdmin]
@@ -420,7 +485,12 @@ export function useLegacyStore(isAdmin: boolean) {
   // Archived Tournaments CRUD
   const addTournament = useCallback(
     async (input: Omit<ArchivedTournament, 'id'>): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const id = uid('tour');
       const payload = {
         name: input.name.trim().slice(0, 200),
@@ -449,7 +519,13 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, `tournamentsHistory/${id}`);
-        return { ok: false, error: 'টুর্নামেন্ট আর্কাইভে যোগ করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang(
+            'টুর্নামেন্ট আর্কাইভে যোগ করা যায়নি।',
+            'Failed to archive tournament.'
+          ),
+        };
       }
     },
     [isAdmin]
@@ -460,9 +536,19 @@ export function useLegacyStore(isAdmin: boolean) {
       id: string,
       patch: Partial<ArchivedTournament>
     ): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const existing = legacy.tournaments.find((t) => t.id === id);
-      if (!existing) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+      if (!existing) {
+        return {
+          ok: false,
+          error: pickLang('টুর্নামেন্ট পাওয়া যায়নি।', 'Tournament not found.'),
+        };
+      }
       const merged = { ...existing, ...patch };
       const payload = {
         name: merged.name.trim().slice(0, 200),
@@ -498,7 +584,10 @@ export function useLegacyStore(isAdmin: boolean) {
           return { ok: true };
         } catch (err2) {
           handleFirestoreError(err2, OperationType.UPDATE, `tournamentsHistory/${id}`);
-          return { ok: false, error: 'টুর্নামেন্ট আপডেট করা যায়নি।' };
+          return {
+            ok: false,
+            error: pickLang('টুর্নামেন্ট আপডেট করা যায়নি।', 'Failed to update tournament.'),
+          };
         }
       }
     },
@@ -510,7 +599,12 @@ export function useLegacyStore(isAdmin: boolean) {
       id: string,
       input: Omit<ArchivedTournament, 'id'>
     ): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       const payload = {
         name: input.name.trim().slice(0, 200),
         year: Math.max(1900, Math.min(2100, Math.round(input.year || new Date().getFullYear()))),
@@ -543,7 +637,13 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, `tournamentsHistory/${id}`);
-        return { ok: false, error: 'টুর্নামেন্ট অটো-আর্কাইভ করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang(
+            'টুর্নামেন্ট অটো-আর্কাইভ করা যায়নি।',
+            'Failed to auto-archive tournament.'
+          ),
+        };
       }
     },
     [isAdmin]
@@ -551,7 +651,12 @@ export function useLegacyStore(isAdmin: boolean) {
 
   const deleteTournament = useCallback(
     async (id: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       setLegacy((prev) => ({
         ...prev,
         tournaments: prev.tournaments.filter((t) => t.id !== id),
@@ -561,14 +666,22 @@ export function useLegacyStore(isAdmin: boolean) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `tournamentsHistory/${id}`);
-        return { ok: false, error: 'টুর্নামেন্ট মোছা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('টুর্নামেন্ট মোছা যায়নি।', 'Failed to delete tournament.'),
+        };
       }
     },
     [isAdmin]
   );
 
   const publishSeedToFirebase = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
-    if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন ডেটা সিঙ্ক করতে পারবেন।' };
+    if (!isAdmin) {
+      return {
+        ok: false,
+        error: pickLang('শুধু অ্যাডমিন ডেটা সিঙ্ক করতে পারবেন।', 'Only admin can sync data.'),
+      };
+    }
     setSyncing(true);
     setSyncError(null);
     try {
@@ -584,6 +697,7 @@ export function useLegacyStore(isAdmin: boolean) {
         introText: seed.club.introText.trim().slice(0, 1500),
         courtLocation: seed.club.courtLocation.trim().slice(0, 200),
         tagline: seed.club.tagline.trim().slice(0, 160),
+        heroImageUrl: sanitizeImageUrl(seed.club.heroImageUrl),
         updatedAt: serverTimestamp(),
       });
 
@@ -645,8 +759,14 @@ export function useLegacyStore(isAdmin: boolean) {
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'batch_publish_legacy');
       setSyncing(false);
-      setSyncError('Firebase-এ প্রকাশ করা যায়নি।');
-      return { ok: false, error: 'Firebase-এ প্রাথমিক ডেটা প্রকাশ করা যায়নি।' };
+      setSyncError(pickLang('Firebase-এ প্রকাশ করা যায়নি।', 'Failed to publish to Firebase.'));
+      return {
+        ok: false,
+        error: pickLang(
+          'Firebase-এ প্রাথমিক ডেটা প্রকাশ করা যায়নি।',
+          'Failed to publish initial data to Firebase.'
+        ),
+      };
     }
   }, [isAdmin, legacy]);
 

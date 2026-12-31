@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Crown, Shield, Sparkles, Trophy, X } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
   ACHIEVEMENT_BADGES,
@@ -26,8 +27,9 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
   currentSeason,
 }) => {
   const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [eraFilter, setEraFilter] = useState<'all' | 'active' | 'future'>('all');
-  const [seasonSort, setSeasonSort] = useState<'rarest' | 'chronological'>('rarest');
+  const [seasonSort, setSeasonSort] = useState<'rarest' | 'chronological'>('chronological');
   const [badgeCategory, setBadgeCategory] = useState<'all' | BadgeCategory>('all');
   const [selectedEmblem, setSelectedEmblem] = useState<SeasonEmblem | null>(null);
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadgeDef | null>(null);
@@ -139,8 +141,8 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
               {([
-                ['rarest', t('সবচেয়ে বিরল আগে', 'Rarest First')],
                 ['chronological', t('২০১৮ → ২০৩৩', '2018 → 2033')],
+                ['rarest', t('সবচেয়ে বিরল আগে', 'Rarest First')],
               ] as const).map(([key, label]) => (
                 <button
                   key={key}
@@ -382,12 +384,12 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
                           key={tr.id}
                           className="rounded-xl border border-amber-400/25 bg-[#0B0714] px-4 py-3 text-xs space-y-1"
                         >
-                          <div className="text-sm font-bold text-white">{tr.name}</div>
+                          <div className="text-sm font-bold text-white">{tx(tr.name)}</div>
                           <div className="text-amber-300 flex items-center gap-1">
-                            <Crown className="w-3.5 h-3.5" /> {t('চ্যাম্পিয়ন:', 'Champion:')} {tr.champion}
+                            <Crown className="w-3.5 h-3.5" /> {t('চ্যাম্পিয়ন:', 'Champion:')} {tx(tr.champion)}
                           </div>
                           <div className="text-purple-200/75">
-                            {t('রানার্স আপ:', 'Runner-up:')} {tr.runnerUp} · {t('ফাইনাল:', 'Final:')} {tr.finalScore}
+                            {t('রানার্স আপ:', 'Runner-up:')} {tx(tr.runnerUp)} · {t('ফাইনাল:', 'Final:')} {tx(tr.finalScore)}
                           </div>
                         </div>
                       ))}
@@ -422,8 +424,8 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
                           >
                             <AvatarImage src={pl.photoUrl} alt={pl.name} sizeClass="w-10 h-10" />
                             <div className="min-w-0">
-                              <div className="text-sm font-semibold text-white truncate">{pl.name}</div>
-                              <div className="text-[11px] text-purple-300/75 truncate">{pl.role}</div>
+                              <div className="text-sm font-semibold text-white truncate">{tx(pl.name)}</div>
+                              <div className="text-[11px] text-purple-300/75 truncate">{tx(pl.role)}</div>
                             </div>
                           </div>
                         ))}
@@ -502,8 +504,8 @@ export const BadgesPageView: React.FC<BadgesPageViewProps> = ({
                       <div className="flex items-center gap-3 min-w-0">
                         <AvatarImage src={player.photoUrl} alt={player.name} sizeClass="w-10 h-10" />
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-white truncate">{player.name}</div>
-                          <div className="text-[11px] text-purple-300/75 truncate">{player.role}</div>
+                          <div className="text-sm font-bold text-white truncate">{tx(player.name)}</div>
+                          <div className="text-[11px] text-purple-300/75 truncate">{tx(player.role)}</div>
                         </div>
                       </div>
                       {count !== undefined && count > 1 && (

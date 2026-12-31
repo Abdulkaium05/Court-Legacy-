@@ -20,6 +20,7 @@ import {
   type ChampionJourneyStep,
   type GeneratedPoster,
 } from '../utils/exportImage';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
   computeGroupStandings,
@@ -28,7 +29,6 @@ import {
   getTodayIso,
   getTomorrowIso,
   parseDateLabelToIso,
-  toBanglaNum,
 } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { MatchDetailModal } from './MatchDetailModal';
@@ -63,21 +63,33 @@ interface KnockoutViewProps {
   onPreviewPoster: (poster: GeneratedPoster) => void;
 }
 
-const FORMAT_OPTIONS: Array<{ id: KnockoutFormat; label: string; desc: string }> = [
+const FORMAT_OPTIONS: Array<{
+  id: KnockoutFormat;
+  labelBn: string;
+  labelEn: string;
+  descBn: string;
+  descEn: string;
+}> = [
   {
     id: 'champion_vs_champion',
-    label: 'চ্যাম্পিয়ন vs চ্যাম্পিয়ন',
-    desc: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ চ্যাম্পিয়ন · সেমি ২: গ্রুপ ১ রানার্স আপ vs গ্রুপ ২ রানার্স আপ',
+    labelBn: 'চ্যাম্পিয়ন vs চ্যাম্পিয়ন',
+    labelEn: 'Champion vs Champion',
+    descBn: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ চ্যাম্পিয়ন · সেমি ২: গ্রুপ ১ রানার্স আপ vs গ্রুপ ২ রানার্স আপ',
+    descEn: 'SF1: Group 1 Champion vs Group 2 Champion · SF2: Group 1 Runner-up vs Group 2 Runner-up',
   },
   {
     id: 'cross',
-    label: 'ক্রস ফরম্যাট (১ম vs ২য়)',
-    desc: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ রানার্স আপ · সেমি ২: গ্রুপ ২ চ্যাম্পিয়ন vs গ্রুপ ১ রানার্স আপ',
+    labelBn: 'ক্রস ফরম্যাট (১ম vs ২য়)',
+    labelEn: 'Cross Format (1st vs 2nd)',
+    descBn: 'সেমি ১: গ্রুপ ১ চ্যাম্পিয়ন vs গ্রুপ ২ রানার্স আপ · সেমি ২: গ্রুপ ২ চ্যাম্পিয়ন vs গ্রুপ ১ রানার্স আপ',
+    descEn: 'SF1: Group 1 Champion vs Group 2 Runner-up · SF2: Group 2 Champion vs Group 1 Runner-up',
   },
   {
     id: 'custom',
-    label: 'কাস্টম ফরম্যাট',
-    desc: 'সেমিফাইনাল ও ফাইনালের প্রতিটি দল নিজের পছন্দমতো নির্বাচন করুন।',
+    labelBn: 'কাস্টম ফরম্যাট',
+    labelEn: 'Custom Format',
+    descBn: 'সেমিফাইনাল ও ফাইনালের প্রতিটি দল নিজের পছন্দমতো নির্বাচন করুন।',
+    descEn: 'Manually choose each team for the semifinals and final.',
   },
 ];
 
@@ -101,7 +113,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   onChangeMatchFormat,
   onPreviewPoster,
 }) => {
-  const { t, num } = useLanguage();
+  const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
+  const isEn = lang === 'en';
   const [activeSlot, setActiveSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
   const [viewingSlot, setViewingSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
   const [editingTimeSlot, setEditingTimeSlot] = useState<'sf1' | 'sf2' | 'final' | null>(null);
@@ -152,12 +166,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
 
   const resolveSf = (slot: 'sf1' | 'sf2') => {
     const data = knockout[slot];
+    const g1Label = g1?.name ?? t('গ্রুপ ১', 'Group 1');
+    const g2Label = g2?.name ?? t('গ্রুপ ২', 'Group 2');
+    const champWord = t('চ্যাম্পিয়ন', 'Champion');
+    const runnerWord = t('রানার্স আপ', 'Runner-up');
     if (knockout.format === 'custom') {
       return {
         a: data.customTeamAId ? teamMap.get(data.customTeamAId) ?? null : null,
         b: data.customTeamBId ? teamMap.get(data.customTeamBId) ?? null : null,
-        labelA: 'দল নির্বাচন করুন',
-        labelB: 'দল নির্বাচন করুন',
+        labelA: t('দল নির্বাচন করুন', 'Select Team'),
+        labelB: t('দল নির্বাচন করুন', 'Select Team'),
       };
     }
 
@@ -166,15 +184,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         return {
           a: g1Champ,
           b: g2Runner,
-          labelA: `${g1?.name ?? 'গ্রুপ ১'} চ্যাম্পিয়ন`,
-          labelB: `${g2?.name ?? 'গ্রুপ ২'} রানার্স আপ`,
+          labelA: `${g1Label} ${champWord}`,
+          labelB: `${g2Label} ${runnerWord}`,
         };
       }
       return {
         a: g2Champ,
         b: g1Runner,
-        labelA: `${g2?.name ?? 'গ্রুপ ২'} চ্যাম্পিয়ন`,
-        labelB: `${g1?.name ?? 'গ্রুপ ১'} রানার্স আপ`,
+        labelA: `${g2Label} ${champWord}`,
+        labelB: `${g1Label} ${runnerWord}`,
       };
     }
 
@@ -182,15 +200,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       return {
         a: g1Champ,
         b: g2Champ,
-        labelA: `${g1?.name ?? 'গ্রুপ ১'} চ্যাম্পিয়ন`,
-        labelB: `${g2?.name ?? 'গ্রুপ ২'} চ্যাম্পিয়ন`,
+        labelA: `${g1Label} ${champWord}`,
+        labelB: `${g2Label} ${champWord}`,
       };
     }
     return {
       a: g1Runner,
       b: g2Runner,
-      labelA: `${g1?.name ?? 'গ্রুপ ১'} রানার্স আপ`,
-      labelB: `${g2?.name ?? 'গ্রুপ ২'} রানার্স আপ`,
+      labelA: `${g1Label} ${runnerWord}`,
+      labelB: `${g2Label} ${runnerWord}`,
     };
   };
 
@@ -251,8 +269,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         : champScore - oppScore;
       totalPointDiff += stepRallyDiff;
       steps.push({
-        stageLabel: `${champGroup?.name ?? 'গ্রুপ পর্ব'} · Match ${m.matchNumber}`,
-        opponentName: opp ? `${opp.captainName} ও ${opp.playerName}` : 'প্রতিপক্ষ',
+        stageLabel: `${champGroup?.name ?? t('গ্রুপ পর্ব', 'Group Stage')} · Match ${m.matchNumber}`,
+        opponentName: opp ? `${opp.captainName} ${t('ও', '&')} ${opp.playerName}` : t('প্রতিপক্ষ', 'Opponent'),
         championScore: champScore,
         opponentScore: oppScore,
         rallyDiff: stepRallyDiff,
@@ -264,8 +282,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
 
     // Semifinal match
     const sfMatches: Array<{ label: string; data: KnockoutMatch; a: Team | null; b: Team | null }> = [
-      { label: 'সেমিফাইনাল – ১', data: knockout.sf1, a: sf1Resolved.a, b: sf1Resolved.b },
-      { label: 'সেমিফাইনাল – ২', data: knockout.sf2, a: sf2Resolved.a, b: sf2Resolved.b },
+      { label: t('সেমিফাইনাল – ১', 'Semifinal 1'), data: knockout.sf1, a: sf1Resolved.a, b: sf1Resolved.b },
+      { label: t('সেমিফাইনাল – ২', 'Semifinal 2'), data: knockout.sf2, a: sf2Resolved.a, b: sf2Resolved.b },
     ];
     for (const sf of sfMatches) {
       if (sf.data.completed && sf.a && sf.b && (sf.a.id === champion.id || sf.b.id === champion.id)) {
@@ -283,7 +301,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         totalPointDiff += stepRallyDiff;
         steps.push({
           stageLabel: sf.label,
-          opponentName: `${opp.captainName} ও ${opp.playerName}`,
+          opponentName: `${opp.captainName} ${t('ও', '&')} ${opp.playerName}`,
           championScore: champScore,
           opponentScore: oppScore,
           rallyDiff: stepRallyDiff,
@@ -314,8 +332,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         : champScore - oppScore;
       totalPointDiff += stepRallyDiff;
       steps.push({
-        stageLabel: 'ফাইনাল (GRAND FINAL)',
-        opponentName: `${opp.captainName} ও ${opp.playerName}`,
+        stageLabel: t('ফাইনাল (GRAND FINAL)', 'Grand Final'),
+        opponentName: `${opp.captainName} ${t('ও', '&')} ${opp.playerName}`,
         championScore: champScore,
         opponentScore: oppScore,
         rallyDiff: stepRallyDiff,
@@ -332,7 +350,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     return {
       champion,
       runnerUp,
-      groupName: champGroup?.name ?? 'গ্রুপ পর্ব',
+      groupName: champGroup?.name ?? t('গ্রুপ পর্ব', 'Group Stage'),
       groupRank: groupRow?.rank ?? 1,
       totalPlayed,
       totalWon,
@@ -340,7 +358,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       totalPointDiff,
       steps,
     };
-  }, [champion, runnerUp, groups, teams, matches, teamMap, knockout, sf1Resolved, sf2Resolved, finalResolved]);
+  }, [champion, runnerUp, groups, teams, matches, teamMap, knockout, sf1Resolved, sf2Resolved, finalResolved, t]);
 
   const activeData = activeSlot ? knockout[activeSlot] : null;
   const activeTeams =
@@ -366,7 +384,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
     if (!championJourney) return;
     setExportingKey('journey');
     try {
-      const poster = await generateChampionJourneyPoster(settings, championJourney);
+      const poster = await generateChampionJourneyPoster(settings, championJourney, lang);
       onPreviewPoster(poster);
     } finally {
       setExportingKey(null);
@@ -382,7 +400,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         sf1Resolved,
         sf2Resolved,
         finalResolved,
-        champion
+        champion,
+        lang
       );
       onPreviewPoster(poster);
     } finally {
@@ -393,37 +412,41 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const handleDownloadSemisDay = async () => {
     setExportingKey('semis');
     try {
-      const poster = await generateDayMatchesPoster(settings, {
-        stageType: 'সেমিফাইনাল',
-        dayLabel: 'সেমিফাইনাল পর্ব',
-        dateLabel: knockout.sf1.dateLabel || 'Semifinals Day',
-        rows: [
-          {
-            label: 'সেমিফাইনাল ১',
-            subLabel: knockout.sf1.timeLabel,
-            teamA: sf1Resolved.a,
-            teamB: sf1Resolved.b,
-            fallbackA: sf1Resolved.labelA,
-            fallbackB: sf1Resolved.labelB,
-            scoreA: knockout.sf1.scoreA,
-            scoreB: knockout.sf1.scoreB,
-            sets: knockout.sf1.sets,
-            completed: knockout.sf1.completed,
-          },
-          {
-            label: 'সেমিফাইনাল ২',
-            subLabel: knockout.sf2.timeLabel,
-            teamA: sf2Resolved.a,
-            teamB: sf2Resolved.b,
-            fallbackA: sf2Resolved.labelA,
-            fallbackB: sf2Resolved.labelB,
-            scoreA: knockout.sf2.scoreA,
-            scoreB: knockout.sf2.scoreB,
-            sets: knockout.sf2.sets,
-            completed: knockout.sf2.completed,
-          },
-        ],
-      });
+      const poster = await generateDayMatchesPoster(
+        settings,
+        {
+          stageType: isEn ? 'Semifinal' : 'সেমিফাইনাল',
+          dayLabel: t('সেমিফাইনাল পর্ব', 'Semifinals Stage'),
+          dateLabel: knockout.sf1.dateLabel || 'Semifinals Day',
+          rows: [
+            {
+              label: t('সেমিফাইনাল ১', 'Semifinal 1'),
+              subLabel: knockout.sf1.timeLabel,
+              teamA: sf1Resolved.a,
+              teamB: sf1Resolved.b,
+              fallbackA: sf1Resolved.labelA,
+              fallbackB: sf1Resolved.labelB,
+              scoreA: knockout.sf1.scoreA,
+              scoreB: knockout.sf1.scoreB,
+              sets: knockout.sf1.sets,
+              completed: knockout.sf1.completed,
+            },
+            {
+              label: t('সেমিফাইনাল ২', 'Semifinal 2'),
+              subLabel: knockout.sf2.timeLabel,
+              teamA: sf2Resolved.a,
+              teamB: sf2Resolved.b,
+              fallbackA: sf2Resolved.labelA,
+              fallbackB: sf2Resolved.labelB,
+              scoreA: knockout.sf2.scoreA,
+              scoreB: knockout.sf2.scoreB,
+              sets: knockout.sf2.sets,
+              completed: knockout.sf2.completed,
+            },
+          ],
+        },
+        lang
+      );
       onPreviewPoster(poster);
     } finally {
       setExportingKey(null);
@@ -433,25 +456,29 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const handleDownloadFinalDay = async () => {
     setExportingKey('finalday');
     try {
-      const poster = await generateDayMatchesPoster(settings, {
-        stageType: 'ফাইনাল',
-        dayLabel: 'গ্র্যান্ড ফাইনাল',
-        dateLabel: knockout.final.dateLabel || 'Final Day',
-        rows: [
-          {
-            label: 'ফাইনাল',
-            subLabel: knockout.final.timeLabel,
-            teamA: finalResolved.a,
-            teamB: finalResolved.b,
-            fallbackA: 'সেমিফাইনাল ১ বিজয়ী',
-            fallbackB: 'সেমিফাইনাল ২ বিজয়ী',
-            scoreA: knockout.final.scoreA,
-            scoreB: knockout.final.scoreB,
-            sets: knockout.final.sets,
-            completed: knockout.final.completed,
-          },
-        ],
-      });
+      const poster = await generateDayMatchesPoster(
+        settings,
+        {
+          stageType: isEn ? 'Final' : 'ফাইনাল',
+          dayLabel: t('গ্র্যান্ড ফাইনাল', 'Grand Final'),
+          dateLabel: knockout.final.dateLabel || 'Final Day',
+          rows: [
+            {
+              label: t('ফাইনাল', 'Final'),
+              subLabel: knockout.final.timeLabel,
+              teamA: finalResolved.a,
+              teamB: finalResolved.b,
+              fallbackA: t('সেমিফাইনাল ১ বিজয়ী', 'SF1 Winner'),
+              fallbackB: t('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner'),
+              scoreA: knockout.final.scoreA,
+              scoreB: knockout.final.scoreB,
+              sets: knockout.final.sets,
+              completed: knockout.final.completed,
+            },
+          ],
+        },
+        lang
+      );
       onPreviewPoster(poster);
     } finally {
       setExportingKey(null);
@@ -491,8 +518,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               {title}
             </h3>
             <p className="text-xs text-purple-300/70 mt-0.5 flex flex-wrap items-center gap-1.5">
-              <span>{data.dateLabel || t('তারিখ নির্ধারিত নয়', 'Date TBD')}</span>
-              {data.timeLabel && <span>· {data.timeLabel}</span>}
+              <span>{tx(data.dateLabel) || t('তারিখ নির্ধারিত নয়', 'Date TBD')}</span>
+              {data.timeLabel && <span>· {tx(data.timeLabel)}</span>}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -503,24 +530,34 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 onClick={async () => {
                   setExportingKey(slot);
                   try {
-                    const poster = await generateSingleMatchPoster(settings, {
-                      stageType: isFinal ? 'ফাইনাল' : 'সেমিফাইনাল',
-                      matchTitle: title,
-                      dateLabel: data.dateLabel,
-                      timeLabel: data.timeLabel,
-                      teamA,
-                      teamB,
-                      scoreA: data.scoreA!,
-                      scoreB: data.scoreB!,
-                      sets: data.sets,
-                    });
+                    const poster = await generateSingleMatchPoster(
+                      settings,
+                      {
+                        stageType: isFinal
+                          ? isEn
+                            ? 'Final'
+                            : 'ফাইনাল'
+                          : isEn
+                          ? 'Semifinal'
+                          : 'সেমিফাইনাল',
+                        matchTitle: title,
+                        dateLabel: data.dateLabel,
+                        timeLabel: data.timeLabel,
+                        teamA,
+                        teamB,
+                        scoreA: data.scoreA!,
+                        scoreB: data.scoreB!,
+                        sets: data.sets,
+                      },
+                      lang
+                    );
                     onPreviewPoster(poster);
                   } finally {
                     setExportingKey(null);
                   }
                 }}
-                aria-label={`${title} ছবি ডাউনলোড`}
-                title="এই ম্যাচের ছবি"
+                aria-label={t(`${title} ছবি ডাউনলোড`, `Download ${title} PNG`)}
+                title={t('এই ম্যাচের ছবি', 'Download Match Poster')}
                 className="p-2 rounded-xl border border-purple-500/35 text-purple-200 hover:bg-purple-500/20 cursor-pointer min-h-[38px]"
               >
                 <Download className="w-4 h-4" />
@@ -664,13 +701,13 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         {isAdmin && knockout.format === 'custom' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-[11px] text-purple-300 space-y-1">
-              <span>দল ১</span>
+              <span>{t('দল ১', 'Team 1')}</span>
               <select
                 value={data.customTeamAId ?? ''}
                 onChange={(e) => onUpdateSlot(slot, { customTeamAId: e.target.value || null })}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
               >
-                <option value="">নির্বাচন করুন...</option>
+                <option value="">{t('নির্বাচন করুন...', 'Select team...')}</option>
                 {teams.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.captainName} ({t.playerName})
@@ -679,13 +716,13 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               </select>
             </label>
             <label className="text-[11px] text-purple-300 space-y-1">
-              <span>দল ২</span>
+              <span>{t('দল ২', 'Team 2')}</span>
               <select
                 value={data.customTeamBId ?? ''}
                 onChange={(e) => onUpdateSlot(slot, { customTeamBId: e.target.value || null })}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
               >
-                <option value="">নির্বাচন করুন...</option>
+                <option value="">{t('নির্বাচন করুন...', 'Select team...')}</option>
                 {teams.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.captainName} ({t.playerName})
@@ -720,7 +757,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   : 'bg-[#0B0714] border-purple-500/25'
               }`}
             >
-              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{labelA}</div>
+              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{tx(labelA)}</div>
               <div
                 className={`text-sm sm:text-base font-bold truncate mt-0.5 max-w-full ${
                   aWon ? 'text-emerald-300' : 'text-white'
@@ -736,10 +773,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       showIdTag={false}
                     />
                   ) : (
-                    teamA.captainName
+                    tx(teamA.captainName)
                   )
                 ) : (
-                  'অপেক্ষমাণ'
+                  t('অপেক্ষমাণ', 'Pending')
                 )}
               </div>
               {teamA && (
@@ -753,7 +790,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       showIdTag={false}
                     />
                   ) : (
-                    teamA.playerName
+                    tx(teamA.playerName)
                   )}
                 </div>
               )}
@@ -809,7 +846,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   : 'bg-[#0B0714] border-purple-500/25'
               }`}
             >
-              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{labelB}</div>
+              <div className="text-[10px] text-purple-300/70 truncate max-w-full">{tx(labelB)}</div>
               <div
                 className={`text-sm sm:text-base font-bold truncate mt-0.5 max-w-full ${
                   bWon ? 'text-emerald-300' : 'text-white'
@@ -825,10 +862,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       showIdTag={false}
                     />
                   ) : (
-                    teamB.captainName
+                    tx(teamB.captainName)
                   )
                 ) : (
-                  'অপেক্ষমাণ'
+                  t('অপেক্ষমাণ', 'Pending')
                 )}
               </div>
               {teamB && (
@@ -842,7 +879,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       showIdTag={false}
                     />
                   ) : (
-                    teamB.playerName
+                    tx(teamB.playerName)
                   )}
                 </div>
               )}
@@ -852,8 +889,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
 
         {knockout.format === 'custom' && data.completed && data.scoreA !== null && data.scoreB !== null && (
           <div className="text-center font-mono-tabular text-sm font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-xl py-2">
-            ফলাফল: {teamA?.captainName ?? '—'} {data.scoreA} – {data.scoreB}{' '}
-            {teamB?.captainName ?? '—'}
+            {t('ফলাফল:', 'Result:')} {tx(teamA?.captainName) || '—'} {data.scoreA} – {data.scoreB}{' '}
+            {tx(teamB?.captainName) || '—'}
           </div>
         )}
       </div>
@@ -936,7 +973,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                     legacyPlayers={legacyPlayers}
                     onSelectPlayer={onSelectPlayer}
                   />
-                  <span>ও</span>
+                  <span>{t('ও', '&')}</span>
                   <PlayerNameLink
                     name={champion.playerName}
                     accountId={champion.playerAccountId}
@@ -945,7 +982,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   />
                 </>
               ) : (
-                `${champion.captainName} ও ${champion.playerName}`
+                `${tx(champion.captainName)} ${t('ও', '&')} ${tx(champion.playerName)}`
               )}
             </h3>
             {runnerUp && (
@@ -959,7 +996,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                     ({formatSetsSummary(knockout.final.sets)})
                   </span>
                 )}{' '}
-                · {t('রানার্স আপ:', 'Runner-up:')} {runnerUp.captainName} ও {runnerUp.playerName}
+                · {t('রানার্স আপ:', 'Runner-up:')} {tx(runnerUp.captainName)} {t('ও', '&')} {tx(runnerUp.playerName)}
               </p>
             )}
             {autoSavedNotice && (
@@ -976,8 +1013,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               >
                 <Download className="w-4 h-4" />
                 {exportingKey === 'journey'
-                  ? 'পোস্টার তৈরি হচ্ছে...'
-                  : 'চ্যাম্পিয়ন জার্নি পোস্টার ডাউনলোড'}
+                  ? t('পোস্টার তৈরি হচ্ছে...', 'Generating poster...')
+                  : t('চ্যাম্পিয়ন জার্নি পোস্টার ডাউনলোড', 'Download Champion Journey Poster')}
               </button>
               {isAdmin && onOpenLinkIds && (
                 <button
@@ -995,19 +1032,19 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           {/* 4-column Champion Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
-              <div className="text-xs text-purple-300/75">মোট ম্যাচ</div>
+              <div className="text-xs text-purple-300/75">{t('মোট ম্যাচ', 'Total Matches')}</div>
               <div className="font-mono-tabular text-2xl font-bold text-white mt-0.5">
                 {championJourney.totalPlayed}
               </div>
             </div>
             <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
-              <div className="text-xs text-purple-300/75">জয় / হার</div>
+              <div className="text-xs text-purple-300/75">{t('জয় / হার', 'Won / Lost')}</div>
               <div className="font-mono-tabular text-2xl font-bold text-emerald-300 mt-0.5">
                 {championJourney.totalWon} – {championJourney.totalLost}
               </div>
             </div>
             <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
-              <div className="text-xs text-purple-300/75">পয়েন্ট ব্যবধান</div>
+              <div className="text-xs text-purple-300/75">{t('পয়েন্ট ব্যবধান', 'Point Margin')}</div>
               <div className="font-mono-tabular text-2xl font-bold text-emerald-300 mt-0.5">
                 {championJourney.totalPointDiff >= 0
                   ? `+${championJourney.totalPointDiff}`
@@ -1015,7 +1052,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               </div>
             </div>
             <div className="court-panel-subtle rounded-2xl px-4 py-3 text-center">
-              <div className="text-xs text-purple-300/75">{championJourney.groupName} অবস্থান</div>
+              <div className="text-xs text-purple-300/75">
+                {t(`${championJourney.groupName} অবস্থান`, `${tx(championJourney.groupName)} Rank`)}
+              </div>
               <div className="font-mono-tabular text-2xl font-bold text-amber-300 mt-0.5">
                 #{championJourney.groupRank}
               </div>
@@ -1024,11 +1063,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
 
           {/* Match-by-match Journey Timeline */}
           <div className="space-y-3">
-            <div className="text-sm font-bold text-white">টুর্নামেন্ট জার্নি (প্রতিটি ম্যাচের ধাপ)</div>
+            <div className="text-sm font-bold text-white">
+              {t('টুর্নামেন্ট জার্নি (প্রতিটি ম্যাচের ধাপ)', 'Tournament Journey (Match by Match)')}
+            </div>
             <div className="space-y-2.5">
               {championJourney.steps.map((step, i) => {
+                const lowerStage = step.stageLabel.toLowerCase();
                 const isFinalStep =
-                  step.stageLabel.includes('ফাইনাল') && !step.stageLabel.includes('সেমি');
+                  (step.stageLabel.includes('ফাইনাল') && !step.stageLabel.includes('সেমি')) ||
+                  (lowerStage.includes('final') && !lowerStage.includes('semi'));
                 const margin =
                   step.rallyDiff !== undefined
                     ? step.rallyDiff
@@ -1059,11 +1102,11 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       </span>
                       <div className="min-w-0">
                         <div className="text-[11px] font-medium text-purple-300/80">
-                          {step.stageLabel}
-                          {step.dateLabel ? ` · ${step.dateLabel}` : ''}
+                          {tx(step.stageLabel)}
+                          {step.dateLabel ? ` · ${tx(step.dateLabel)}` : ''}
                         </div>
                         <div className="text-sm sm:text-base font-bold text-white truncate">
-                          বনাম {step.opponentName}
+                          {t('বনাম', 'vs')} {tx(step.opponentName)}
                         </div>
                       </div>
                     </div>
@@ -1082,7 +1125,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       >
                         {setsLabel
                           ? `${setsLabel} · (${margin >= 0 ? `+${margin}` : margin})`
-                          : `${step.won ? 'জয়' : 'হার'} (${margin >= 0 ? `+${margin}` : margin} ব্যবধান)`}
+                          : `${step.won ? t('জয়', 'Won') : t('হার', 'Lost')} (${margin >= 0 ? `+${margin}` : margin} ${t('ব্যবধান', 'margin')})`}
                       </div>
                     </div>
                   </div>
@@ -1108,14 +1151,14 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                       : 'text-purple-200/75 hover:text-white'
                   }`}
                 >
-                  {opt.label}
+                  {opt.labelEn && isEn ? opt.labelEn : opt.labelBn}
                 </button>
               ))}
             </div>
 
             {knockout.format !== 'custom' && sortedGroups.length >= 2 && (
               <div className="flex flex-wrap items-center gap-2 text-xs text-purple-200">
-                <span>গ্রুপ ১:</span>
+                <span>{t('গ্রুপ ১:', 'Group 1:')}</span>
                 <select
                   value={g1?.id ?? ''}
                   onChange={(e) => onSetGroups(e.target.value, g2?.id ?? '')}
@@ -1127,7 +1170,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                     </option>
                   ))}
                 </select>
-                <span>গ্রুপ ২:</span>
+                <span>{t('গ্রুপ ২:', 'Group 2:')}</span>
                 <select
                   value={g2?.id ?? ''}
                   onChange={(e) => onSetGroups(g1?.id ?? '', e.target.value)}
@@ -1145,7 +1188,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-purple-500/15">
-            <p className="text-xs text-purple-300/80">{activeFormatMeta.desc}</p>
+            <p className="text-xs text-purple-300/80">
+              {isEn ? activeFormatMeta.descEn : activeFormatMeta.descBn}
+            </p>
             {onChangeMatchFormat && (
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[11px] text-purple-300/80">
@@ -1201,20 +1246,23 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             <div key={grp.id} className="court-panel-subtle rounded-2xl p-4 flex items-center justify-between gap-4">
               <div>
                 <div className="text-xs text-purple-300/75 mb-1">
-                  {grp.name} থেকে কোয়ালিফাইড (টপ ২)
+                  {t(`${grp.name} থেকে কোয়ালিফাইড (টপ ২)`, `Qualified from ${tx(grp.name)} (Top 2)`)}
                 </div>
                 {progress.complete ? (
                   <div className="space-y-1 text-sm">
                     <div className="text-white font-semibold">
-                      ১. {list[0] ? `${list[0].captainName} (${list[0].playerName})` : 'নির্ধারিত হয়নি'}
+                      {num(1)}. {list[0] ? `${tx(list[0].captainName)} (${tx(list[0].playerName)})` : t('নির্ধারিত হয়নি', 'TBD')}
                     </div>
                     <div className="text-purple-100">
-                      ২. {list[1] ? `${list[1].captainName} (${list[1].playerName})` : 'নির্ধারিত হয়নি'}
+                      {num(2)}. {list[1] ? `${tx(list[1].captainName)} (${tx(list[1].playerName)})` : t('নির্ধারিত হয়নি', 'TBD')}
                     </div>
                   </div>
                 ) : (
                   <div className="text-sm font-medium text-purple-200/75">
-                    গ্রুপের খেলা শেষ হয়নি ({toBanglaNum(progress.completed)}/{toBanglaNum(progress.total)} ম্যাচ সম্পন্ন)
+                    {t(
+                      `গ্রুপের খেলা শেষ হয়নি (${num(progress.completed)}/${num(progress.total)} ম্যাচ সম্পন্ন)`,
+                      `Group stage in progress (${progress.completed}/${progress.total} matches completed)`
+                    )}
                   </div>
                 )}
               </div>
@@ -1262,7 +1310,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       {isAdmin && activeSlot && activeData && activeTeams?.a && activeTeams?.b && (
         <ScoreModal
           settings={settings}
-          stageType={activeSlot === 'final' ? 'ফাইনাল' : 'সেমিফাইনাল'}
+          stageType={
+            activeSlot === 'final'
+              ? isEn
+                ? 'Final'
+                : 'ফাইনাল'
+              : isEn
+              ? 'Semifinal'
+              : 'সেমিফাইনাল'
+          }
           match={{
             id: activeSlot,
             matchNumber: activeSlot === 'sf1' ? 1 : activeSlot === 'sf2' ? 2 : 3,
@@ -1280,7 +1336,11 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           }}
           teamA={activeTeams.a}
           teamB={activeTeams.b}
-          groupName={activeSlot === 'final' ? 'ফাইনাল' : `সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`}
+          groupName={
+            activeSlot === 'final'
+              ? t('ফাইনাল', 'Final')
+              : t(`সেমিফাইনাল – ${activeSlot === 'sf1' ? '১' : '২'}`, `Semifinal ${activeSlot === 'sf1' ? '1' : '2'}`)
+          }
           onSave={(_, sA, sB, deuce, sets, completed) =>
             onSaveScore(activeSlot, sA, sB, deuce, sets, completed)
           }
@@ -1294,7 +1354,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       {!isAdmin && viewingSlot && viewingData && viewingTeams?.a && viewingTeams?.b && (
         <MatchDetailModal
           settings={settings}
-          stageType={viewingSlot === 'final' ? 'ফাইনাল' : 'সেমিফাইনাল'}
+          stageType={
+            viewingSlot === 'final'
+              ? isEn
+                ? 'Final'
+                : 'ফাইনাল'
+              : isEn
+              ? 'Semifinal'
+              : 'সেমিফাইনাল'
+          }
           match={{
             id: viewingSlot,
             matchNumber: viewingSlot === 'sf1' ? 1 : viewingSlot === 'sf2' ? 2 : 3,
@@ -1315,8 +1383,11 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           teamB={viewingTeams.b}
           groupName={
             viewingSlot === 'final'
-              ? 'গ্র্যান্ড ফাইনাল'
-              : `সেমিফাইনাল – ${viewingSlot === 'sf1' ? '১' : '২'}`
+              ? t('গ্র্যান্ড ফাইনাল', 'Grand Final')
+              : t(
+                  `সেমিফাইনাল – ${viewingSlot === 'sf1' ? '১' : '২'}`,
+                  `Semifinal ${viewingSlot === 'sf1' ? '1' : '2'}`
+                )
           }
           onPreviewPoster={onPreviewPoster}
           onClose={() => setViewingSlot(null)}

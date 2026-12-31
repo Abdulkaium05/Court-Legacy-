@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Image as ImageIcon, Minus, Plus, RotateCcw, Trophy, X } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Match, MatchFormat, Team, TournamentSettings } from '../types';
 import { generateSingleMatchPoster, type GeneratedPoster } from '../utils/exportImage';
@@ -11,7 +12,7 @@ import { VsShield } from './BadmintonArt';
 
 interface ScoreModalProps {
   settings: TournamentSettings;
-  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল';
+  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল' | 'Group Match' | 'Semifinal' | 'Final';
   match: Match;
   teamA: Team;
   teamB: Team;
@@ -41,7 +42,9 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   onPreviewPoster,
   onClose,
 }) => {
-  const { t, num } = useLanguage();
+  const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
+  const isGroupStage = stageType === 'গ্রুপ ম্যাচ' || stageType === 'Group Match';
   const hasExistingSets = Array.isArray(match.sets) && match.sets.length >= 1;
   const activeFormat: MatchFormat = hasExistingSets
     ? 'triple'
@@ -119,21 +122,24 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   const openMatchImage = async (sA: number, sB: number, sets?: GameSetScore[]) => {
     setBusy(true);
     try {
-      const matchTitle =
-        stageType === 'গ্রুপ ম্যাচ'
-          ? `Match ${match.matchNumber} · ${groupName}`
-          : groupName;
-      const poster = await generateSingleMatchPoster(settings, {
-        stageType,
-        matchTitle,
-        dateLabel: match.dateLabel,
-        timeLabel: match.timeLabel,
-        teamA,
-        teamB,
-        scoreA: sA,
-        scoreB: sB,
-        sets,
-      });
+      const matchTitle = isGroupStage
+        ? `Match ${match.matchNumber} · ${groupName}`
+        : groupName;
+      const poster = await generateSingleMatchPoster(
+        settings,
+        {
+          stageType,
+          matchTitle,
+          dateLabel: match.dateLabel,
+          timeLabel: match.timeLabel,
+          teamA,
+          teamB,
+          scoreA: sA,
+          scoreB: sB,
+          sets,
+        },
+        lang
+      );
       onPreviewPoster(poster);
     } finally {
       setBusy(false);
@@ -200,7 +206,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
             <span>{label}</span>
             {v.valid && v.winner && (
               <span className="text-[11px] font-semibold text-emerald-300">
-                · {v.winner === 'A' ? teamA.captainName : teamB.captainName}{' '}
+                · {tx(v.winner === 'A' ? teamA.captainName : teamB.captainName)}{' '}
                 {t('জয়ী', 'won')}
               </span>
             )}
@@ -230,7 +236,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                 aWonSet ? 'text-emerald-300' : 'text-purple-200/80'
               }`}
             >
-              {teamA.captainName}
+              {tx(teamA.captainName)}
             </div>
             <input
               type="number"
@@ -255,7 +261,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                 bWonSet ? 'text-emerald-300' : 'text-purple-200/80'
               }`}
             >
-              {teamB.captainName}
+              {tx(teamB.captainName)}
             </div>
             <input
               type="number"
@@ -298,17 +304,17 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-purple-500/20">
           <div>
             <h3 id="score-modal-title" className="text-xl font-bold text-white">
-              {stageType === 'গ্রুপ ম্যাচ'
+              {isGroupStage
                 ? t(
                     `Match ${num(match.matchNumber)} স্কোর ইনপুট`,
                     `Match ${match.matchNumber} Score`
                   )
-                : t(`${groupName} স্কোর ইনপুট`, `${groupName} Score`)}
+                : t(`${groupName} স্কোর ইনপুট`, `${tx(groupName)} Score`)}
             </h3>
             <p className="text-xs text-purple-300/80 mt-0.5 flex flex-wrap items-center gap-1.5">
               <span>{stageType}</span>
               <span>·</span>
-              <span>{groupName}</span>
+              <span>{tx(groupName)}</span>
               <span>·</span>
               <span className={isTriple ? 'text-amber-300 font-semibold' : 'text-purple-200'}>
                 {isTriple
@@ -364,8 +370,8 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
               {/* Live Set Tally Banner */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-xl border border-purple-500/25 bg-[#120B21] px-4 py-2.5">
                 <div className="text-right min-w-0">
-                  <div className="text-xs font-bold text-white truncate">{teamA.captainName}</div>
-                  <div className="text-[11px] text-purple-300/70 truncate">{teamA.playerName}</div>
+                  <div className="text-xs font-bold text-white truncate">{tx(teamA.captainName)}</div>
+                  <div className="text-[11px] text-purple-300/70 truncate">{tx(teamA.playerName)}</div>
                 </div>
                 <div className="font-mono-tabular text-2xl font-bold text-white px-2">
                   <span className={tripleValidation.setsWonA > tripleValidation.setsWonB ? 'text-emerald-300' : ''}>
@@ -377,8 +383,8 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                   </span>
                 </div>
                 <div className="text-left min-w-0">
-                  <div className="text-xs font-bold text-white truncate">{teamB.captainName}</div>
-                  <div className="text-[11px] text-purple-300/70 truncate">{teamB.playerName}</div>
+                  <div className="text-xs font-bold text-white truncate">{tx(teamB.captainName)}</div>
+                  <div className="text-[11px] text-purple-300/70 truncate">{tx(teamB.playerName)}</div>
                 </div>
               </div>
 
@@ -427,17 +433,17 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                     <Trophy className="w-4 h-4 shrink-0" />
                     <span>
                       {t('বিজয়ী:', 'Winner:')}{' '}
-                      {tripleValidation.winner === 'A' ? teamA.captainName : teamB.captainName} (
+                      {tx(tripleValidation.winner === 'A' ? teamA.captainName : teamB.captainName)} (
                       <span className="font-mono-tabular">
                         {tripleValidation.setsWonA}–{tripleValidation.setsWonB}
                       </span>
                       )
                     </span>
                   </div>
-                  {stageType === 'গ্রুপ ম্যাচ' && (
+                  {isGroupStage && (
                     <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-emerald-500/20">
                       <div>
-                        <span className="text-purple-200/80">{teamA.captainName}: </span>
+                        <span className="text-purple-200/80">{tx(teamA.captainName)}: </span>
                         <span
                           className={`font-mono-tabular font-semibold ${
                             tripleValidation.winner === 'A' ? 'text-emerald-300' : 'text-rose-300'
@@ -449,7 +455,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-purple-200/80">{teamB.captainName}: </span>
+                        <span className="text-purple-200/80">{tx(teamB.captainName)}: </span>
                         <span
                           className={`font-mono-tabular font-semibold ${
                             tripleValidation.winner === 'B' ? 'text-emerald-300' : 'text-rose-300'
@@ -472,8 +478,8 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                 {/* Team A */}
                 <div className="rounded-xl bg-[#0B0714] border border-purple-500/30 p-3.5 text-center space-y-3">
                   <div>
-                    <div className="text-sm font-bold text-white truncate">{teamA.captainName}</div>
-                    <div className="text-[11px] text-purple-300/70 truncate">{teamA.playerName}</div>
+                    <div className="text-sm font-bold text-white truncate">{tx(teamA.captainName)}</div>
+                    <div className="text-[11px] text-purple-300/70 truncate">{tx(teamA.playerName)}</div>
                   </div>
                   <input
                     type="number"
@@ -483,7 +489,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                     value={scoreA}
                     onChange={(e) => setScoreA(e.target.value)}
                     placeholder="0"
-                    aria-label={`${teamA.captainName} স্কোর`}
+                    aria-label={t(`${teamA.captainName} স্কোর`, `${teamA.captainName} score`)}
                     className="w-full rounded-xl bg-[#160F26] border border-purple-400/40 py-2.5 text-center font-mono-tabular text-3xl font-bold text-white focus:outline-none focus:border-purple-300"
                   />
                   <div className="grid grid-cols-2 gap-2">
@@ -511,8 +517,8 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                 {/* Team B */}
                 <div className="rounded-xl bg-[#0B0714] border border-purple-500/30 p-3.5 text-center space-y-3">
                   <div>
-                    <div className="text-sm font-bold text-white truncate">{teamB.captainName}</div>
-                    <div className="text-[11px] text-purple-300/70 truncate">{teamB.playerName}</div>
+                    <div className="text-sm font-bold text-white truncate">{tx(teamB.captainName)}</div>
+                    <div className="text-[11px] text-purple-300/70 truncate">{tx(teamB.playerName)}</div>
                   </div>
                   <input
                     type="number"
@@ -522,7 +528,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                     value={scoreB}
                     onChange={(e) => setScoreB(e.target.value)}
                     placeholder="0"
-                    aria-label={`${teamB.captainName} স্কোর`}
+                    aria-label={t(`${teamB.captainName} স্কোর`, `${teamB.captainName} score`)}
                     className="w-full rounded-xl bg-[#160F26] border border-purple-400/40 py-2.5 text-center font-mono-tabular text-3xl font-bold text-white focus:outline-none focus:border-purple-300"
                   />
                   <div className="grid grid-cols-2 gap-2">
@@ -557,7 +563,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                   }}
                   className="px-2.5 py-1 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-500/15 cursor-pointer"
                 >
-                  {teamA.captainName} {num(21)}
+                  {tx(teamA.captainName)} {num(21)}
                 </button>
                 <button
                   type="button"
@@ -567,7 +573,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                   }}
                   className="px-2.5 py-1 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-500/15 cursor-pointer"
                 >
-                  {teamB.captainName} {num(21)}
+                  {tx(teamB.captainName)} {num(21)}
                 </button>
               </div>
 
@@ -584,15 +590,15 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                     <Trophy className="w-4 h-4 shrink-0" />
                     <span>
                       {t('বিজয়ী:', 'Winner:')}{' '}
-                      {singleValidation.winner === 'A' ? teamA.captainName : teamB.captainName} (
+                      {tx(singleValidation.winner === 'A' ? teamA.captainName : teamB.captainName)} (
                       {t('ব্যবধান', 'margin')}{' '}
                       <span className="font-mono-tabular">+{singleValidation.margin}</span>)
                     </span>
                   </div>
-                  {stageType === 'গ্রুপ ম্যাচ' && (
+                  {isGroupStage && (
                     <div className="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-emerald-500/20">
                       <div>
-                        <span className="text-purple-200/80">{teamA.captainName}: </span>
+                        <span className="text-purple-200/80">{tx(teamA.captainName)}: </span>
                         <span
                           className={`font-mono-tabular font-semibold ${
                             singleValidation.winner === 'A' ? 'text-emerald-300' : 'text-rose-300'
@@ -605,7 +611,7 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-purple-200/80">{teamB.captainName}: </span>
+                        <span className="text-purple-200/80">{tx(teamB.captainName)}: </span>
                         <span
                           className={`font-mono-tabular font-semibold ${
                             singleValidation.winner === 'B' ? 'text-emerald-300' : 'text-rose-300'

@@ -9,6 +9,38 @@ import type {
   TournamentSettings,
 } from '../types';
 import type { AppTheme } from '../types/theme';
+import { getActiveLang, pickLang, type LangCode } from './lang';
+
+export type PosterStageType =
+  | 'গ্রুপ ম্যাচ'
+  | 'সেমিফাইনাল'
+  | 'ফাইনাল'
+  | 'Group Match'
+  | 'Semifinal'
+  | 'Final';
+
+function isFinalStage(stage: string): boolean {
+  const lower = stage.toLowerCase();
+  return (
+    (stage.includes('ফাইনাল') && !stage.includes('সেমি')) ||
+    (lower.includes('final') && !lower.includes('semi'))
+  );
+}
+
+function isGroupStage(stage: string): boolean {
+  return stage === 'গ্রুপ ম্যাচ' || stage === 'Group Match';
+}
+
+function translateStageLabel(stage: PosterStageType, lang: LangCode): string {
+  if (lang === 'en') {
+    if (stage === 'গ্রুপ ম্যাচ' || stage === 'Group Match') return 'Group Match';
+    if (stage === 'সেমিফাইনাল' || stage === 'Semifinal') return 'Semifinal';
+    return 'Grand Final';
+  }
+  if (stage === 'Group Match' || stage === 'গ্রুপ ম্যাচ') return 'গ্রুপ ম্যাচ';
+  if (stage === 'Semifinal' || stage === 'সেমিফাইনাল') return 'সেমিফাইনাল';
+  return 'ফাইনাল';
+}
 
 export interface GeneratedPoster {
   dataUrl: string;
@@ -669,7 +701,8 @@ function drawPosterBackground(
   settings: TournamentSettings,
   stageBadge: string,
   palette: PosterPalette,
-  subLabel?: string
+  subLabel?: string,
+  lang: LangCode = getActiveLang()
 ) {
   // Base canvas fill
   ctx.fillStyle = palette.bg;
@@ -710,7 +743,11 @@ function drawPosterBackground(
   ctx.fillText(displayTitle, w / 2, 82, maxHeaderWidth);
 
   // Subtitle with dynamic side lines that never collide with text
-  const displaySubtitle = (settings.subtitle || '').trim() || 'লড়াই · বন্ধুত্ব · গৌরব';
+  const rawSubtitle = (settings.subtitle || '').trim();
+  const displaySubtitle =
+    rawSubtitle && !(lang === 'en' && containsBengali(rawSubtitle) && rawSubtitle.includes('লড়াই'))
+      ? rawSubtitle
+      : pickLang('লড়াই · বন্ধুত্ব · গৌরব', 'Rivalry · Friendship · Glory', lang);
   fitDisplayText(ctx, displaySubtitle, 24, 15, Math.min(w - 220, 560), '600');
   ctx.fillStyle = palette.subtitleColor;
   const subMeasuredW = ctx.measureText(displaySubtitle).width;
@@ -729,13 +766,13 @@ function drawPosterBackground(
     ctx.stroke();
   }
 
-  // Prominent Stage Badge Ribbon ("গ্রুপ ম্যাচ" / "সেমিফাইনাল" / "ফাইনাল" etc.)
+  // Prominent Stage Badge Ribbon
   ctx.font = `700 21px ${FONT_SANS}`;
   const ribbonW = Math.max(260, ctx.measureText(stageBadge).width + 90);
   const ribbonH = 42;
   const rx = w / 2 - ribbonW / 2;
   const ry = 158;
-  const isFinal = stageBadge.includes('ফাইনাল') && !stageBadge.includes('সেমি');
+  const isFinal = isFinalStage(stageBadge);
   const rg = ctx.createLinearGradient(rx, ry, rx + ribbonW, ry);
   if (isFinal) {
     rg.addColorStop(0, palette.finalRibbonStart);
@@ -765,9 +802,18 @@ function drawPosterFooter(
   w: number,
   h: number,
   settings: TournamentSettings,
-  palette: PosterPalette
+  palette: PosterPalette,
+  lang: LangCode = getActiveLang()
 ) {
-  const displayTagline = (settings.tagline || '').trim() || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি';
+  const rawTagline = (settings.tagline || '').trim();
+  const displayTagline =
+    rawTagline && !(lang === 'en' && containsBengali(rawTagline) && rawTagline.includes('২০১৮'))
+      ? rawTagline
+      : pickLang(
+          '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
+          'Together since 2018 — every point is a memory',
+          lang
+        );
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = palette.footerTagline;
@@ -802,7 +848,8 @@ function drawGroupTableCard(
   cardW: number,
   group: Group,
   rows: TeamStanding[],
-  palette: PosterPalette
+  palette: PosterPalette,
+  lang: LangCode = getActiveLang()
 ): number {
   const rowH = 56;
   const cardHeaderH = 92;
@@ -829,7 +876,11 @@ function drawGroupTableCard(
   ctx.textAlign = 'right';
   ctx.fillStyle = palette.mutedText;
   ctx.font = `400 14px ${FONT_SANS}`;
-  ctx.fillText('জয় +2 · হার 0 · ব্যবধান (PD) +/-', x + cardW - 24, y + 36);
+  ctx.fillText(
+    pickLang('জয় +2 · হার 0 · ব্যবধান (PD) +/-', 'Win +2 · Loss 0 · Diff (PD) +/-', lang),
+    x + cardW - 24,
+    y + 36
+  );
 
   // Table headers
   const hy = y + 74;
@@ -849,11 +900,11 @@ function drawGroupTableCard(
 
   ctx.textAlign = 'left';
   ctx.fillText('#', cols.rank, hy);
-  ctx.fillText('দল / ক্যাপ্টেন', cols.name, hy);
+  ctx.fillText(pickLang('দল / ক্যাপ্টেন', 'Team / Captain', lang), cols.name, hy);
   ctx.textAlign = 'right';
-  ctx.fillText('ম্যাচ', cols.p, hy);
-  ctx.fillText('জয়', cols.w, hy);
-  ctx.fillText('হার', cols.l, hy);
+  ctx.fillText(pickLang('ম্যাচ', 'P', lang), cols.p, hy);
+  ctx.fillText(pickLang('জয়', 'W', lang), cols.w, hy);
+  ctx.fillText(pickLang('হার', 'L', lang), cols.l, hy);
   ctx.fillText('PF', cols.pf, hy);
   ctx.fillText('PA', cols.pa, hy);
   ctx.fillText('PD', cols.pd, hy);
@@ -870,7 +921,11 @@ function drawGroupTableCard(
     ctx.textAlign = 'center';
     ctx.fillStyle = palette.mutedText;
     ctx.font = `400 16px ${FONT_SANS}`;
-    ctx.fillText('এই গ্রুপে এখনো কোনো দল নেই।', x + cardW / 2, y + cardHeaderH + rowH / 2);
+    ctx.fillText(
+      pickLang('এই গ্রুপে এখনো কোনো দল নেই।', 'No teams in this group yet.', lang),
+      x + cardW / 2,
+      y + cardHeaderH + rowH / 2
+    );
   } else {
     rows.forEach((row, idx) => {
       const ry = y + cardHeaderH + idx * rowH;
@@ -899,7 +954,7 @@ function drawGroupTableCard(
       ctx.fillText(row.team.captainName, cols.name, midY - 8);
       ctx.font = `400 13px ${FONT_SANS}`;
       ctx.fillStyle = palette.mutedText;
-      ctx.fillText(`পার্টনার: ${row.team.playerName}`, cols.name, midY + 12);
+      ctx.fillText(`${pickLang('পার্টনার', 'Partner', lang)}: ${row.team.playerName}`, cols.name, midY + 12);
 
       ctx.textAlign = 'right';
       ctx.font = `600 17px ${FONT_MONO}`;
@@ -929,9 +984,11 @@ function drawGroupTableCard(
 /** 1. Generate PNG for ALL Group Points Tables */
 export async function generatePointsTablePoster(
   settings: TournamentSettings,
-  groupTables: Array<{ group: Group; rows: TeamStanding[] }>
+  groupTables: Array<{ group: Group; rows: TeamStanding[] }>,
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
 
   const w = 1200;
@@ -953,22 +1010,23 @@ export async function generatePointsTablePoster(
     w,
     h,
     settings,
-    'গ্রুপ পয়েন্ট টেবিল',
+    pickLang('গ্রুপ পয়েন্ট টেবিল', 'Group Points Table', lang),
     palette,
-    'সকল গ্রুপের সর্বশেষ পয়েন্ট ও ব্যবধান'
+    pickLang('সকল গ্রুপের সর্বশেষ পয়েন্ট ও ব্যবধান', 'Latest standings & point differentials', lang),
+    lang
   );
 
   let y = 250;
   for (const { group, rows } of groupTables) {
-    const ch = drawGroupTableCard(ctx, padX, y, w - padX * 2, group, rows, palette);
+    const ch = drawGroupTableCard(ctx, padX, y, w - padX * 2, group, rows, palette, lang);
     y += ch + cardGap;
   }
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `points-table-all-${Date.now()}.png`,
-    title: 'সব গ্রুপের পয়েন্ট টেবিল',
+    title: pickLang('সব গ্রুপের পয়েন্ট টেবিল', 'All Group Points Tables', lang),
   };
 }
 
@@ -976,9 +1034,11 @@ export async function generatePointsTablePoster(
 export async function generateSingleGroupPoster(
   settings: TournamentSettings,
   group: Group,
-  rows: TeamStanding[]
+  rows: TeamStanding[],
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
 
   const w = 1200;
@@ -997,18 +1057,19 @@ export async function generateSingleGroupPoster(
     w,
     h,
     settings,
-    `${group.name} — পয়েন্ট টেবিল`,
+    pickLang(`${group.name} — পয়েন্ট টেবিল`, `${group.name} — Points Table`, lang),
     palette,
-    'গ্রুপ ম্যাচের সর্বশেষ অবস্থান ও পয়েন্ট ব্যবধান'
+    pickLang('গ্রুপ ম্যাচের সর্বশেষ অবস্থান ও পয়েন্ট ব্যবধান', 'Latest group standings & point diff', lang),
+    lang
   );
 
-  drawGroupTableCard(ctx, padX, 256, w - padX * 2, group, rows, palette);
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawGroupTableCard(ctx, padX, 256, w - padX * 2, group, rows, palette, lang);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `${group.name.toLowerCase().replace(/\s+/g, '-')}-points-table.png`,
-    title: `${group.name} পয়েন্ট টেবিল`,
+    title: pickLang(`${group.name} পয়েন্ট টেবিল`, `${group.name} Points Table`, lang),
   };
 }
 
@@ -1016,8 +1077,8 @@ export async function generateSingleGroupPoster(
 export async function generateSingleMatchPoster(
   settings: TournamentSettings,
   input: {
-    stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল';
-    matchTitle: string; // e.g. "Match 1 · Group A" or "সেমিফাইনাল - ১"
+    stageType: PosterStageType;
+    matchTitle: string;
     dateLabel?: string;
     timeLabel?: string;
     teamA: Team;
@@ -1025,10 +1086,13 @@ export async function generateSingleMatchPoster(
     scoreA: number;
     scoreB: number;
     sets?: GameSetScore[];
-  }
+  },
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
+  const stageLabel = translateStageLabel(input.stageType, lang);
 
   const hasSets = Array.isArray(input.sets) && input.sets.length >= 2;
   const setsList = hasSets ? input.sets! : [];
@@ -1044,8 +1108,8 @@ export async function generateSingleMatchPoster(
   const ctx = canvas.getContext('2d')!;
 
   const subParts = [input.matchTitle, input.dateLabel, input.timeLabel].filter(Boolean);
-  if (hasSets) subParts.push('ট্রিপল ম্যাচ (বেস্ট অফ ৩)');
-  drawPosterBackground(ctx, w, h, settings, input.stageType, palette, subParts.join(' · '));
+  if (hasSets) subParts.push(pickLang('ট্রিপল ম্যাচ (বেস্ট অফ ৩)', 'Triple Match (Best of 3)', lang));
+  drawPosterBackground(ctx, w, h, settings, stageLabel, palette, subParts.join(' · '), lang);
 
   const aWon = input.scoreA > input.scoreB;
   const bWon = input.scoreB > input.scoreA;
@@ -1060,7 +1124,7 @@ export async function generateSingleMatchPoster(
   ctx.fillStyle = palette.cardBg;
   roundRectPath(ctx, cx, cy, cw, ch, 26);
   ctx.fill();
-  ctx.strokeStyle = input.stageType === 'ফাইনাল' ? palette.goldBorder : palette.cardBorder;
+  ctx.strokeStyle = isFinalStage(input.stageType) ? palette.goldBorder : palette.cardBorder;
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -1081,7 +1145,11 @@ export async function generateSingleMatchPoster(
     ctx.textBaseline = 'middle';
     ctx.fillStyle = won ? palette.winText : palette.neutralText;
     ctx.font = `600 14px ${FONT_SANS}`;
-    ctx.fillText(won ? 'বিজয়ী (WINNER)' : 'প্রতিপক্ষ', px + panelW / 2, py + 28);
+    ctx.fillText(
+      won ? pickLang('বিজয়ী (WINNER)', 'WINNER', lang) : pickLang('প্রতিপক্ষ', 'OPPONENT', lang),
+      px + panelW / 2,
+      py + 28
+    );
 
     ctx.fillStyle = palette.primaryText;
     ctx.font = `700 28px ${FONT_SANS}`;
@@ -1089,7 +1157,7 @@ export async function generateSingleMatchPoster(
 
     ctx.fillStyle = palette.mutedText;
     ctx.font = `400 16px ${FONT_SANS}`;
-    ctx.fillText(`পার্টনার: ${team.playerName}`, px + panelW / 2, py + 104);
+    ctx.fillText(`${pickLang('পার্টনার', 'Partner', lang)}: ${team.playerName}`, px + panelW / 2, py + 104);
 
     ctx.fillStyle = won ? palette.winText : palette.secondaryText;
     ctx.font = `700 58px ${FONT_MONO}`;
@@ -1098,7 +1166,7 @@ export async function generateSingleMatchPoster(
     if (hasSets) {
       ctx.fillStyle = palette.mutedText;
       ctx.font = `500 12px ${FONT_SANS}`;
-      ctx.fillText('গেম জয়', px + panelW / 2, py + 178);
+      ctx.fillText(pickLang('গেম জয়', 'Games Won', lang), px + panelW / 2, py + 178);
     }
   };
 
@@ -1136,7 +1204,9 @@ export async function generateSingleMatchPoster(
       ctx.fillStyle = palette.mutedText;
       ctx.font = `600 14px ${FONT_SANS}`;
       ctx.fillText(
-        idx === 2 ? 'গেম ৩ (ফয়সালা)' : `গেম ${idx + 1}`,
+        idx === 2
+          ? pickLang('গেম ৩ (ফয়সালা)', 'Game 3 (Decider)', lang)
+          : pickLang(`গেম ${idx + 1}`, `Game ${idx + 1}`, lang),
         bx + boxW / 2,
         setsRowY + 24
       );
@@ -1164,13 +1234,30 @@ export async function generateSingleMatchPoster(
   // Bottom result summary strip
   const winnerRallyDiff = aWon ? rallyDiff : -rallyDiff;
   const diffStr = winnerRallyDiff >= 0 ? `+${winnerRallyDiff}` : `${winnerRallyDiff}`;
+  const isGroup = isGroupStage(input.stageType);
   const resText = hasSets
-    ? input.stageType === 'গ্রুপ ম্যাচ'
-      ? `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})  ·  +2 / 0 pts`
-      : `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})`
-    : input.stageType === 'গ্রুপ ম্যাচ'
-    ? `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  ব্যবধান: +${margin}  ·  ম্যাচ পয়েন্ট: +2 / 0`
-    : `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  পয়েন্ট ব্যবধান: +${margin}`;
+    ? isGroup
+      ? pickLang(
+          `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})  ·  +2 / 0 pts`,
+          `Winner: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  Total Pts: ${totalRallyA}–${totalRallyB} (${diffStr})  ·  +2 / 0 pts`,
+          lang
+        )
+      : pickLang(
+          `বিজয়ী: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  মোট পয়েন্ট: ${totalRallyA}–${totalRallyB} (${diffStr})`,
+          `Winner: ${winner.captainName} (${input.scoreA}–${input.scoreB})  ·  Total Pts: ${totalRallyA}–${totalRallyB} (${diffStr})`,
+          lang
+        )
+    : isGroup
+    ? pickLang(
+        `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  ব্যবধান: +${margin}  ·  ম্যাচ পয়েন্ট: +2 / 0`,
+        `Winner: ${winner.captainName} & ${winner.playerName}  ·  Margin: +${margin}  ·  Match Pts: +2 / 0`,
+        lang
+      )
+    : pickLang(
+        `বিজয়ী: ${winner.captainName} ও ${winner.playerName}  ·  পয়েন্ট ব্যবধান: +${margin}`,
+        `Winner: ${winner.captainName} & ${winner.playerName}  ·  Margin: +${margin}`,
+        lang
+      );
 
   const summaryY = hasSets ? cy + 368 : cy + 258;
   ctx.fillStyle = palette.summaryBg;
@@ -1185,20 +1272,20 @@ export async function generateSingleMatchPoster(
   fitDisplayText(ctx, resText, 18, 13, cw - 108, '600');
   ctx.fillText(resText, w / 2, summaryY + 27, cw - 108);
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `match-${input.teamA.captainName}-vs-${input.teamB.captainName}.png`,
-    title: `${input.stageType} — ${input.matchTitle}`,
+    title: `${stageLabel} — ${input.matchTitle}`,
   };
 }
 
-/** 4. Generate PNG for DAILY MATCHES with explicit stage label ("গ্রুপ ম্যাচ" / "সেমিফাইনাল" / "ফাইনাল") */
+/** 4. Generate PNG for DAILY MATCHES with explicit stage label */
 export async function generateDayMatchesPoster(
   settings: TournamentSettings,
   input: {
-    stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল';
+    stageType: PosterStageType;
     dayLabel: string;
     dateLabel: string;
     rows: Array<{
@@ -1214,10 +1301,14 @@ export async function generateDayMatchesPoster(
       completed: boolean;
       timeLabel?: string;
     }>;
-  }
+  },
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
+  const stageLabel = translateStageLabel(input.stageType, lang);
+  const finalStage = isFinalStage(input.stageType);
 
   const anySets = input.rows.some((r) => Array.isArray(r.sets) && r.sets.length >= 2);
   const w = 1200;
@@ -1237,9 +1328,10 @@ export async function generateDayMatchesPoster(
     w,
     h,
     settings,
-    input.stageType,
+    stageLabel,
     palette,
-    `${input.dayLabel}  ·  ${input.dateLabel}`
+    `${input.dayLabel}  ·  ${input.dateLabel}`,
+    lang
   );
 
   let y = 262;
@@ -1250,12 +1342,12 @@ export async function generateDayMatchesPoster(
     ctx.fillStyle = palette.cardBg;
     roundRectPath(ctx, padX, y, cardW, rowH, 16);
     ctx.fill();
-    ctx.strokeStyle = input.stageType === 'ফাইনাল' ? palette.goldBorder : palette.cardBorder;
+    ctx.strokeStyle = finalStage ? palette.goldBorder : palette.cardBorder;
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     // Left badge
-    ctx.fillStyle = input.stageType === 'ফাইনাল' ? palette.finalBadgeBg : palette.badgeBg;
+    ctx.fillStyle = finalStage ? palette.finalBadgeBg : palette.badgeBg;
     roundRectPath(ctx, padX, y, 160, rowH, 16);
     ctx.fill();
     ctx.fillRect(padX + 138, y, 22, rowH);
@@ -1281,7 +1373,7 @@ export async function generateDayMatchesPoster(
     ctx.fillStyle = aWon ? palette.winText : palette.primaryText;
     ctx.font = `600 20px ${FONT_SANS}`;
     ctx.fillText(
-      r.teamA ? r.teamA.captainName : r.fallbackA ?? 'অপেক্ষমাণ',
+      r.teamA ? r.teamA.captainName : r.fallbackA ?? pickLang('অপেক্ষমাণ', 'TBD', lang),
       centerX - sideOffset,
       y + rowH / 2 - (r.teamA ? 8 : 0)
     );
@@ -1333,7 +1425,7 @@ export async function generateDayMatchesPoster(
     ctx.fillStyle = bWon ? palette.winText : palette.primaryText;
     ctx.font = `600 20px ${FONT_SANS}`;
     ctx.fillText(
-      r.teamB ? r.teamB.captainName : r.fallbackB ?? 'অপেক্ষমাণ',
+      r.teamB ? r.teamB.captainName : r.fallbackB ?? pickLang('অপেক্ষমাণ', 'TBD', lang),
       centerX + sideOffset,
       y + rowH / 2 - (r.teamB ? 8 : 0)
     );
@@ -1346,12 +1438,12 @@ export async function generateDayMatchesPoster(
     y += rowH + rowGap;
   }
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
-    filename: `${input.stageType}-${input.dayLabel.replace(/\s+/g, '-')}.png`,
-    title: `${input.stageType} — ${input.dayLabel}`,
+    filename: `${stageLabel.toLowerCase().replace(/\s+/g, '-')}-${input.dayLabel.replace(/\s+/g, '-')}.png`,
+    title: `${stageLabel} — ${input.dayLabel}`,
   };
 }
 
@@ -1360,37 +1452,49 @@ export async function generateScoreboardPoster(
   settings: TournamentSettings,
   groups: Group[],
   teams: Team[],
-  matches: Match[]
+  matches: Match[],
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
+  const lang = langOverride ?? getActiveLang();
   const teamMap = new Map(teams.map((t) => [t.id, t]));
   const groupMap = new Map(groups.map((g) => [g.id, g]));
   const ordered = [...matches].sort((a, b) => a.matchNumber - b.matchNumber);
 
-  return generateDayMatchesPoster(settings, {
-    stageType: 'গ্রুপ ম্যাচ',
-    dayLabel: 'সকল ম্যাচের স্কোরবোর্ড',
-    dateLabel: `সম্পন্ন ${ordered.filter((m) => m.completed).length}/${ordered.length} ম্যাচ`,
-    rows: ordered.map((m) => ({
-      label: `Match ${m.matchNumber}`,
-      subLabel: groupMap.get(m.groupId)?.name ?? '',
-      teamA: teamMap.get(m.teamAId) ?? null,
-      teamB: teamMap.get(m.teamBId) ?? null,
-      scoreA: m.scoreA,
-      scoreB: m.scoreB,
-      sets: m.sets,
-      completed: m.completed,
-      timeLabel: m.timeLabel,
-    })),
-  });
+  return generateDayMatchesPoster(
+    settings,
+    {
+      stageType: lang === 'en' ? 'Group Match' : 'গ্রুপ ম্যাচ',
+      dayLabel: pickLang('সকল ম্যাচের স্কোরবোর্ড', 'Full Match Scoreboard', lang),
+      dateLabel: pickLang(
+        `সম্পন্ন ${ordered.filter((m) => m.completed).length}/${ordered.length} ম্যাচ`,
+        `Completed ${ordered.filter((m) => m.completed).length}/${ordered.length} matches`,
+        lang
+      ),
+      rows: ordered.map((m) => ({
+        label: `Match ${m.matchNumber}`,
+        subLabel: groupMap.get(m.groupId)?.name ?? '',
+        teamA: teamMap.get(m.teamAId) ?? null,
+        teamB: teamMap.get(m.teamBId) ?? null,
+        scoreA: m.scoreA,
+        scoreB: m.scoreB,
+        sets: m.sets,
+        completed: m.completed,
+        timeLabel: m.timeLabel,
+      })),
+    },
+    lang
+  );
 }
 
 /** 6. Generate PNG of the Player / Team Leaderboard */
 export async function generateLeaderboardPoster(
   settings: TournamentSettings,
   title: string,
-  rows: Array<PlayerLeaderboardRow | TeamStanding>
+  rows: Array<PlayerLeaderboardRow | TeamStanding>,
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
 
   const w = 1200;
@@ -1405,7 +1509,16 @@ export async function generateLeaderboardPoster(
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  drawPosterBackground(ctx, w, h, settings, title, palette, 'সেরা পারফরমারদের লাইভ তালিকা');
+  drawPosterBackground(
+    ctx,
+    w,
+    h,
+    settings,
+    title,
+    palette,
+    pickLang('সেরা পারফরমারদের লাইভ তালিকা', 'Live ranking of top performers', lang),
+    lang
+  );
 
   const cardW = w - padX * 2;
   const y = 250;
@@ -1432,13 +1545,13 @@ export async function generateLeaderboardPoster(
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.headerText;
   ctx.font = `600 14px ${FONT_SANS}`;
-  ctx.fillText('ক্রম', cols.rank, y + 28);
-  ctx.fillText('খেলোয়াড় / দল', cols.name, y + 28);
+  ctx.fillText(pickLang('ক্রম', '#', lang), cols.rank, y + 28);
+  ctx.fillText(pickLang('খেলোয়াড় / দল', 'Player / Team', lang), cols.name, y + 28);
   ctx.textAlign = 'right';
-  ctx.fillText('গ্রুপ', cols.group, y + 28);
-  ctx.fillText('জয়/ম্যাচ', cols.wl, y + 28);
-  ctx.fillText('স্কোর (PF)', cols.pf, y + 28);
-  ctx.fillText('ব্যবধান (PD)', cols.pd, y + 28);
+  ctx.fillText(pickLang('গ্রুপ', 'Group', lang), cols.group, y + 28);
+  ctx.fillText(pickLang('জয়/ম্যাচ', 'W/P', lang), cols.wl, y + 28);
+  ctx.fillText(pickLang('স্কোর (PF)', 'PF', lang), cols.pf, y + 28);
+  ctx.fillText(pickLang('ব্যবধান (PD)', 'PD', lang), cols.pd, y + 28);
   ctx.fillText('PTS', cols.pts, y + 28);
 
   ctx.strokeStyle = palette.cardDivider;
@@ -1471,10 +1584,11 @@ export async function generateLeaderboardPoster(
     ctx.fillStyle = idx === 0 && row.played > 0 ? palette.goldText : palette.neutralText;
     ctx.fillText(`#${row.rank}`, cols.rank, midY);
 
-    const primary = isTeam ? `${row.team.captainName} ও ${row.team.playerName}` : row.name;
+    const joinWord = pickLang('ও', '&', lang);
+    const primary = isTeam ? `${row.team.captainName} ${joinWord} ${row.team.playerName}` : row.name;
     const secondary = isTeam
-      ? 'টিম'
-      : `${row.role === 'captain' ? 'ক্যাপ্টেন' : 'প্লেয়ার'} · পার্টনার: ${row.partnerName}`;
+      ? pickLang('টিম', 'Team', lang)
+      : `${row.role === 'captain' ? pickLang('ক্যাপ্টেন', 'Captain', lang) : pickLang('প্লেয়ার', 'Player', lang)} · ${pickLang('পার্টনার', 'Partner', lang)}: ${row.partnerName}`;
 
     ctx.font = `600 17px ${FONT_SANS}`;
     ctx.fillStyle = palette.primaryText;
@@ -1502,7 +1616,7 @@ export async function generateLeaderboardPoster(
     ctx.fillText(String(row.matchPoints), cols.pts, midY);
   });
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `badminton-leaderboard-${Date.now()}.png`,
@@ -1517,9 +1631,11 @@ export async function generateKnockoutPoster(
   sf1Teams: { a?: Team | null; b?: Team | null; labelA: string; labelB: string },
   sf2Teams: { a?: Team | null; b?: Team | null; labelA: string; labelB: string },
   finalTeams: { a?: Team | null; b?: Team | null },
-  champion: Team | null
+  champion: Team | null,
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
 
   const anyKoSets =
@@ -1543,9 +1659,12 @@ export async function generateKnockoutPoster(
     w,
     h,
     settings,
-    'সেমিফাইনাল ও ফাইনাল',
+    pickLang('সেমিফাইনাল ও ফাইনাল', 'Semifinals & Final', lang),
     palette,
-    anyKoSets ? 'নকআউট পর্বের ফলাফল ও ব্র্যাকেট · ট্রিপল ম্যাচ' : 'নকআউট পর্বের ফলাফল ও ব্র্যাকেট'
+    anyKoSets
+      ? pickLang('নকআউট পর্বের ফলাফল ও ব্র্যাকেট · ট্রিপল ম্যাচ', 'Knockout results & bracket · Best of 3', lang)
+      : pickLang('নকআউট পর্বের ফলাফল ও ব্র্যাকেট', 'Knockout results & bracket', lang),
+    lang
   );
 
   const drawMatchBox = (
@@ -1618,7 +1737,7 @@ export async function generateKnockoutPoster(
     70,
     sf1Y,
     470,
-    'সেমিফাইনাল - ১',
+    pickLang('সেমিফাইনাল - ১', 'Semifinal 1', lang),
     sf1Teams.a,
     sf1Teams.b,
     sf1Teams.labelA,
@@ -1632,7 +1751,7 @@ export async function generateKnockoutPoster(
     70,
     sf2Y,
     470,
-    'সেমিফাইনাল - ২',
+    pickLang('সেমিফাইনাল - ২', 'Semifinal 2', lang),
     sf2Teams.a,
     sf2Teams.b,
     sf2Teams.labelA,
@@ -1661,11 +1780,11 @@ export async function generateKnockoutPoster(
     660,
     finalY,
     470,
-    'ফাইনাল (GRAND FINAL)',
+    pickLang('ফাইনাল (GRAND FINAL)', 'GRAND FINAL', lang),
     finalTeams.a,
     finalTeams.b,
-    'সেমিফাইনাল ১ বিজয়ী',
-    'সেমিফাইনাল ২ বিজয়ী',
+    pickLang('সেমিফাইনাল ১ বিজয়ী', 'SF1 Winner', lang),
+    pickLang('সেমিফাইনাল ২ বিজয়ী', 'SF2 Winner', lang),
     knockout.final.scoreA,
     knockout.final.scoreB,
     knockout.final.completed,
@@ -1684,14 +1803,22 @@ export async function generateKnockoutPoster(
     ctx.textAlign = 'center';
     ctx.fillStyle = palette.goldText;
     ctx.font = `700 26px ${FONT_SANS}`;
-    ctx.fillText(`চ্যাম্পিয়ন: ${champion.captainName} ও ${champion.playerName}`, w / 2, champY + 37);
+    ctx.fillText(
+      pickLang(
+        `চ্যাম্পিয়ন: ${champion.captainName} ও ${champion.playerName}`,
+        `Champion: ${champion.captainName} & ${champion.playerName}`,
+        lang
+      ),
+      w / 2,
+      champY + 37
+    );
   }
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `badminton-knockout-${Date.now()}.png`,
-    title: 'সেমিফাইনাল ও ফাইনাল ব্র্যাকেট',
+    title: pickLang('সেমিফাইনাল ও ফাইনাল ব্র্যাকেট', 'Knockout Bracket', lang),
   };
 }
 
@@ -1721,10 +1848,13 @@ export interface ChampionJourneyInput {
 /** 8. Generate PNG Poster celebrating the Champion Team's Complete Tournament Journey */
 export async function generateChampionJourneyPoster(
   settings: TournamentSettings,
-  input: ChampionJourneyInput
+  input: ChampionJourneyInput,
+  langOverride?: LangCode
 ): Promise<GeneratedPoster> {
   await waitForFontsSafe();
+  const lang = langOverride ?? getActiveLang();
   const palette = getPosterPalette();
+  const joinWord = pickLang('ও', '&', lang);
 
   const w = 1200;
   const stepH = 88;
@@ -1745,9 +1875,10 @@ export async function generateChampionJourneyPoster(
     w,
     h,
     settings,
-    'চ্যাম্পিয়ন জার্নি · ফাইনাল বিজয়ী',
+    pickLang('চ্যাম্পিয়ন জার্নি · ফাইনাল বিজয়ী', 'Champion Journey · Final Winner', lang),
     palette,
-    `${input.champion.captainName} ও ${input.champion.playerName}`
+    `${input.champion.captainName} ${joinWord} ${input.champion.playerName}`,
+    lang
   );
 
   // Champion Hero Spotlight Card
@@ -1770,29 +1901,22 @@ export async function generateChampionJourneyPoster(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = palette.goldText;
   ctx.font = `700 20px ${FONT_SANS}`;
-  ctx.fillText('CHAMPION · টুর্নামেন্ট চ্যাম্পিয়ন', w / 2, heroY + 38);
-
-  ctx.fillStyle = palette.primaryText;
-  fitDisplayText(
-    ctx,
-    `${input.champion.captainName} ও ${input.champion.playerName}`,
-    44,
-    24,
-    cardW - 60,
-    '700'
-  );
   ctx.fillText(
-    `${input.champion.captainName} ও ${input.champion.playerName}`,
+    pickLang('CHAMPION · টুর্নামেন্ট চ্যাম্পিয়ন', 'TOURNAMENT CHAMPION', lang),
     w / 2,
-    heroY + 86,
-    cardW - 60
+    heroY + 38
   );
+
+  const champTitle = `${input.champion.captainName} ${joinWord} ${input.champion.playerName}`;
+  ctx.fillStyle = palette.primaryText;
+  fitDisplayText(ctx, champTitle, 44, 24, cardW - 60, '700');
+  ctx.fillText(champTitle, w / 2, heroY + 86, cardW - 60);
 
   if (input.runnerUp) {
     ctx.fillStyle = palette.goldSoftText;
     ctx.font = `500 18px ${FONT_SANS}`;
     ctx.fillText(
-      `রানার্স আপ: ${input.runnerUp.captainName} ও ${input.runnerUp.playerName}`,
+      `${pickLang('রানার্স আপ', 'Runner-up', lang)}: ${input.runnerUp.captainName} ${joinWord} ${input.runnerUp.playerName}`,
       w / 2,
       heroY + 124
     );
@@ -1803,14 +1927,14 @@ export async function generateChampionJourneyPoster(
   const statGap = 16;
   const statW = (cardW - statGap * 3) / 4;
   const statItems = [
-    { label: 'মোট ম্যাচ', value: `${input.totalPlayed}`, color: palette.primaryText },
-    { label: 'জয় / হার', value: `${input.totalWon} – ${input.totalLost}`, color: palette.winText },
+    { label: pickLang('মোট ম্যাচ', 'Matches', lang), value: `${input.totalPlayed}`, color: palette.primaryText },
+    { label: pickLang('জয় / হার', 'W / L', lang), value: `${input.totalWon} – ${input.totalLost}`, color: palette.winText },
     {
-      label: 'পয়েন্ট ব্যবধান',
+      label: pickLang('পয়েন্ট ব্যবধান', 'Point Diff', lang),
       value: input.totalPointDiff >= 0 ? `+${input.totalPointDiff}` : `${input.totalPointDiff}`,
       color: input.totalPointDiff >= 0 ? palette.winText : palette.loseText,
     },
-    { label: `${input.groupName} অবস্থান`, value: `#${input.groupRank}`, color: palette.goldText },
+    { label: `${input.groupName} ${pickLang('অবস্থান', 'Rank', lang)}`, value: `#${input.groupRank}`, color: palette.goldText },
   ];
 
   statItems.forEach((item, i) => {
@@ -1837,10 +1961,14 @@ export async function generateChampionJourneyPoster(
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.titleColor;
   ctx.font = `700 21px ${FONT_SANS}`;
-  ctx.fillText('ট্রফি জয়ের সম্পূর্ণ পথচলা (Match-by-Match Journey)', cardX, ry - 18);
+  ctx.fillText(
+    pickLang('ট্রফি জয়ের সম্পূর্ণ পথচলা (Match-by-Match Journey)', 'Match-by-Match Championship Journey', lang),
+    cardX,
+    ry - 18
+  );
 
   input.steps.forEach((step, idx) => {
-    const isFinalRow = step.stageLabel.includes('ফাইনাল') && !step.stageLabel.includes('সেমি');
+    const isFinalRow = isFinalStage(step.stageLabel);
     ctx.fillStyle = isFinalRow
       ? palette.finalRowBg
       : step.won
@@ -1857,7 +1985,6 @@ export async function generateChampionJourneyPoster(
     ctx.lineWidth = isFinalRow ? 2 : 1.5;
     ctx.stroke();
 
-    // Vertical connector line between steps
     if (idx < input.steps.length - 1) {
       ctx.strokeStyle = palette.connectorLine;
       ctx.lineWidth = 2;
@@ -1867,7 +1994,6 @@ export async function generateChampionJourneyPoster(
       ctx.stroke();
     }
 
-    // Step number badge
     ctx.fillStyle = isFinalRow
       ? palette.stepFinalFill
       : step.won
@@ -1881,7 +2007,6 @@ export async function generateChampionJourneyPoster(
     ctx.font = `700 16px ${FONT_MONO}`;
     ctx.fillText(`${idx + 1}`, cardX + 36, ry + stepH / 2 + 1);
 
-    // Stage + Opponent
     ctx.textAlign = 'left';
     ctx.fillStyle = isFinalRow ? palette.goldText : palette.mutedText;
     ctx.font = `600 14px ${FONT_SANS}`;
@@ -1890,9 +2015,8 @@ export async function generateChampionJourneyPoster(
 
     ctx.fillStyle = palette.primaryText;
     ctx.font = `700 22px ${FONT_SANS}`;
-    ctx.fillText(`বনাম ${step.opponentName}`, cardX + 74, ry + 59, cardW - 310);
+    ctx.fillText(`${pickLang('বনাম', 'vs', lang)} ${step.opponentName}`, cardX + 74, ry + 59, cardW - 310);
 
-    // Score + All set scores (for triple match) + True rally-point margin
     const hasStepSets = Array.isArray(step.sets) && step.sets.length >= 2;
     const margin =
       step.rallyDiff !== undefined ? step.rallyDiff : step.championScore - step.opponentScore;
@@ -1905,17 +2029,21 @@ export async function generateChampionJourneyPoster(
     ctx.font = `600 13px ${FONT_SANS}`;
     const detailText = hasStepSets
       ? `${step.sets!.map((s) => `${s.a}–${s.b}`).join(', ')} · (${marginTxt})`
-      : `${step.won ? 'জয়' : 'হার'} (${marginTxt} ব্যবধান)`;
+      : pickLang(
+          `${step.won ? 'জয়' : 'হার'} (${marginTxt} ব্যবধান)`,
+          `${step.won ? 'WIN' : 'LOSS'} (${marginTxt} diff)`,
+          lang
+        );
     ctx.fillText(detailText, cardX + cardW - 28, ry + 62, 340);
 
     ry += stepH + stepGap;
   });
 
-  drawPosterFooter(ctx, w, h, settings, palette);
+  drawPosterFooter(ctx, w, h, settings, palette, lang);
   return {
     dataUrl: canvas.toDataURL('image/png'),
     filename: `champion-journey-${Date.now()}.png`,
-    title: 'চ্যাম্পিয়ন টুর্নামেন্ট জার্নি পোস্টার',
+    title: pickLang('চ্যাম্পিয়ন টুর্নামেন্ট জার্নি পোস্টার', 'Champion Journey Poster', lang),
   };
 }
 

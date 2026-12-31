@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Award, Check, Copy, IdCard, ShieldCheck, Trophy, X } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getPlayerEarnedBadges, getPlayerSeasonEmblems, TIER_META } from '../data/badges';
 import type { LegacyPlayer } from '../types/legacy';
@@ -17,6 +18,7 @@ export const PlayerQuickProfileModal: React.FC<PlayerQuickProfileModalProps> = (
   onClose,
 }) => {
   const { t, num, lang } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [copied, setCopied] = React.useState(false);
   const playerCode = formatPlayerIdCode(player.id);
   const isSignedIn = isSignedInAccountPlayer(player);
@@ -71,7 +73,7 @@ export const PlayerQuickProfileModal: React.FC<PlayerQuickProfileModalProps> = (
                   id="quick-player-modal-title"
                   className="text-xl sm:text-2xl font-bold text-white truncate"
                 >
-                  {player.name}
+                  {tx(player.name)}
                 </h3>
                 {isSignedIn && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
@@ -81,11 +83,11 @@ export const PlayerQuickProfileModal: React.FC<PlayerQuickProfileModalProps> = (
                 )}
               </div>
               <div className="text-xs sm:text-sm text-purple-300 mt-0.5 truncate">
-                {player.role}
+                {tx(player.role)}
               </div>
               <div className="text-xs text-purple-300/70 mt-1">
                 {t(`যোগদান: সিজন ${num(player.joinedSeason)}`, `Joined: Season ${player.joinedSeason}`)} ·{' '}
-                {player.favoriteShot}
+                {tx(player.favoriteShot)}
               </div>
             </div>
           </div>
@@ -128,7 +130,7 @@ export const PlayerQuickProfileModal: React.FC<PlayerQuickProfileModalProps> = (
         </div>
 
         {player.bio && (
-          <p className="text-sm text-purple-100/85 leading-relaxed">{player.bio}</p>
+          <p className="text-sm text-purple-100/85 leading-relaxed">{tx(player.bio)}</p>
         )}
 
         <div className="grid grid-cols-3 gap-3 text-center">

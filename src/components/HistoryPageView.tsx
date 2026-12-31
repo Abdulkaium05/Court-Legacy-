@@ -11,6 +11,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getEmblemBySeason, getEmblemByYear } from '../data/badges';
 import { LEGACY_IMAGES } from '../data/legacyMock';
@@ -46,6 +47,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
   onUpdateTournament,
 }) => {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [selectedSeason, setSelectedSeason] = useState<number | 'all'>('all');
   const [expandedTournamentId, setExpandedTournamentId] = useState<string | null>(
     tournaments[0]?.id ?? null
@@ -209,22 +211,22 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {tour.dateRange}
+                          {tx(tour.dateRange)}
                         </span>
                       </div>
-                      <h2 className="text-lg font-bold text-white">{tour.name}</h2>
+                      <h2 className="text-lg font-bold text-white">{tx(tour.name)}</h2>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
                         <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
                           <Crown className="w-3.5 h-3.5 shrink-0" />
-                          {tour.champion}
+                          {tx(tour.champion)}
                         </span>
                         <span className="text-purple-300/50" aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1 text-purple-200/85">
                           <Medal className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                          {tour.runnerUp}
+                          {tx(tour.runnerUp)}
                         </span>
                         <span className="font-mono-tabular text-xs text-purple-300/80">
-                          ({tour.finalScore})
+                          ({tx(tour.finalScore)})
                         </span>
                       </div>
                     </div>
@@ -251,7 +253,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                 {isExpanded && (
                   <div className="border-t border-purple-500/20 bg-[#0A0614] p-4 sm:p-5 space-y-4">
                     {tour.notes && (
-                      <p className="text-sm text-purple-100/80 leading-relaxed">{tour.notes}</p>
+                      <p className="text-sm text-purple-100/80 leading-relaxed">{tx(tour.notes)}</p>
                     )}
 
                     <div>
@@ -310,7 +312,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                 key={pName}
                                 className="rounded-lg bg-[#0B0714] border border-purple-500/25 p-2.5 space-y-1.5"
                               >
-                                <div className="text-xs font-semibold text-white truncate">{pName}</div>
+                                <div className="text-xs font-semibold text-white truncate">{tx(pName)}</div>
                                 <select
                                   value={participantMap[pName] ?? ''}
                                   onChange={(e) =>
@@ -364,7 +366,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                   onSelectPlayer={onSelectPlayer}
                                 />
                               ) : (
-                                <span>{pName}</span>
+                                <span>{tx(pName)}</span>
                               )}
                             </React.Fragment>
                           ))}
@@ -394,10 +396,10 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                   {row.rank}
                                 </td>
                                 <td className="py-2.5 px-3 text-white font-semibold">
-                                  {row.teamName}
+                                  {tx(row.teamName)}
                                 </td>
                                 <td className="py-2.5 px-3 text-xs text-purple-300/80">
-                                  {row.groupName}
+                                  {tx(row.groupName)}
                                 </td>
                                 <td className="py-2.5 px-2 text-right font-mono-tabular text-purple-100">
                                   {row.played}

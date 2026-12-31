@@ -14,6 +14,7 @@ import type {
   TournamentSettings,
   TournamentState,
 } from '../types';
+import { pickLang } from '../utils/lang';
 import { generateRoundRobinSchedule, uid } from '../utils/tournament';
 
 const STORAGE_KEY = 'badminton_tournament_state_v1';
@@ -310,7 +311,7 @@ export function useTournamentStore(isAdmin: boolean) {
           captainName: capName,
           playerId: uid('plr'),
           playerName: plrName,
-          name: input.teamName?.trim() || `${capName} ও ${plrName}`,
+          name: input.teamName?.trim() || `${capName} ${pickLang('ও', '&')} ${plrName}`,
           groupId: input.groupId,
           seedOrder: nextSeed,
         };
@@ -339,11 +340,13 @@ export function useTournamentStore(isAdmin: boolean) {
           if (t.id !== teamId) return t;
           const captainName = patch.captainName !== undefined ? patch.captainName.trim() || t.captainName : t.captainName;
           const playerName = patch.playerName !== undefined ? patch.playerName.trim() || t.playerName : t.playerName;
-          const autoName = `${captainName} ও ${playerName}`;
+          const sep = pickLang('ও', '&');
+          const autoName = `${captainName} ${sep} ${playerName}`;
           const name =
             patch.name !== undefined
               ? patch.name.trim() || autoName
-              : t.name === `${t.captainName} ও ${t.playerName}`
+              : t.name === `${t.captainName} ও ${t.playerName}` ||
+                t.name === `${t.captainName} & ${t.playerName}`
               ? autoName
               : t.name;
           const next: Team = {
@@ -387,7 +390,7 @@ export function useTournamentStore(isAdmin: boolean) {
               ...t,
               playerId: b.playerId,
               playerName: b.playerName,
-              name: `${t.captainName} ও ${b.playerName}`,
+              name: `${t.captainName} ${pickLang('ও', '&')} ${b.playerName}`,
             };
             if (b.playerAccountId) next.playerAccountId = b.playerAccountId;
             else delete next.playerAccountId;
@@ -398,7 +401,7 @@ export function useTournamentStore(isAdmin: boolean) {
               ...t,
               playerId: a.playerId,
               playerName: a.playerName,
-              name: `${t.captainName} ও ${a.playerName}`,
+              name: `${t.captainName} ${pickLang('ও', '&')} ${a.playerName}`,
             };
             if (a.playerAccountId) next.playerAccountId = a.playerAccountId;
             else delete next.playerAccountId;
@@ -712,14 +715,24 @@ export function useTournamentStore(isAdmin: boolean) {
     try {
       const parsed = JSON.parse(jsonText) as TournamentState;
       if (!parsed || !Array.isArray(parsed.groups) || !Array.isArray(parsed.teams) || !Array.isArray(parsed.matches)) {
-        return { ok: false, error: 'ফাইলের ফরম্যাট সঠিক নয়।' };
+        return {
+          ok: false,
+          error: pickLang('ফাইলের ফরম্যাট সঠিক নয়।', 'Invalid backup file format.'),
+        };
       }
       updateState({
         version: 1,
         settings: {
           title: parsed.settings?.title || 'Court Legacy Championship',
-          subtitle: parsed.settings?.subtitle || 'লড়াই · বন্ধুত্ব · গৌরব',
-          tagline: parsed.settings?.tagline || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
+          subtitle:
+            parsed.settings?.subtitle ||
+            pickLang('লড়াই · বন্ধুত্ব · গৌরব', 'Competition · Friendship · Legacy'),
+          tagline:
+            parsed.settings?.tagline ||
+            pickLang(
+              '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
+              'Together Since 2018 — Every Point a Memory'
+            ),
           defaultDeuceRule: parsed.settings?.defaultDeuceRule ?? true,
           showPartnerInPoster: parsed.settings?.showPartnerInPoster ?? false,
           defaultMatchTime: parsed.settings?.defaultMatchTime || '21:00',
@@ -735,7 +748,10 @@ export function useTournamentStore(isAdmin: boolean) {
       });
       return { ok: true };
     } catch {
-      return { ok: false, error: 'JSON ফাইল পড়া যায়নি।' };
+      return {
+        ok: false,
+        error: pickLang('JSON ফাইল পড়া যায়নি।', 'Failed to read JSON file.'),
+      };
     }
   }, [updateState]);
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Download, Share2, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { GeneratedPoster } from '../utils/exportImage';
 
 interface ImagePreviewModalProps {
@@ -20,6 +21,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, onClose }) => {
+  const { t } = useLanguage();
   const [downloaded, setDownloaded] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -55,9 +57,19 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       setDownloaded(true);
-      setHint('ডাউনলোড শুরু হয়েছে। ব্রাউজার ব্লক করলে ছবির উপর রাইট-ক্লিক বা লং-প্রেস করে "Save image" দিন।');
+      setHint(
+        t(
+          'ডাউনলোড শুরু হয়েছে। ব্রাউজার ব্লক করলে ছবির উপর রাইট-ক্লিক বা লং-প্রেস করে "Save image" দিন।',
+          'Download started. If blocked by your browser, right-click or long-press the image and choose "Save image".'
+        )
+      );
     } catch {
-      setHint('সরাসরি ছবির উপর লং-প্রেস (ফোন) অথবা রাইট-ক্লিক (কম্পিউটার) করে "Save image as..." দিন।');
+      setHint(
+        t(
+          'সরাসরি ছবির উপর লং-প্রেস (ফোন) অথবা রাইট-ক্লিক (কম্পিউটার) করে "Save image as..." দিন।',
+          'Long-press (mobile) or right-click (desktop) the image and select "Save image as...".'
+        )
+      );
     }
   };
 
@@ -89,13 +101,16 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
           <div>
             <h3 className="text-lg sm:text-xl font-bold text-white">{poster.title}</h3>
             <p className="text-xs text-purple-300/80 mt-0.5">
-              ডাউনলোড বাটনে চাপ দিন অথবা ছবির উপর রাইট-ক্লিক / লং-প্রেস করে সংরক্ষণ করুন।
+              {t(
+                'ডাউনলোড বাটনে চাপ দিন অথবা ছবির উপর রাইট-ক্লিক / লং-প্রেস করে সংরক্ষণ করুন।',
+                'Tap Download below, or right-click / long-press the image to save it.'
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t('বন্ধ করুন', 'Close')}
             className="p-2 rounded-xl text-purple-200/70 hover:text-white hover:bg-purple-500/20 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -123,7 +138,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
             onClick={onClose}
             className="px-4 py-2.5 rounded-xl border border-purple-500/30 text-sm text-purple-100 hover:bg-purple-500/10 cursor-pointer min-h-[42px]"
           >
-            বন্ধ করুন
+            {t('বন্ধ করুন', 'Close')}
           </button>
           {canShare && (
             <button
@@ -132,7 +147,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 text-sm font-medium text-purple-100 cursor-pointer min-h-[42px]"
             >
               <Share2 className="w-4 h-4 text-purple-300" />
-              শেয়ার / সেভ
+              {t('শেয়ার / সেভ', 'Share / Save')}
             </button>
           )}
           <button
@@ -141,7 +156,9 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ poster, on
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 text-sm font-semibold text-white cursor-pointer min-h-[42px]"
           >
             {downloaded ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-            {downloaded ? 'আবার ডাউনলোড' : 'PNG ডাউনলোড করুন'}
+            {downloaded
+              ? t('আবার ডাউনলোড', 'Download Again')
+              : t('PNG ডাউনলোড করুন', 'Download PNG')}
           </button>
         </div>
       </div>

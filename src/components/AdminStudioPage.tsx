@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -7,8 +7,10 @@ import {
   CloudUpload,
   Edit3,
   History,
+  Image as ImageIcon,
   Phone,
   Plus,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
@@ -39,7 +41,6 @@ import type {
   MemoryImageKey,
   PlayerAccount,
 } from '../types/legacy';
-import { toBanglaNum } from '../utils/tournament';
 import { AvatarImage } from './AvatarImage';
 import { AchievementBadgeChip, SeasonEmblemBar } from './BadgeEmblem';
 
@@ -151,6 +152,10 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   // Club settings form state
   const [clubDraft, setClubDraft] = useState<LegacyClubInfo>(legacy.club);
 
+  useEffect(() => {
+    setClubDraft(legacy.club);
+  }, [legacy.club]);
+
   const notify = (ok: boolean, text: string) => {
     setToast({ ok, text });
     window.setTimeout(() => setToast(null), 4000);
@@ -163,10 +168,14 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
           <div className="w-14 h-14 mx-auto rounded-2xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center">
             <ShieldCheck className="w-7 h-7 text-purple-300" />
           </div>
-          <h1 className="text-2xl font-bold text-white">অ্যাডমিন অ্যাক্সেস প্রয়োজন</h1>
+          <h1 className="text-2xl font-bold text-white">
+            {t('অ্যাডমিন অ্যাক্সেস প্রয়োজন', 'Admin Access Required')}
+          </h1>
           <p className="text-sm text-purple-200/80 leading-relaxed">
-            পোস্ট, খেলোয়াড়, টুর্নামেন্ট হিস্টরি ও প্লেয়ার অ্যাপ্রুভাল শুধুমাত্র অনুমোদিত অ্যাডমিন
-            অ্যাকাউন্ট দিয়ে পরিচালনা করা যাবে।
+            {t(
+              'পোস্ট, খেলোয়াড়, টুর্নামেন্ট হিস্টরি ও প্লেয়ার অ্যাপ্রুভাল শুধুমাত্র অনুমোদিত অ্যাডমিন অ্যাকাউন্ট দিয়ে পরিচালনা করা যাবে।',
+              'Posts, players, tournament history, and player approvals can only be managed by the authorized admin account.'
+            )}
           </p>
           <button
             type="button"
@@ -174,7 +183,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             className="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-3 text-sm font-semibold text-white cursor-pointer"
           >
             <UserCheck className="w-4 h-4" />
-            অ্যাডমিন সাইন-ইন করুন
+            {t('অ্যাডমিন সাইন-ইন করুন', 'Admin Sign In')}
           </button>
         </div>
       </div>
@@ -212,7 +221,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     e.preventDefault();
     if (!mTitle.trim()) return;
     if (mImageUrl.trim() && !isValidImageUrl(mImageUrl)) {
-      notify(false, 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      notify(
+        false,
+        t(
+          'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'Image URL must start with https:// or http://.'
+        )
+      );
       return;
     }
     const payload = {
@@ -220,7 +235,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       year: Number(mYear) || new Date().getFullYear(),
       season: Number(mSeason) || legacy.club.currentSeason,
       dateLabel: mDateLabel.trim() || `${mYear}`,
-      highlight: mHighlight.trim() || `সিজন ${mSeason}`,
+      highlight: mHighlight.trim() || t(`সিজন ${mSeason}`, `Season ${mSeason}`),
       summary: mSummary.trim() || mStory.trim().slice(0, 140),
       story: mStory.trim() || mSummary.trim(),
       imageKey: mImageKey,
@@ -232,10 +247,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       : await onAddMemory(payload);
 
     if (res.ok) {
-      notify(true, editingMemId ? 'পোস্ট আপডেট হয়েছে।' : 'নতুন পোস্ট প্রকাশিত হয়েছে!');
+      notify(
+        true,
+        editingMemId
+          ? t('পোস্ট আপডেট হয়েছে।', 'Post updated.')
+          : t('নতুন পোস্ট প্রকাশিত হয়েছে!', 'New post published!')
+      );
       resetPostForm();
     } else {
-      notify(false, res.error || 'পোস্ট সেভ করা যায়নি।');
+      notify(false, res.error || t('পোস্ট সেভ করা যায়নি।', 'Could not save post.'));
     }
   };
 
@@ -350,7 +370,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     e.preventDefault();
     if (!pName.trim()) return;
     if (pPhotoUrl.trim() && !isValidImageUrl(pPhotoUrl)) {
-      notify(false, 'খেলোয়াড়ের ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      notify(
+        false,
+        t(
+          'খেলোয়াড়ের ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'Player photo URL must start with https:// or http://.'
+        )
+      );
       return;
     }
     const seasonsArr = pSeasons
@@ -359,13 +385,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       .filter((n) => !Number.isNaN(n) && n >= 1);
     const payload = {
       name: pName.trim(),
-      role: pRole.trim() || 'খেলোয়াড়',
+      role: pRole.trim() || t('খেলোয়াড়', 'Player'),
       joinedSeason: Number(pJoined) || 1,
       seasonsPlayed: seasonsArr.length > 0 ? seasonsArr : [Number(pJoined) || 1],
       titles: Math.max(0, Number(pTitles) || 0),
       runnersUp: Math.max(0, Number(pRunnersUp) || 0),
-      favoriteShot: pShot.trim() || 'অলরাউন্ড',
-      bio: pBio.trim() || 'Court Legacy ক্লাবের নিয়মিত খেলোয়াড়।',
+      favoriteShot: pShot.trim() || t('অলরাউন্ড', 'All-Round'),
+      bio: pBio.trim() || t('Court Legacy ক্লাবের নিয়মিত খেলোয়াড়।', 'Regular player at Court Legacy club.'),
       photoUrl: pPhotoUrl.trim(),
       badges: pBadges,
     };
@@ -375,10 +401,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       : await onAddPlayer(payload);
 
     if (res.ok) {
-      notify(true, editingPlayerId ? 'খেলোয়াড়ের তথ্য আপডেট হয়েছে।' : 'নতুন খেলোয়াড় যুক্ত হয়েছে!');
+      notify(
+        true,
+        editingPlayerId
+          ? t('খেলোয়াড়ের তথ্য আপডেট হয়েছে।', 'Player profile updated.')
+          : t('নতুন খেলোয়াড় যুক্ত হয়েছে!', 'New player added!')
+      );
       resetPlayerForm();
     } else {
-      notify(false, res.error || 'খেলোয়াড় সেভ করা যায়নি।');
+      notify(false, res.error || t('খেলোয়াড় সেভ করা যায়নি।', 'Could not save player.'));
     }
   };
 
@@ -417,11 +448,17 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     e.preventDefault();
     if (!tName.trim()) return;
     if (tImageUrl.trim() && !isValidImageUrl(tImageUrl)) {
-      notify(false, 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।');
+      notify(
+        false,
+        t(
+          'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'Image URL must start with https:// or http://.'
+        )
+      );
       return;
     }
     const existingTour = editingTourId
-      ? legacy.tournaments.find((t) => t.id === editingTourId)
+      ? legacy.tournaments.find((tour) => tour.id === editingTourId)
       : undefined;
 
     const payload = {
@@ -429,8 +466,8 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       year: Number(tYear) || new Date().getFullYear(),
       season: Number(tSeason) || legacy.club.currentSeason,
       dateRange: tDateRange.trim() || `${tYear}`,
-      champion: tChampion.trim() || 'অনির্ধারিত',
-      runnerUp: tRunnerUp.trim() || 'অনির্ধারিত',
+      champion: tChampion.trim() || t('অনির্ধারিত', 'TBD'),
+      runnerUp: tRunnerUp.trim() || t('অনির্ধারিত', 'TBD'),
       finalScore: tFinalScore.trim() || '-',
       participants: tParticipants
         .split(',')
@@ -447,10 +484,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       : await onAddTournament(payload);
 
     if (res.ok) {
-      notify(true, editingTourId ? 'টুর্নামেন্ট হিস্টরি আপডেট হয়েছে।' : 'নতুন হিস্টরি সংরক্ষিত হয়েছে!');
+      notify(
+        true,
+        editingTourId
+          ? t('টুর্নামেন্ট হিস্টরি আপডেট হয়েছে।', 'Tournament history updated.')
+          : t('নতুন হিস্টরি সংরক্ষিত হয়েছে!', 'New history record saved!')
+      );
       resetTourForm();
     } else {
-      notify(false, res.error || 'টুর্নামেন্ট সেভ করা যায়নি।');
+      notify(false, res.error || t('টুর্নামেন্ট সেভ করা যায়নি।', 'Could not save tournament.'));
     }
   };
 
@@ -494,26 +536,39 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 notify(
                   res.ok,
                   res.ok
-                    ? 'প্রাথমিক সব ডেটা সফলভাবে Firebase-এ প্রকাশিত হয়েছে!'
-                    : res.error || 'সিঙ্ক করা যায়নি।'
+                    ? t(
+                        'প্রাথমিক সব ডেটা সফলভাবে Firebase-এ প্রকাশিত হয়েছে!',
+                        'Initial club data synced to Firebase!'
+                      )
+                    : res.error || t('সিঙ্ক করা যায়নি।', 'Sync failed.')
                 );
               }}
               className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 cursor-pointer"
             >
               <CloudUpload className="w-4 h-4" />
-              {syncing ? 'প্রকাশ হচ্ছে...' : 'প্রাথমিক ডেটা Firebase-এ সিঙ্ক করুন'}
+              {syncing
+                ? t('প্রকাশ হচ্ছে...', 'Publishing...')
+                : t('প্রাথমিক ডেটা Firebase-এ সিঙ্ক করুন', 'Sync Initial Data to Firebase')}
             </button>
           )}
           <button
             type="button"
             onClick={async () => {
               await onPublishLiveTournament();
-              notify(true, 'লাইভ টুর্নামেন্ট ডেটা Firebase-এ সিঙ্ক হয়েছে!');
+              notify(
+                true,
+                t(
+                  'লাইভ টুর্নামেন্ট ডেটা Firebase-এ সিঙ্ক হয়েছে!',
+                  'Live tournament data synced to Firebase!'
+                )
+              );
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-[#061410] hover:bg-emerald-950 px-4 py-2.5 text-xs sm:text-sm font-semibold text-cyan-200 cursor-pointer transition-colors"
           >
             <CloudUpload className="w-4 h-4 text-emerald-400" />
-            {isRemoteLive ? 'লাইভ ডেটা আপডেট' : 'লাইভ টুর্নামেন্ট সিঙ্ক'}
+            {isRemoteLive
+              ? t('লাইভ ডেটা আপডেট', 'Update Live Data')
+              : t('লাইভ টুর্নামেন্ট সিঙ্ক', 'Sync Live Tournament')}
           </button>
         </div>
       </section>
@@ -564,7 +619,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
           <form onSubmit={handleSavePost} className="xl:col-span-6 court-panel rounded-3xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
-                {editingMemId ? 'পোস্ট এডিট করুন' : 'নতুন পোস্ট লিখুন'}
+                {editingMemId
+                  ? t('পোস্ট এডিট করুন', 'Edit Post')
+                  : t('নতুন পোস্ট লিখুন', 'Create New Post')}
               </h2>
               {editingMemId && (
                 <button
@@ -573,26 +630,28 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                   className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  বাতিল
+                  {t('বাতিল', 'Cancel')}
                 </button>
               )}
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">পোস্টের শিরোনাম *</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('পোস্টের শিরোনাম *', 'Post Title *')}
+              </label>
               <input
                 type="text"
                 required
                 value={mTitle}
                 onChange={(e) => setMTitle(e.target.value)}
-                placeholder="যেমন: সিজন ৫: স্মরণীয় ফাইনাল রাত"
+                placeholder={t('যেমন: সিজন ৫: স্মরণীয় ফাইনাল রাত', 'e.g. Season 5: Memorable Final Night')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">বছর</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('বছর', 'Year')}</label>
                 <input
                   type="number"
                   value={mYear}
@@ -601,7 +660,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">সিজন</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('সিজন', 'Season')}</label>
                 <input
                   type="number"
                   value={mSeason}
@@ -610,12 +669,12 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">তারিখ</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('তারিখ', 'Date')}</label>
                 <input
                   type="text"
                   value={mDateLabel}
                   onChange={(e) => setMDateLabel(e.target.value)}
-                  placeholder="ডিসেম্বর ২০২৬"
+                  placeholder={t('ডিসেম্বর ২০২৬', 'Dec 2026')}
                   className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
               </div>
@@ -623,7 +682,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">কভার ছবির লিংক (Image URL)</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('কভার ছবির লিংক (Image URL)', 'Cover Image URL')}
+                </label>
                 <input
                   type="url"
                   value={mImageUrl}
@@ -633,7 +694,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">ডিফল্ট থিম ছবি (লিংক না দিলে)</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('ডিফল্ট থিম ছবি (লিংক না দিলে)', 'Fallback Theme Image')}
+                </label>
                 <select
                   value={mImageKey}
                   onChange={(e) => setMImageKey(e.target.value as MemoryImageKey)}
@@ -641,7 +704,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 >
                   {IMAGE_KEY_OPTIONS.map((k) => (
                     <option key={k} value={k}>
-                      {LEGACY_IMAGE_LABELS[k]}
+                      {lang === 'en'
+                        ? k === 'hero'
+                          ? 'Night Court (Hero)'
+                          : k === 'smash'
+                          ? 'Jump Smash Action'
+                          : 'Champion Trophy'
+                        : LEGACY_IMAGE_LABELS[k]}
                     </option>
                   ))}
                 </select>
@@ -660,34 +729,40 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             )}
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">বিশেষ হাইলাইট</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('বিশেষ হাইলাইট', 'Highlight Badge')}
+              </label>
               <input
                 type="text"
                 value={mHighlight}
                 onChange={(e) => setMHighlight(e.target.value)}
-                placeholder="যেমন: ফাইনাল স্কোর ২৩–২১ (ডিউস)"
+                placeholder={t('যেমন: ফাইনাল স্কোর ২৩–২১ (ডিউস)', 'e.g. Final Score 23–21 (Deuce)')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">সংক্ষিপ্ত সারাংশ</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('সংক্ষিপ্ত সারাংশ', 'Short Summary')}
+              </label>
               <textarea
                 rows={2}
                 value={mSummary}
                 onChange={(e) => setMSummary(e.target.value)}
-                placeholder="হোমপেজ কার্ডে যে ছোট বিবরণ দেখাবে..."
+                placeholder={t('হোমপেজ কার্ডে যে ছোট বিবরণ দেখাবে...', 'Short preview shown on homepage card...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">সম্পূর্ণ গল্প / ব্লগ পোস্ট</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('সম্পূর্ণ গল্প / ব্লগ পোস্ট', 'Full Story / Blog Post')}
+              </label>
               <textarea
                 rows={5}
                 value={mStory}
                 onChange={(e) => setMStory(e.target.value)}
-                placeholder="পুরো স্মৃতি বা পোস্টের বিস্তারিত লিখুন..."
+                placeholder={t('পুরো স্মৃতি বা পোস্টের বিস্তারিত লিখুন...', 'Write the full story or memory...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
               />
             </div>
@@ -697,13 +772,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {editingMemId ? 'পরিবর্তন সেভ করুন' : 'পোস্ট প্রকাশ করুন'}
+              {editingMemId ? t('পরিবর্তন সেভ করুন', 'Save Changes') : t('পোস্ট প্রকাশ করুন', 'Publish Post')}
             </button>
           </form>
 
           <div className="xl:col-span-6 space-y-3">
             <h2 className="text-base font-bold text-white px-1">
-              প্রকাশিত পোস্ট ({toBanglaNum(legacy.memories.length)})
+              {t(`প্রকাশিত পোস্ট (${num(legacy.memories.length)})`, `Published Posts (${legacy.memories.length})`)}
             </h2>
             {legacy.memories.map((mem) => (
               <div
@@ -718,7 +793,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-purple-300/80">
-                    {mem.year} · সিজন {toBanglaNum(mem.season)}
+                    {mem.year} · {t(`সিজন ${num(mem.season)}`, `Season ${mem.season}`)}
                   </div>
                   <div className="text-sm font-bold text-white truncate">{mem.title}</div>
                   <div className="text-xs text-purple-200/70 truncate">{mem.summary}</div>
@@ -728,7 +803,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                     type="button"
                     onClick={() => startEditMemory(mem)}
                     className="p-2 rounded-lg border border-purple-500/30 text-purple-200 hover:text-white hover:bg-purple-600/30 cursor-pointer"
-                    title="এডিট"
+                    title={t('এডিট', 'Edit')}
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
@@ -736,10 +811,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                     type="button"
                     onClick={async () => {
                       const res = await onDeleteMemory(mem.id);
-                      notify(res.ok, res.ok ? 'পোস্ট মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                      notify(
+                        res.ok,
+                        res.ok
+                          ? t('পোস্ট মুছে ফেলা হয়েছে।', 'Post deleted.')
+                          : res.error || t('মোছা যায়নি।', 'Delete failed.')
+                      );
                     }}
                     className="p-2 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                    title="ডিলিট"
+                    title={t('ডিলিট', 'Delete')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -756,7 +836,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
           <form onSubmit={handleSavePlayer} className="xl:col-span-5 court-panel rounded-3xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
-                {editingPlayerId ? 'খেলোয়াড় এডিট করুন' : 'নতুন খেলোয়াড় যোগ করুন'}
+                {editingPlayerId
+                  ? t('খেলোয়াড় এডিট করুন', 'Edit Player')
+                  : t('নতুন খেলোয়াড় যোগ করুন', 'Add New Player')}
               </h2>
               {editingPlayerId && (
                 <button
@@ -765,7 +847,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                   className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  বাতিল
+                  {t('বাতিল', 'Cancel')}
                 </button>
               )}
             </div>
@@ -774,7 +856,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               <AvatarImage src={pPhotoUrl} alt={pName || 'P'} sizeClass="w-16 h-16" textClass="text-2xl" />
               <div className="flex-1">
                 <label className="block text-xs text-purple-200 mb-1">
-                  খেলোয়াড়ের ছবির লিংক (Image URL)
+                  {t('খেলোয়াড়ের ছবির লিংক (Image URL)', 'Player Photo URL')}
                 </label>
                 <input
                   type="url"
@@ -788,23 +870,25 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">নাম *</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('নাম *', 'Name *')}</label>
                 <input
                   type="text"
                   required
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
-                  placeholder="যেমন: রাফি"
+                  placeholder={t('যেমন: রাফি', 'e.g. Rafi')}
                   className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">ভূমিকা / পরিচয়</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('ভূমিকা / পরিচয়', 'Role / Position')}
+                </label>
                 <input
                   type="text"
                   value={pRole}
                   onChange={(e) => setPRole(e.target.value)}
-                  placeholder="ক্যাপ্টেন · অলরাউন্ডার"
+                  placeholder={t('ক্যাপ্টেন · অলরাউন্ডার', 'Captain · All-rounder')}
                   className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
               </div>
@@ -812,7 +896,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">যোগদান সিজন</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('যোগদান সিজন', 'Joined')}
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -822,7 +908,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">শিরোপা</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('শিরোপা', 'Titles')}</label>
                 <input
                   type="number"
                   min={0}
@@ -832,7 +918,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">রানার্স আপ</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('রানার্স আপ', 'Runner-up')}
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -842,7 +930,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">সিজনসমূহ</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('সিজনসমূহ', 'Seasons')}
+                </label>
                 <input
                   type="text"
                   value={pSeasons}
@@ -854,23 +944,27 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">পছন্দের শট</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('পছন্দের শট', 'Signature Shot')}
+              </label>
               <input
                 type="text"
                 value={pShot}
                 onChange={(e) => setPShot(e.target.value)}
-                placeholder="ক্রস-কোর্ট জাম্প স্ম্যাশ"
+                placeholder={t('ক্রস-কোর্ট জাম্প স্ম্যাশ', 'Cross-court jump smash')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">খেলোয়াড়ের হিস্টরি / বায়ো</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('খেলোয়াড়ের হিস্টরি / বায়ো', 'Player History / Bio')}
+              </label>
               <textarea
                 rows={3}
                 value={pBio}
                 onChange={(e) => setPBio(e.target.value)}
-                placeholder="খেলার ধরন, অর্জন বা বিশেষ স্মৃতি..."
+                placeholder={t('খেলার ধরন, অর্জন বা বিশেষ স্মৃতি...', 'Play style, highlights, or memorable moments...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
               />
             </div>
@@ -928,7 +1022,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {editingPlayerId ? 'আপডেট সেভ করুন' : 'খেলোয়াড় যুক্ত করুন'}
+              {editingPlayerId
+                ? t('আপডেট সেভ করুন', 'Save Update')
+                : t('খেলোয়াড় যুক্ত করুন', 'Add Player')}
             </button>
           </form>
 
@@ -945,10 +1041,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                   <div className="text-sm font-bold text-white truncate">{pl.name}</div>
                   <div className="text-xs text-purple-300/80 truncate">{pl.role}</div>
                   <div className="text-[11px] text-amber-300 mt-0.5 flex flex-wrap items-center gap-x-2">
-                    <span>শিরোপা: {pl.titles} · রানার্স আপ: {pl.runnersUp}</span>
+                    <span>
+                      {t(
+                        `শিরোপা: ${pl.titles} · রানার্স আপ: ${pl.runnersUp}`,
+                        `Titles: ${pl.titles} · Runner-up: ${pl.runnersUp}`
+                      )}
+                    </span>
                     <span className="inline-flex items-center gap-0.5 text-purple-200/85">
                       <Award className="w-3 h-3 text-amber-300" />
-                      {toBanglaNum(earnedCount)} ব্যাচ
+                      {num(earnedCount)} {t('ব্যাচ', 'badges')}
                     </span>
                   </div>
                 </div>
@@ -969,7 +1070,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                     type="button"
                     onClick={() => startEditPlayer(pl)}
                     className="p-1.5 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
-                    title="এডিট"
+                    title={t('এডিট', 'Edit')}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
@@ -977,10 +1078,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                     type="button"
                     onClick={async () => {
                       const res = await onDeletePlayer(pl.id);
-                      notify(res.ok, res.ok ? 'খেলোয়াড় মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                      notify(
+                        res.ok,
+                        res.ok
+                          ? t('খেলোয়াড় মুছে ফেলা হয়েছে।', 'Player deleted.')
+                          : res.error || t('মোছা যায়নি।', 'Delete failed.')
+                      );
                     }}
                     className="p-1.5 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                    title="ডিলিট"
+                    title={t('ডিলিট', 'Delete')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1222,7 +1328,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
           <form onSubmit={handleSaveTour} className="xl:col-span-5 court-panel rounded-3xl p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-white">
-                {editingTourId ? 'হিস্টরি এডিট করুন' : 'নতুন টুর্নামেন্ট আর্কাইভ'}
+                {editingTourId
+                  ? t('হিস্টরি এডিট করুন', 'Edit History Record')
+                  : t('নতুন টুর্নামেন্ট আর্কাইভ', 'Archive Tournament')}
               </h2>
               {editingTourId && (
                 <button
@@ -1231,7 +1339,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                   className="inline-flex items-center gap-1 text-xs text-purple-300 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
-                  বাতিল
+                  {t('বাতিল', 'Cancel')}
                 </button>
               )}
             </div>
@@ -1244,11 +1352,16 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               }}
               className="w-full rounded-xl border border-amber-400/40 bg-amber-500/12 hover:bg-amber-500/20 px-4 py-2.5 text-xs font-semibold text-amber-200 cursor-pointer"
             >
-              ⚡ চলমান লাইভ টুর্নামেন্টের ১-ক্লিক স্ন্যাপশট সংরক্ষণ করুন
+              {t(
+                '⚡ চলমান লাইভ টুর্নামেন্টের ১-ক্লিক স্ন্যাপশট সংরক্ষণ করুন',
+                'Save 1-Click Snapshot of Live Tournament'
+              )}
             </button>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">টুর্নামেন্টের নাম *</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('টুর্নামেন্টের নাম *', 'Tournament Name *')}
+              </label>
               <input
                 type="text"
                 required
@@ -1261,7 +1374,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">বছর</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('বছর', 'Year')}</label>
                 <input
                   type="number"
                   value={tYear}
@@ -1270,7 +1383,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">সিজন</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('সিজন', 'Season')}</label>
                 <input
                   type="number"
                   value={tSeason}
@@ -1279,12 +1392,12 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">তারিখ</label>
+                <label className="block text-xs text-purple-200 mb-1">{t('তারিখ', 'Date')}</label>
                 <input
                   type="text"
                   value={tDateRange}
                   onChange={(e) => setTDateRange(e.target.value)}
-                  placeholder="ডিসেম্বর ২০২৬"
+                  placeholder={t('ডিসেম্বর ২০২৬', 'Dec 2026')}
                   className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
               </div>
@@ -1292,7 +1405,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">বিজয়ী (Champion)</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('বিজয়ী (Champion)', 'Champion')}
+                </label>
                 <input
                   type="text"
                   value={tChampion}
@@ -1301,7 +1416,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">রানার্স আপ</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('রানার্স আপ', 'Runner-up')}
+                </label>
                 <input
                   type="text"
                   value={tRunnerUp}
@@ -1313,7 +1430,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-purple-200 mb-1">ফাইনাল স্কোর</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('ফাইনাল স্কোর', 'Final Score')}
+                </label>
                 <input
                   type="text"
                   value={tFinalScore}
@@ -1323,7 +1442,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-purple-200 mb-1">কভার ছবির লিংক (URL)</label>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('কভার ছবির লিংক (URL)', 'Cover Image URL')}
+                </label>
                 <input
                   type="url"
                   value={tImageUrl}
@@ -1335,18 +1456,22 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">অংশগ্রহণকারী (কমা দিয়ে)</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('অংশগ্রহণকারী (কমা দিয়ে)', 'Participants (comma separated)')}
+              </label>
               <input
                 type="text"
                 value={tParticipants}
                 onChange={(e) => setTParticipants(e.target.value)}
-                placeholder="নাবিল, রাফি, আব্দুল হাই..."
+                placeholder={t('নাবিল, রাফি, আব্দুল হাই...', 'Nabil, Rafi, Abdul Hai...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
               />
             </div>
 
             <div>
-              <label className="block text-xs text-purple-200 mb-1">মন্তব্য / নোট</label>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('মন্তব্য / নোট', 'Notes')}
+              </label>
               <textarea
                 rows={2}
                 value={tNotes}
@@ -1360,7 +1485,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-5 py-3 text-sm font-semibold text-white cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              {editingTourId ? 'পরিবর্তন সেভ করুন' : 'আর্কাইভে যোগ করুন'}
+              {editingTourId ? t('পরিবর্তন সেভ করুন', 'Save Changes') : t('আর্কাইভে যোগ করুন', 'Add to Archive')}
             </button>
           </form>
 
@@ -1378,7 +1503,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-purple-300/80">
-                    সিজন {toBanglaNum(tour.season)} · {tour.year}
+                    {t(`সিজন ${num(tour.season)}`, `Season ${tour.season}`)} · {tour.year}
                   </div>
                   <div className="text-sm font-bold text-white truncate">{tour.name}</div>
                   <div className="text-xs text-amber-300 truncate">
@@ -1389,15 +1514,22 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                   <button
                     type="button"
                     onClick={() => startEditTour(tour)}
+                    title={t('এডিট', 'Edit')}
                     className="p-2 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
+                    title={t('ডিলিট', 'Delete')}
                     onClick={async () => {
                       const res = await onDeleteTournament(tour.id);
-                      notify(res.ok, res.ok ? 'হিস্টরি মুছে ফেলা হয়েছে।' : res.error || 'মোছা যায়নি।');
+                      notify(
+                        res.ok,
+                        res.ok
+                          ? t('হিস্টরি মুছে ফেলা হয়েছে।', 'History deleted.')
+                          : res.error || t('মোছা যায়নি।', 'Delete failed.')
+                      );
                     }}
                     className="p-2 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
                   >
@@ -1415,17 +1547,22 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
         <div className="space-y-4">
           <div className="court-panel-subtle rounded-2xl p-4 text-xs sm:text-sm text-purple-200/85 flex flex-wrap items-center justify-between gap-2">
             <span>
-              মোট নিবন্ধিত প্লেয়ার: <strong className="text-white">{playerAccounts.length}</strong> ·
-              অপেক্ষমান: <strong className="text-amber-300">{pendingCount}</strong>
+              {t('মোট নিবন্ধিত প্লেয়ার:', 'Total registered:')}{' '}
+              <strong className="text-white">{playerAccounts.length}</strong> ·{' '}
+              {t('অপেক্ষমান:', 'Pending:')}{' '}
+              <strong className="text-amber-300">{pendingCount}</strong>
             </span>
             <span className="text-xs text-purple-300/75">
-              অ্যাপ্রুভ করা প্লেয়াররাই কেবল লগইন করে খেলোয়াড় প্রোফাইল ব্যবহার করতে পারবেন।
+              {t(
+                'অ্যাপ্রুভ করা প্লেয়াররাই কেবল লগইন করে খেলোয়াড় প্রোফাইল ব্যবহার করতে পারবেন।',
+                'Only approved players can sign in with full player profile access.'
+              )}
             </span>
           </div>
 
           {playerAccounts.length === 0 ? (
             <div className="court-panel-subtle rounded-2xl p-10 text-center text-sm text-purple-200/65">
-              এখনো কোনো প্লেয়ার সাইন-আপ করেননি।
+              {t('এখনো কোনো প্লেয়ার সাইন-আপ করেননি।', 'No players have signed up yet.')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1440,17 +1577,17 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                         </h3>
                         {acc.status === 'pending' && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/35 px-2 py-0.5 rounded-full">
-                            <Clock className="w-3 h-3" /> অপেক্ষমান
+                            <Clock className="w-3 h-3" /> {t('অপেক্ষমান', 'Pending')}
                           </span>
                         )}
                         {acc.status === 'approved' && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 rounded-full">
-                            <CheckCircle2 className="w-3 h-3" /> অনুমোদিত
+                            <CheckCircle2 className="w-3 h-3" /> {t('অনুমোদিত', 'Approved')}
                           </span>
                         )}
                         {acc.status === 'rejected' && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-300 bg-rose-500/15 border border-rose-400/35 px-2 py-0.5 rounded-full">
-                            <XCircle className="w-3 h-3" /> বাতিল
+                            <XCircle className="w-3 h-3" /> {t('বাতিল', 'Rejected')}
                           </span>
                         )}
                       </div>
@@ -1465,7 +1602,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                       )}
                       {acc.favoriteShot && (
                         <div className="text-xs text-purple-200/80 mt-1">
-                          পছন্দের শট: {acc.favoriteShot}
+                          {t('পছন্দের শট:', 'Signature Shot:')} {acc.favoriteShot}
                         </div>
                       )}
                     </div>
@@ -1483,12 +1620,14 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                           const res = await onApprovePlayer(acc.uid);
                           notify(
                             res.ok,
-                            res.ok ? `${acc.displayName}-কে অনুমোদন করা হয়েছে!` : res.error || 'ব্যর্থ।'
+                            res.ok
+                              ? t(`${acc.displayName}-কে অনুমোদন করা হয়েছে!`, `Approved ${acc.displayName}!`)
+                              : res.error || t('ব্যর্থ।', 'Failed.')
                           );
                         }}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> অ্যাপ্রুভ করুন
+                        <CheckCircle2 className="w-3.5 h-3.5" /> {t('অ্যাপ্রুভ করুন', 'Approve')}
                       </button>
                     )}
                     {acc.status === 'approved' && (
@@ -1509,22 +1648,32 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                         type="button"
                         onClick={async () => {
                           const res = await onRejectPlayer(acc.uid);
-                          notify(res.ok, res.ok ? 'আবেদন বাতিল করা হয়েছে।' : res.error || 'ব্যর্থ।');
+                          notify(
+                            res.ok,
+                            res.ok
+                              ? t('আবেদন বাতিল করা হয়েছে।', 'Request rejected.')
+                              : res.error || t('ব্যর্থ।', 'Failed.')
+                          );
                         }}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 text-amber-200 hover:bg-amber-500/15 px-3 py-1.5 text-xs font-medium cursor-pointer"
                       >
-                        <XCircle className="w-3.5 h-3.5" /> বাতিল করুন
+                        <XCircle className="w-3.5 h-3.5" /> {t('বাতিল করুন', 'Reject')}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={async () => {
                         const res = await onDeleteAccount(acc.uid);
-                        notify(res.ok, res.ok ? 'অ্যাকাউন্ট মুছে ফেলা হয়েছে।' : res.error || 'ব্যর্থ।');
+                        notify(
+                          res.ok,
+                          res.ok
+                            ? t('অ্যাকাউন্ট মুছে ফেলা হয়েছে।', 'Account deleted.')
+                            : res.error || t('ব্যর্থ।', 'Failed.')
+                        );
                       }}
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-500/35 text-rose-300 hover:bg-rose-500/15 px-3 py-1.5 text-xs cursor-pointer ml-auto"
                     >
-                      <Trash2 className="w-3.5 h-3.5" /> ডিলিট
+                      <Trash2 className="w-3.5 h-3.5" /> {t('ডিলিট', 'Delete')}
                     </button>
                   </div>
                 </div>
@@ -1535,106 +1684,215 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       )}
 
       {/* TAB 5: CLUB INFO & FIREBASE SYNC */}
-      {tab === 'club' && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const res = await onUpdateClub(clubDraft);
-            notify(res.ok, res.ok ? 'ক্লাবের তথ্য Firebase-এ সেভ হয়েছে!' : res.error || 'সেভ করা যায়নি।');
-          }}
-          className="court-panel rounded-3xl p-6 space-y-5 max-w-2xl"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-500/20">
-            <h2 className="text-lg font-bold text-white">ক্লাব তথ্য ও Firebase অবস্থা</h2>
-            <span className="text-xs text-purple-300/80">
-              পোস্ট: {remoteCounts.memories} · খেলোয়াড়: {remoteCounts.players} · হিস্টরি:{' '}
-              {remoteCounts.tournaments}
-            </span>
-          </div>
+      {tab === 'club' && (() => {
+        const heroUrlValue = clubDraft.heroImageUrl ?? '';
+        const hasHeroUrl = heroUrlValue.trim().length > 0;
+        const heroUrlValid = !hasHeroUrl || isValidImageUrl(heroUrlValue);
+        const previewSrc = heroUrlValid && hasHeroUrl ? heroUrlValue.trim() : LEGACY_IMAGES.hero;
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs text-purple-200 mb-1">ক্লাবের নাম</label>
-              <input
-                type="text"
-                value={clubDraft.brandName}
-                onChange={(e) => setClubDraft({ ...clubDraft, brandName: e.target.value })}
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-purple-200 mb-1">কোর্টের অবস্থান</label>
-              <input
-                type="text"
-                value={clubDraft.courtLocation}
-                onChange={(e) => setClubDraft({ ...clubDraft, courtLocation: e.target.value })}
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs text-purple-200 mb-1">যাত্রা শুরুর বছর</label>
-              <input
-                type="number"
-                value={clubDraft.foundedYear}
-                onChange={(e) =>
-                  setClubDraft({ ...clubDraft, foundedYear: Number(e.target.value) })
-                }
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-purple-200 mb-1">বর্তমান সিজন</label>
-              <input
-                type="number"
-                value={clubDraft.currentSeason}
-                onChange={(e) =>
-                  setClubDraft({ ...clubDraft, currentSeason: Number(e.target.value) })
-                }
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-              />
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs text-purple-200 mb-1">ট্যাগলাইন</label>
-              <input
-                type="text"
-                value={clubDraft.tagline}
-                onChange={(e) => setClubDraft({ ...clubDraft, tagline: e.target.value })}
-                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs text-purple-200 mb-1">হিরো শিরোনাম</label>
-            <input
-              type="text"
-              value={clubDraft.heroTitle}
-              onChange={(e) => setClubDraft({ ...clubDraft, heroTitle: e.target.value })}
-              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs text-purple-200 mb-1">পরিচিতি লেখা</label>
-            <textarea
-              rows={3}
-              value={clubDraft.introText}
-              onChange={(e) => setClubDraft({ ...clubDraft, introText: e.target.value })}
-              className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
+        return (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!heroUrlValid) {
+                notify(
+                  false,
+                  t(
+                    'ক্লাবের ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+                    'Club photo URL must start with https:// or http://.'
+                  )
+                );
+                return;
+              }
+              const res = await onUpdateClub({
+                ...clubDraft,
+                heroImageUrl: heroUrlValue.trim(),
+              });
+              notify(
+                res.ok,
+                res.ok
+                  ? t('ক্লাবের তথ্য Firebase-এ সেভ হয়েছে!', 'Club settings saved to Firebase!')
+                  : res.error || t('সেভ করা যায়নি।', 'Could not save settings.')
+              );
+            }}
+            className="court-panel rounded-3xl p-6 space-y-5 max-w-2xl"
           >
-            ক্লাব তথ্য সেভ করুন
-          </button>
-        </form>
-      )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-500/20">
+              <h2 className="text-lg font-bold text-white">
+                {t('ক্লাব তথ্য ও Firebase অবস্থা', 'Club Settings & Photo')}
+              </h2>
+              <span className="text-xs text-purple-300/80">
+                {t(
+                  `পোস্ট: ${remoteCounts.memories} · খেলোয়াড়: ${remoteCounts.players} · হিস্টরি: ${remoteCounts.tournaments}`,
+                  `Posts: ${remoteCounts.memories} · Players: ${remoteCounts.players} · History: ${remoteCounts.tournaments}`
+                )}
+              </span>
+            </div>
+
+            {/* Editable Club Hero Photo URL */}
+            <div className="space-y-2.5 rounded-2xl border border-purple-500/25 bg-[#0B0714]/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="club-hero-url"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-purple-100"
+                >
+                  <ImageIcon className="w-4 h-4 text-purple-300" />
+                  <span>{t('ক্লাবের মূল ছবির লিংক (Photo URL)', 'Club Hero Photo URL')}</span>
+                </label>
+                {hasHeroUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setClubDraft({ ...clubDraft, heroImageUrl: '' })}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-300 hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{t('ডিফল্ট ছবি ফিরান', 'Reset to default')}</span>
+                  </button>
+                )}
+              </div>
+
+              <input
+                id="club-hero-url"
+                type="url"
+                value={heroUrlValue}
+                onChange={(e) => setClubDraft({ ...clubDraft, heroImageUrl: e.target.value })}
+                placeholder="https://example.com/club-photo.jpg"
+                className={`w-full rounded-xl bg-[#07050D] border px-3.5 py-2 text-sm text-white placeholder:text-purple-300/40 focus:outline-none ${
+                  heroUrlValid
+                    ? 'border-purple-500/30 focus:border-purple-400'
+                    : 'border-rose-400/70 focus:border-rose-400'
+                }`}
+              />
+
+              {!heroUrlValid && (
+                <p className="text-xs text-rose-300">
+                  {t(
+                    'লিংকটি অবশ্যই https:// অথবা http:// দিয়ে শুরু হতে হবে।',
+                    'URL must begin with https:// or http://.'
+                  )}
+                </p>
+              )}
+
+              <div className="rounded-xl overflow-hidden border border-purple-500/25 aspect-[16/7] bg-[#07050D] relative">
+                <img
+                  src={previewSrc}
+                  alt={t('ক্লাবের ছবির প্রিভিউ', 'Club hero photo preview')}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+                <div className="photo-scrim-text absolute bottom-2 right-2.5 text-[11px] font-medium text-purple-100 bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-lg">
+                  {hasHeroUrl && heroUrlValid
+                    ? t('কাস্টম ছবি', 'Custom Photo')
+                    : t('ডিফল্ট ছবি', 'Default Photo')}
+                </div>
+              </div>
+              <p className="text-[11px] text-purple-300/70">
+                {t(
+                  'সেভ করলে হোমপেজ ও সাইন-ইন পেজের মূল ক্লাব ছবি সাথে সাথে আপডেট হবে।',
+                  'Saving updates the main club photo on both the Homepage and Sign-In screen.'
+                )}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('ক্লাবের নাম', 'Club Name')}
+                </label>
+                <input
+                  type="text"
+                  value={clubDraft.brandName}
+                  onChange={(e) => setClubDraft({ ...clubDraft, brandName: e.target.value })}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('কোর্টের অবস্থান', 'Court Location')}
+                </label>
+                <input
+                  type="text"
+                  value={clubDraft.courtLocation}
+                  onChange={(e) => setClubDraft({ ...clubDraft, courtLocation: e.target.value })}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('যাত্রা শুরুর বছর', 'Founded Year')}
+                </label>
+                <input
+                  type="number"
+                  value={clubDraft.foundedYear}
+                  onChange={(e) =>
+                    setClubDraft({ ...clubDraft, foundedYear: Number(e.target.value) })
+                  }
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('বর্তমান সিজন', 'Current Season')}
+                </label>
+                <input
+                  type="number"
+                  value={clubDraft.currentSeason}
+                  onChange={(e) =>
+                    setClubDraft({ ...clubDraft, currentSeason: Number(e.target.value) })
+                  }
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label className="block text-xs text-purple-200 mb-1">
+                  {t('ট্যাগলাইন', 'Tagline')}
+                </label>
+                <input
+                  type="text"
+                  value={clubDraft.tagline}
+                  onChange={(e) => setClubDraft({ ...clubDraft, tagline: e.target.value })}
+                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('হিরো শিরোনাম', 'Hero Headline')}
+              </label>
+              <input
+                type="text"
+                value={clubDraft.heroTitle}
+                onChange={(e) => setClubDraft({ ...clubDraft, heroTitle: e.target.value })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-purple-200 mb-1">
+                {t('পরিচিতি লেখা', 'Intro Description')}
+              </label>
+              <textarea
+                rows={3}
+                value={clubDraft.introText}
+                onChange={(e) => setClubDraft({ ...clubDraft, introText: e.target.value })}
+                className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={!heroUrlValid}
+              className="rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
+            >
+              {t('ক্লাব তথ্য সেভ করুন', 'Save Club Settings')}
+            </button>
+          </form>
+        );
+      })()}
     </div>
   );
 };

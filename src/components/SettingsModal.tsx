@@ -56,8 +56,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     e.preventDefault();
     onUpdateSettings({
       title: title.trim() || 'Court Legacy Championship',
-      subtitle: subtitle.trim() || 'লড়াই · বন্ধুত্ব · গৌরব',
-      tagline: tagline.trim() || '২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি',
+      subtitle: subtitle.trim() || t('লড়াই · বন্ধুত্ব · গৌরব', 'Competition · Friendship · Legacy'),
+      tagline:
+        tagline.trim() ||
+        t('২০১৮ থেকে একসাথে — প্রতিটি পয়েন্টেই স্মৃতি', 'Together Since 2018 — Every Point a Memory'),
       defaultDeuceRule,
       defaultMatchTime: defaultMatchTime || '21:00',
       matchFormat,

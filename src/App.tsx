@@ -43,6 +43,7 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
 import { ThemePickerModal } from './components/ThemePickerModal';
+import { useAutoTranslate } from './context/AutoTranslateContext';
 import { useLanguage } from './context/LanguageContext';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth';
 import { useLegacyStore } from './hooks/useLegacyStore';
@@ -77,6 +78,7 @@ const TOURNAMENT_NAV_ITEMS: Array<{
 
 export default function App() {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const auth = useFirebaseAuth();
   const { isAdmin, user, playerAccount, isApprovedPlayer } = auth;
 
@@ -168,17 +170,6 @@ export default function App() {
 
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
 
-  const autoAdminThemeAppliedRef = useRef(false);
-  useEffect(() => {
-    if (!auth.authReady) return;
-    if (isAdmin && !autoAdminThemeAppliedRef.current) {
-      autoAdminThemeAppliedRef.current = true;
-      setTheme('admin');
-    } else if (!isAdmin) {
-      autoAdminThemeAppliedRef.current = false;
-    }
-  }, [auth.authReady, isAdmin]);
-
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -223,9 +214,12 @@ export default function App() {
     );
 
     return res.ok
-      ? 'চলমান টুর্নামেন্টের স্ন্যাপশট সফলভাবে হিস্টরিতে ও Firebase-এ সংরক্ষিত হয়েছে!'
-      : res.error || 'স্ন্যাপশট সংরক্ষণ করা যায়নি।';
-  }, [state, legacy.club.currentSeason, legacyStore]);
+      ? t(
+          'চলমান টুর্নামেন্টের স্ন্যাপশট সফলভাবে হিস্টরিতে ও Firebase-এ সংরক্ষিত হয়েছে!',
+          'Live tournament snapshot saved to History and Firebase!'
+        )
+      : res.error || t('স্ন্যাপশট সংরক্ষণ করা যায়নি।', 'Could not save snapshot.');
+  }, [state, legacy.club.currentSeason, legacyStore, t]);
 
   const isHostMode = appMode === 'host';
   const isTournamentLike = appMode === 'tournament' || appMode === 'host';
@@ -352,10 +346,11 @@ export default function App() {
       <>
         <AuthPage
           auth={auth}
-          brandName={legacy.club.brandName}
+          brandName={tx(legacy.club.brandName)}
           foundedYear={legacy.club.foundedYear}
           currentSeason={legacy.club.currentSeason}
-          tagline={legacy.club.tagline}
+          tagline={tx(legacy.club.tagline)}
+          clubHeroImageUrl={legacy.club.heroImageUrl}
           theme={theme}
           initialTab={authInitialTab}
           onContinueAsViewer={handleContinueAsViewer}
@@ -380,7 +375,7 @@ export default function App() {
 
         {showIntro && (
           <IntroSplash
-            brandName={legacy.club.brandName}
+            brandName={tx(legacy.club.brandName)}
             theme={theme}
             onComplete={handleIntroComplete}
           />
@@ -400,7 +395,7 @@ export default function App() {
             onClick={() => navigateMode('home')}
             className="font-script text-xl sm:text-2xl text-[#E9D5FF] whitespace-nowrap shrink-0 cursor-pointer hover:text-white transition-colors"
           >
-            {legacy.club.brandName}
+            {tx(legacy.club.brandName)}
           </button>
 
           {/* Zone 2: Concise single-line nav links (desktop) */}
@@ -789,12 +784,12 @@ export default function App() {
                         <div className="flex flex-wrap items-center gap-3">
                           <h1
                             className={`${
-                              /[\u0980-\u09FF]/.test(activeState.settings.title)
+                              /[\u0980-\u09FF]/.test(tx(activeState.settings.title))
                                 ? 'font-bold text-2xl sm:text-4xl'
                                 : 'font-script text-3xl sm:text-5xl'
                             } ${isHostMode ? 'text-amber-200' : 'text-[#E9D5FF]'} tracking-wide text-balance`}
                           >
-                            {activeState.settings.title}
+                            {tx(activeState.settings.title)}
                           </h1>
                           {canEditTournament && (
                             <button
@@ -824,7 +819,7 @@ export default function App() {
                       )}
 
                       <p className="text-sm sm:text-base text-purple-200/80 mt-1.5 font-medium flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <span>{activeState.settings.subtitle}</span>
+                        <span>{tx(activeState.settings.subtitle)}</span>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1.5 text-xs">
                           {isHostMode ? (
@@ -1123,11 +1118,11 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
             <div className="font-script text-xl text-[#C084FC]">
-              {isTournamentLike ? activeState.settings.tagline : legacy.club.tagline}
+              {isTournamentLike ? tx(activeState.settings.tagline) : tx(legacy.club.tagline)}
             </div>
             <div className="text-xs text-purple-300/60 mt-0.5 flex flex-wrap items-center justify-center sm:justify-start gap-x-1.5 gap-y-0.5">
               <span>
-                © {num(new Date().getFullYear())} {legacy.club.brandName}
+                © {num(new Date().getFullYear())} {tx(legacy.club.brandName)}
               </span>
               <span aria-hidden="true">·</span>
               {isTournamentLike ? (
@@ -1170,7 +1165,7 @@ export default function App() {
       {/* Slide-in More Menu Drawer */}
       <MoreMenuDrawer
         open={showMoreMenu}
-        brandName={legacy.club.brandName}
+        brandName={tx(legacy.club.brandName)}
         theme={theme}
         appMode={appMode}
         activeTab={activeTab}
@@ -1246,7 +1241,7 @@ export default function App() {
       {/* Fullscreen Portal Ring Intro Splash on App Open */}
       {showIntro && (
         <IntroSplash
-          brandName={legacy.club.brandName}
+          brandName={tx(legacy.club.brandName)}
           theme={theme}
           onComplete={handleIntroComplete}
         />

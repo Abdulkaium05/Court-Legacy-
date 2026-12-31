@@ -27,6 +27,7 @@ import {
   testConnection,
 } from '../firebase';
 import type { PlayerAccount } from '../types/legacy';
+import { pickLang } from '../utils/lang';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 
@@ -84,40 +85,80 @@ function mapFirebaseAuthError(error: unknown, mode: 'login' | 'signup' | 'google
   const combined = `${code} ${msg}`;
 
   if (combined.includes('auth/operation-not-allowed')) {
-    return 'ফোন ও পাসওয়ার্ড লগইন চালু করতে Firebase Console → Authentication → Sign-in method থেকে "Email/Password" অপশনটি Enable করুন।';
+    return pickLang(
+      'ফোন ও পাসওয়ার্ড লগইন চালু করতে Firebase Console → Authentication → Sign-in method থেকে "Email/Password" অপশনটি Enable করুন।',
+      'Enable "Email/Password" in Firebase Console → Authentication → Sign-in method to use phone & password login.'
+    );
   }
   if (combined.includes('auth/email-already-in-use')) {
-    return 'এই ফোন নম্বর দিয়ে আগে থেকেই একটি অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন।';
+    return pickLang(
+      'এই ফোন নম্বর দিয়ে আগে থেকেই একটি অ্যাকাউন্ট খোলা আছে। অনুগ্রহ করে লগইন করুন।',
+      'An account with this phone number already exists. Please sign in.'
+    );
   }
   if (combined.includes('auth/weak-password')) {
-    return 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।';
+    return pickLang(
+      'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।',
+      'Password must be at least 6 characters.'
+    );
   }
   if (
     combined.includes('auth/invalid-credential') ||
     combined.includes('auth/wrong-password') ||
     combined.includes('auth/user-not-found')
   ) {
-    return 'ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়। আবার যাচাই করুন।';
+    return pickLang(
+      'ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়। আবার যাচাই করুন।',
+      'Incorrect phone number or password. Please check and try again.'
+    );
   }
   if (combined.includes('auth/invalid-email')) {
-    return 'সঠিক ফোন নম্বর দিন (যেমন: 017XXXXXXXX)।';
+    return pickLang(
+      'সঠিক ফোন নম্বর দিন (যেমন: 017XXXXXXXX)।',
+      'Enter a valid phone number (e.g. 017XXXXXXXX).'
+    );
   }
   if (combined.includes('auth/too-many-requests')) {
-    return 'অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+    return pickLang(
+      'অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
+      'Too many failed attempts. Please wait a moment and try again.'
+    );
   }
   if (combined.includes('auth/network-request-failed')) {
-    return 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।';
+    return pickLang(
+      'ইন্টারনেট সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+      'Network connection error. Please try again.'
+    );
   }
   if (combined.includes('popup-closed-by-user')) {
-    return 'সাইন-ইন পপআপ বন্ধ করা হয়েছে।';
+    return pickLang(
+      'সাইন-ইন পপআপ বন্ধ করা হয়েছে।',
+      'Sign-in popup was closed.'
+    );
   }
   if (combined.includes('popup-blocked')) {
-    return 'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।';
+    return pickLang(
+      'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।',
+      'Browser blocked the popup. Please allow popups and try again.'
+    );
   }
 
-  if (mode === 'signup') return 'সাইন-আপ সম্পন্ন হয়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।';
-  if (mode === 'google') return 'Google সাইন-ইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।';
-  return 'লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।';
+  if (mode === 'signup') {
+    return pickLang(
+      'সাইন-আপ সম্পন্ন হয়নি। তথ্য যাচাই করে আবার চেষ্টা করুন।',
+      'Sign-up failed. Please check your details and try again.'
+    );
+  }
+  if (mode === 'google') {
+    return pickLang(
+      'Google সাইন-ইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।',
+      'Google sign-in failed. Please try again.'
+    );
+  }
+  return pickLang(
+    'লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।',
+    'Sign-in failed. Please try again.'
+  );
 }
 
 export interface AuthState {
@@ -228,19 +269,28 @@ export function useFirebaseAuth(
     void (async () => {
       try {
         const snap = await getDoc(playerRef);
-        const safeName = (playerAccount.displayName || user.displayName || 'ক্লাব সদস্য')
+        const safeName = (
+          playerAccount.displayName ||
+          user.displayName ||
+          pickLang('ক্লাব সদস্য', 'Club Member')
+        )
           .trim()
           .slice(0, 120);
         const safePhoto = sanitizeImageUrl(playerAccount.photoUrl || user.photoURL);
-        const safeShot = (playerAccount.favoriteShot || 'অলরাউন্ড').trim().slice(0, 140);
-        const safeBio = (playerAccount.bio || 'Court Legacy-এর নিবন্ধিত সদস্য।')
+        const safeShot = (playerAccount.favoriteShot || pickLang('অলরাউন্ড', 'All-round'))
+          .trim()
+          .slice(0, 140);
+        const safeBio = (
+          playerAccount.bio ||
+          pickLang('Court Legacy-এর নিবন্ধিত সদস্য।', 'Registered member of Court Legacy.')
+        )
           .trim()
           .slice(0, 2000);
         if (!snap.exists()) {
           const seasonNum = Math.max(1, Math.min(200, Math.round(currentSeason || 1)));
           await setDoc(playerRef, {
             name: safeName,
-            role: 'ক্লাব খেলোয়াড়',
+            role: pickLang('ক্লাব খেলোয়াড়', 'Club Player'),
             joinedSeason: seasonNum,
             seasonsPlayed: [seasonNum],
             titles: 0,
@@ -275,12 +325,18 @@ export function useFirebaseAuth(
       setAuthError(null);
       const email = phoneToSyntheticEmail(phone);
       if (!email) {
-        const error = 'সঠিক মোবাইল নম্বর দিন (কমপক্ষে ৮ সংখ্যা, যেমন: 017XXXXXXXX)।';
+        const error = pickLang(
+          'সঠিক মোবাইল নম্বর দিন (কমপক্ষে ৮ সংখ্যা, যেমন: 017XXXXXXXX)।',
+          'Enter a valid phone number (at least 8 digits, e.g. 017XXXXXXXX).'
+        );
         setAuthError(error);
         return { ok: false, error };
       }
       if (!password || password.length < 6) {
-        const error = 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।';
+        const error = pickLang(
+          'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।',
+          'Password must be at least 6 characters.'
+        );
         setAuthError(error);
         return { ok: false, error };
       }
@@ -309,7 +365,7 @@ export function useFirebaseAuth(
       setAuthError(null);
       const displayName = input.displayName.trim().slice(0, 120);
       if (!displayName) {
-        const error = 'আপনার পুরো নাম লিখুন।';
+        const error = pickLang('আপনার পুরো নাম লিখুন।', 'Enter your full name.');
         setAuthError(error);
         return { ok: false, error };
       }
@@ -317,19 +373,26 @@ export function useFirebaseAuth(
       const email = phoneToSyntheticEmail(input.phone);
       const cleanedPhone = sanitizePhoneForStorage(input.phone);
       if (!email || !cleanedPhone) {
-        const error = 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।';
+        const error = pickLang(
+          'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।',
+          'Enter a valid phone number (e.g. 017XXXXXXXX).'
+        );
         setAuthError(error);
         return { ok: false, error };
       }
 
       if (!input.password || input.password.length < 6) {
-        const error = 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।';
+        const error = pickLang(
+          'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।',
+          'Password must be at least 6 characters.'
+        );
         setAuthError(error);
         return { ok: false, error };
       }
 
       const photoUrl = sanitizeImageUrl(input.photoUrl);
-      const favoriteShot = input.favoriteShot.trim().slice(0, 140) || 'অলরাউন্ড';
+      const favoriteShot =
+        input.favoriteShot.trim().slice(0, 140) || pickLang('অলরাউন্ড', 'All-round');
       const bio = input.bio.trim().slice(0, 600);
 
       try {
@@ -373,7 +436,7 @@ export function useFirebaseAuth(
       setPlayerAccount(null);
     } catch (error) {
       console.error('Sign-out error:', error);
-      setAuthError('লগআউট করা যায়নি।');
+      setAuthError(pickLang('লগআউট করা যায়নি।', 'Failed to sign out.'));
     }
   }, []);
 
@@ -386,19 +449,26 @@ export function useFirebaseAuth(
       bio: string;
     }): Promise<{ ok: boolean; error?: string }> => {
       if (!user || !user.email) {
-        return { ok: false, error: 'প্রথমে সাইন-ইন করুন।' };
+        return { ok: false, error: pickLang('প্রথমে সাইন-ইন করুন।', 'Please sign in first.') };
       }
       const displayName = input.displayName.trim().slice(0, 120);
       if (!displayName) {
-        return { ok: false, error: 'আপনার নাম লিখুন।' };
+        return { ok: false, error: pickLang('আপনার নাম লিখুন।', 'Enter your name.') };
       }
       const rawPhone = input.phone?.trim() ?? '';
       if (rawPhone && !isValidPhoneInput(rawPhone)) {
-        return { ok: false, error: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' };
+        return {
+          ok: false,
+          error: pickLang(
+            'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।',
+            'Enter a valid phone number (e.g. 017XXXXXXXX).'
+          ),
+        };
       }
       const phone = rawPhone ? sanitizePhoneForStorage(rawPhone) : '';
       const photoUrl = sanitizeImageUrl(input.photoUrl);
-      const favoriteShot = input.favoriteShot.trim().slice(0, 140) || 'অলরাউন্ড';
+      const favoriteShot =
+        input.favoriteShot.trim().slice(0, 140) || pickLang('অলরাউন্ড', 'All-round');
       const bio = input.bio.trim().slice(0, 600);
 
       try {
@@ -418,7 +488,13 @@ export function useFirebaseAuth(
         return { ok: true };
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `playerAccounts/${user.uid}`);
-        return { ok: false, error: 'নিবন্ধন জমা দেওয়া যায়নি। আবার চেষ্টা করুন।' };
+        return {
+          ok: false,
+          error: pickLang(
+            'নিবন্ধন জমা দেওয়া যায়নি। আবার চেষ্টা করুন।',
+            'Could not submit registration. Please try again.'
+          ),
+        };
       }
     },
     [user]
@@ -433,15 +509,21 @@ export function useFirebaseAuth(
       bio: string;
     }): Promise<{ ok: boolean; error?: string }> => {
       if (!user || !playerAccount) {
-        return { ok: false, error: 'প্রোফাইল পাওয়া যায়নি।' };
+        return { ok: false, error: pickLang('প্রোফাইল পাওয়া যায়নি।', 'Profile not found.') };
       }
       const displayName = input.displayName.trim().slice(0, 120);
       if (!displayName) {
-        return { ok: false, error: 'নাম খালি রাখা যাবে না।' };
+        return { ok: false, error: pickLang('নাম খালি রাখা যাবে না।', 'Name cannot be empty.') };
       }
       const rawPhone = input.phone !== undefined ? input.phone.trim() : playerAccount.phone ?? '';
       if (rawPhone && !isValidPhoneInput(rawPhone)) {
-        return { ok: false, error: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' };
+        return {
+          ok: false,
+          error: pickLang(
+            'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।',
+            'Enter a valid phone number (e.g. 017XXXXXXXX).'
+          ),
+        };
       }
       const phone = rawPhone ? sanitizePhoneForStorage(rawPhone) : '';
       const photoUrl = sanitizeImageUrl(input.photoUrl);
@@ -466,21 +548,25 @@ export function useFirebaseAuth(
               await updateDoc(publicRef, {
                 name: displayName,
                 photoUrl,
-                favoriteShot: favoriteShot || 'অলরাউন্ড',
-                bio: bio || 'Court Legacy-এর নিবন্ধিত সদস্য।',
+                favoriteShot: favoriteShot || pickLang('অলরাউন্ড', 'All-round'),
+                bio:
+                  bio ||
+                  pickLang('Court Legacy-এর নিবন্ধিত সদস্য।', 'Registered member of Court Legacy.'),
                 updatedAt: serverTimestamp(),
               });
             } else {
               const seasonNum = Math.max(1, Math.min(200, Math.round(currentSeason || 1)));
               await setDoc(publicRef, {
                 name: displayName,
-                role: 'ক্লাব খেলোয়াড়',
+                role: pickLang('ক্লাব খেলোয়াড়', 'Club Player'),
                 joinedSeason: seasonNum,
                 seasonsPlayed: [seasonNum],
                 titles: 0,
                 runnersUp: 0,
-                favoriteShot: favoriteShot || 'অলরাউন্ড',
-                bio: bio || 'Court Legacy-এর নিবন্ধিত সদস্য।',
+                favoriteShot: favoriteShot || pickLang('অলরাউন্ড', 'All-round'),
+                bio:
+                  bio ||
+                  pickLang('Court Legacy-এর নিবন্ধিত সদস্য।', 'Registered member of Court Legacy.'),
                 photoUrl,
                 badges: [],
                 createdAt: serverTimestamp(),
@@ -494,7 +580,10 @@ export function useFirebaseAuth(
         return { ok: true };
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `playerAccounts/${user.uid}`);
-        return { ok: false, error: 'প্রোফাইল আপডেট করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('প্রোফাইল আপডেট করা যায়নি।', 'Failed to update profile.'),
+        };
       }
     },
     [user, playerAccount, currentSeason]

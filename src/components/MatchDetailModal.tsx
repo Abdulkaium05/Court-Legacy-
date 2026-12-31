@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Clock, Image as ImageIcon, Trophy, X } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Match, Team, TournamentSettings } from '../types';
 import { generateSingleMatchPoster, type GeneratedPoster } from '../utils/exportImage';
@@ -7,7 +8,7 @@ import { VsShield } from './BadmintonArt';
 
 interface MatchDetailModalProps {
   settings: TournamentSettings;
-  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল';
+  stageType: 'গ্রুপ ম্যাচ' | 'সেমিফাইনাল' | 'ফাইনাল' | 'Group Match' | 'Semifinal' | 'Final';
   match: Match;
   teamA: Team;
   teamB: Team;
@@ -26,7 +27,9 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   onPreviewPoster,
   onClose,
 }) => {
-  const { t, num } = useLanguage();
+  const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
+  const isGroupStage = stageType === 'গ্রুপ ম্যাচ' || stageType === 'Group Match';
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -60,21 +63,24 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
     if (!isCompleted) return;
     setBusy(true);
     try {
-      const matchTitle =
-        stageType === 'গ্রুপ ম্যাচ'
-          ? `Match ${match.matchNumber} · ${groupName}`
-          : groupName;
-      const poster = await generateSingleMatchPoster(settings, {
-        stageType,
-        matchTitle,
-        dateLabel: match.dateLabel,
-        timeLabel: match.timeLabel,
-        teamA,
-        teamB,
-        scoreA,
-        scoreB,
-        sets: match.sets,
-      });
+      const matchTitle = isGroupStage
+        ? `Match ${match.matchNumber} · ${groupName}`
+        : groupName;
+      const poster = await generateSingleMatchPoster(
+        settings,
+        {
+          stageType,
+          matchTitle,
+          dateLabel: match.dateLabel,
+          timeLabel: match.timeLabel,
+          teamA,
+          teamB,
+          scoreA,
+          scoreB,
+          sets: match.sets,
+        },
+        lang
+      );
       onPreviewPoster(poster);
       onClose();
     } finally {
@@ -98,19 +104,19 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-purple-500/20">
           <div className="min-w-0">
             <h3 id="match-detail-title" className="text-xl font-bold text-white truncate">
-              {stageType === 'গ্রুপ ম্যাচ'
+              {isGroupStage
                 ? t(
                     `Match ${num(match.matchNumber)} ফলাফল ও ব্যবধান`,
                     `Match ${match.matchNumber} Result & Margins`
                   )
-                : t(`${groupName} ফলাফল ও ব্যবধান`, `${groupName} Result & Margins`)}
+                : t(`${groupName} ফলাফল ও ব্যবধান`, `${tx(groupName)} Result & Margins`)}
             </h3>
             <p className="text-xs text-purple-300/80 mt-1 flex flex-wrap items-center gap-1.5">
               <span>{stageType}</span>
-              {groupName && stageType === 'গ্রুপ ম্যাচ' && (
+              {groupName && isGroupStage && (
                 <>
                   <span>·</span>
-                  <span>{groupName}</span>
+                  <span>{tx(groupName)}</span>
                 </>
               )}
               <span>·</span>
@@ -136,12 +142,12 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-purple-200/80 px-1">
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-purple-300" />
-              {match.dateLabel}
+              {tx(match.dateLabel)}
             </span>
             {match.timeLabel && (
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-purple-300" />
-                {match.timeLabel}
+                {tx(match.timeLabel)}
               </span>
             )}
           </div>
@@ -160,10 +166,10 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                   aWon ? 'text-emerald-300' : 'text-white'
                 }`}
               >
-                {teamA.captainName}
+                {tx(teamA.captainName)}
               </div>
               <div className="text-[11px] text-purple-300/75 truncate mt-0.5">
-                {teamA.playerName}
+                {tx(teamA.playerName)}
               </div>
             </div>
 
@@ -222,10 +228,10 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                   bWon ? 'text-emerald-300' : 'text-white'
                 }`}
               >
-                {teamB.captainName}
+                {tx(teamB.captainName)}
               </div>
               <div className="text-[11px] text-purple-300/75 truncate mt-0.5">
-                {teamB.playerName}
+                {tx(teamB.playerName)}
               </div>
             </div>
           </div>
@@ -241,7 +247,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                       {t('বিজয়ী দল', 'Match Winner')}
                     </div>
                     <div className="text-sm sm:text-base font-bold text-emerald-300 truncate">
-                      {winnerTeam.captainName} ও {winnerTeam.playerName}
+                      {tx(winnerTeam.captainName)} {t('ও', '&')} {tx(winnerTeam.playerName)}
                     </div>
                   </div>
                 </div>
@@ -309,7 +315,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-white">{gameTitle}</div>
                             <div className="text-[11px] text-purple-300/75 truncate mt-0.5">
-                              {gWinnerName} {t('জয়ী', 'won')}
+                              {tx(gWinnerName)} {t('জয়ী', 'won')}
                             </div>
                           </div>
 
@@ -374,34 +380,34 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
               {/* Team-by-Team Margin & Table Impact */}
               <div className="rounded-xl bg-[#0B0714] border border-purple-500/25 p-3.5 space-y-2">
                 <div className="text-[11px] font-semibold text-purple-300/80">
-                  {stageType === 'গ্রুপ ম্যাচ'
+                  {isGroupStage
                     ? t('পয়েন্ট টেবিল প্রভাব ও দলভিত্তিক ব্যবধান', 'Standings Impact & Team Margins')
                     : t('দলভিত্তিক পয়েন্ট ব্যবধান', 'Team Point Differentials')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-[#140D24] px-3 py-2">
                     <span className="text-purple-100 font-medium truncate">
-                      {teamA.captainName}
+                      {tx(teamA.captainName)}
                     </span>
                     <span
                       className={`font-mono-tabular font-bold shrink-0 ${
                         aWon ? 'text-emerald-300' : 'text-rose-300'
                       }`}
                     >
-                      {stageType === 'গ্রুপ ম্যাচ' ? (aWon ? '+2 pts · ' : '0 pts · ') : ''}
+                      {isGroupStage ? (aWon ? '+2 pts · ' : '0 pts · ') : ''}
                       {formatSigned(teamADiff)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-[#140D24] px-3 py-2">
                     <span className="text-purple-100 font-medium truncate">
-                      {teamB.captainName}
+                      {tx(teamB.captainName)}
                     </span>
                     <span
                       className={`font-mono-tabular font-bold shrink-0 ${
                         bWon ? 'text-emerald-300' : 'text-rose-300'
                       }`}
                     >
-                      {stageType === 'গ্রুপ ম্যাচ' ? (bWon ? '+2 pts · ' : '0 pts · ') : ''}
+                      {isGroupStage ? (bWon ? '+2 pts · ' : '0 pts · ') : ''}
                       {formatSigned(teamBDiff)}
                     </span>
                   </div>
@@ -432,7 +438,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
                           {t(`গেম ${num(idx + 1)}`, `Game ${idx + 1}`)}
                         </div>
                         <div className="text-[11px] text-purple-300/75 truncate mt-0.5">
-                          {gWinnerName} {t('জয়ী', 'won')}
+                          {tx(gWinnerName)} {t('জয়ী', 'won')}
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">

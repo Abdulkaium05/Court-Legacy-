@@ -13,6 +13,7 @@
         "introText": { "type": "string", "maxLength": 1500 },
         "courtLocation": { "type": "string", "maxLength": 200 },
         "tagline": { "type": "string", "maxLength": 160 },
+        "heroImageUrl": { "type": "string", "maxLength": 1000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

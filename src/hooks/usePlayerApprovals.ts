@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, sanitizeImageUrl } from '../firebase';
 import type { PlayerAccount, PlayerAccountStatus } from '../types/legacy';
+import { pickLang } from '../utils/lang';
 
 export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
   const [accounts, setAccounts] = useState<PlayerAccount[]>([]);
@@ -60,15 +61,26 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
       const playerRef = doc(db, 'legacyPlayers', publicId);
       try {
         const existingSnap = await getDoc(playerRef);
-        const safeName = (account.displayName || 'ক্লাব সদস্য').trim().slice(0, 120);
+        const safeName = (
+          account.displayName || pickLang('ক্লাব সদস্য', 'Club Member')
+        )
+          .trim()
+          .slice(0, 120);
         const safePhoto = sanitizeImageUrl(account.photoUrl);
-        const safeShot = (account.favoriteShot || 'অলরাউন্ড').trim().slice(0, 140);
-        const safeBio = (account.bio || 'Court Legacy-এর নিবন্ধিত সদস্য।').trim().slice(0, 2000);
+        const safeShot = (account.favoriteShot || pickLang('অলরাউন্ড', 'All-round'))
+          .trim()
+          .slice(0, 140);
+        const safeBio = (
+          account.bio ||
+          pickLang('Court Legacy-এর নিবন্ধিত সদস্য।', 'Registered member of Court Legacy.')
+        )
+          .trim()
+          .slice(0, 2000);
         if (!existingSnap.exists()) {
           const seasonNum = Math.max(1, Math.min(200, Math.round(currentSeason || 1)));
           await setDoc(playerRef, {
             name: safeName,
-            role: 'ক্লাব খেলোয়াড়',
+            role: pickLang('ক্লাব খেলোয়াড়', 'Club Player'),
             joinedSeason: seasonNum,
             seasonsPlayed: [seasonNum],
             titles: 0,
@@ -98,7 +110,12 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
 
   const setAccountStatus = useCallback(
     async (uid: string, status: PlayerAccountStatus): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
+        };
+      }
       try {
         await updateDoc(doc(db, 'playerAccounts', uid), {
           status,
@@ -113,7 +130,10 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `playerAccounts/${uid}`);
-        return { ok: false, error: 'স্ট্যাটাস আপডেট করা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('স্ট্যাটাস আপডেট করা যায়নি।', 'Failed to update status.'),
+        };
       }
     },
     [isAdmin, accounts, syncAccountToPublicPlayers]
@@ -121,13 +141,21 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
 
   const deleteAccount = useCallback(
     async (uid: string): Promise<{ ok: boolean; error?: string }> => {
-      if (!isAdmin) return { ok: false, error: 'শুধু অ্যাডমিন মুছে ফেলতে পারবেন।' };
+      if (!isAdmin) {
+        return {
+          ok: false,
+          error: pickLang('শুধু অ্যাডমিন মুছে ফেলতে পারবেন।', 'Only admin can delete accounts.'),
+        };
+      }
       try {
         await deleteDoc(doc(db, 'playerAccounts', uid));
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `playerAccounts/${uid}`);
-        return { ok: false, error: 'অ্যাকাউন্ট মোছা যায়নি।' };
+        return {
+          ok: false,
+          error: pickLang('অ্যাকাউন্ট মোছা যায়নি।', 'Failed to delete account.'),
+        };
       }
     },
     [isAdmin]

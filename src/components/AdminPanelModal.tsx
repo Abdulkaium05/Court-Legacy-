@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { LEGACY_IMAGE_LABELS } from '../data/legacyMock';
 import type {
   ArchivedTournament,
@@ -56,6 +57,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   onResetMock,
   onClose,
 }) => {
+  const { t, lang } = useLanguage();
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('club');
@@ -74,7 +76,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
   // New Memory form
   const [memYear, setMemYear] = useState('2026');
   const [memSeason, setMemSeason] = useState(String(legacy.club.currentSeason));
-  const [memDate, setMemDate] = useState('ডিসেম্বর ২০২৬');
+  const [memDate, setMemDate] = useState(() => (lang === 'en' ? 'December 2026' : 'ডিসেম্বর ২০২৬'));
   const [memTitle, setMemTitle] = useState('');
   const [memSummary, setMemSummary] = useState('');
   const [memStory, setMemStory] = useState('');
@@ -83,11 +85,11 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
   // New Player form
   const [plrName, setPlrName] = useState('');
-  const [plrRole, setPlrRole] = useState('অলরাউন্ডার');
+  const [plrRole, setPlrRole] = useState(() => (lang === 'en' ? 'All-rounder' : 'অলরাউন্ডার'));
   const [plrJoined, setPlrJoined] = useState(String(legacy.club.currentSeason));
   const [plrTitles, setPlrTitles] = useState('0');
   const [plrRunners, setPlrRunners] = useState('0');
-  const [plrShot, setPlrShot] = useState('স্ম্যাশ');
+  const [plrShot, setPlrShot] = useState(() => (lang === 'en' ? 'Smash' : 'স্ম্যাশ'));
   const [plrBio, setPlrBio] = useState('');
 
   // New Tournament Archive form
@@ -122,7 +124,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
       onAuthenticate(true);
       setPasswordInput('');
     } else {
-      setAuthError('পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।');
+      setAuthError(t('পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।', 'Incorrect password. Please try again.'));
     }
   };
 
@@ -133,7 +135,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         onClick={onClose}
         role="dialog"
         aria-modal="true"
-        aria-label="অ্যাডমিন লগইন"
+        aria-label={t('অ্যাডমিন লগইন', 'Admin Login')}
       >
         <div
           className="court-panel w-full max-w-sm rounded-3xl p-6 sm:p-7 border-purple-400/45 space-y-5 animate-modal-spring"
@@ -146,13 +148,15 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Hidden Admin Panel</h3>
-                <p className="text-xs text-purple-300/75">Court Legacy মক অ্যাডমিন লগইন</p>
+                <p className="text-xs text-purple-300/75">
+                  {t('Court Legacy মক অ্যাডমিন লগইন', 'Court Legacy Demo Admin Login')}
+                </p>
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="বন্ধ করুন"
+              aria-label={t('বন্ধ করুন', 'Close')}
               className="p-1.5 rounded-lg text-purple-300/70 hover:text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -161,13 +165,13 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
 
           <form onSubmit={handleLogin} className="space-y-4">
             <label className="block space-y-1.5 text-xs text-purple-200">
-              <span>অ্যাডমিন পাসওয়ার্ড</span>
+              <span>{t('অ্যাডমিন পাসওয়ার্ড', 'Admin Password')}</span>
               <input
                 type="password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 autoFocus
-                placeholder="পাসওয়ার্ড লিখুন..."
+                placeholder={t('পাসওয়ার্ড লিখুন...', 'Enter password...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </label>
@@ -182,11 +186,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               type="submit"
               className="w-full rounded-xl bg-purple-600 hover:bg-purple-500 py-2.5 text-sm font-semibold text-white cursor-pointer min-h-[44px]"
             >
-              প্রবেশ করুন
+              {t('প্রবেশ করুন', 'Sign In')}
             </button>
 
             <p className="text-[11px] text-purple-300/60 text-center">
-              ডেমো মক পাসওয়ার্ড: <span className="font-mono-tabular text-purple-200">legacy2026</span>
+              {t('ডেমো মক পাসওয়ার্ড:', 'Demo password:')}{' '}
+              <span className="font-mono-tabular text-purple-200">legacy2026</span>
             </p>
           </form>
         </div>
@@ -213,7 +218,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             <div className="min-w-0">
               <h3 className="text-lg font-bold text-white truncate">Court Legacy — Admin Panel</h3>
               <p className="text-xs text-purple-300/75 truncate">
-                মক অ্যাডমিন মোড · পরিবর্তনগুলো সরাসরি লোকাল স্টোরেজে সংরক্ষিত হয়
+                {t(
+                  'মক অ্যাডমিন মোড · পরিবর্তনগুলো সরাসরি লোকাল স্টোরেজে সংরক্ষিত হয়',
+                  'Demo admin mode · Changes are saved locally in browser storage'
+                )}
               </p>
             </div>
           </div>
@@ -225,12 +233,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 px-3 py-1.5 text-xs text-purple-200 hover:bg-purple-500/15 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              লগআউট
+              {t('লগআউট', 'Log Out')}
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="বন্ধ করুন"
+              aria-label={t('বন্ধ করুন', 'Close')}
               className="p-2 rounded-xl text-purple-200/70 hover:text-white hover:bg-purple-500/20 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -241,10 +249,10 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
         {/* Tabs */}
         <div className="flex items-center gap-1 px-5 py-2.5 border-b border-purple-500/15 bg-[#0A0614] overflow-x-auto shrink-0">
           {([
-            ['club', 'ক্লাব তথ্য', Settings],
-            ['memories', 'স্মৃতি / ব্লগ', BookOpen],
-            ['players', 'খেলোয়াড়', Users],
-            ['tournaments', 'টুর্নামেন্ট আর্কাইভ', Trophy],
+            ['club', t('ক্লাব তথ্য', 'Club Info'), Settings],
+            ['memories', t('স্মৃতি / ব্লগ', 'Memories'), BookOpen],
+            ['players', t('খেলোয়াড়', 'Players'), Users],
+            ['tournaments', t('টুর্নামেন্ট আর্কাইভ', 'Archive'), Trophy],
           ] as const).map(([id, label, Icon]) => (
             <button
               key={id}
@@ -285,12 +293,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   ...(newPassword.trim().length >= 4 ? { adminPassword: newPassword.trim() } : {}),
                 });
                 setNewPassword('');
-                showNotice('ক্লাবের তথ্য সংরক্ষিত হয়েছে।');
+                showNotice(t('ক্লাবের তথ্য সংরক্ষিত হয়েছে।', 'Club information saved.'));
               }}
             >
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <label className="space-y-1 text-xs text-purple-200">
-                  <span>ব্র্যান্ড নাম</span>
+                  <span>{t('ব্র্যান্ড নাম', 'Brand Name')}</span>
                   <input
                     type="text"
                     value={brandName}
@@ -299,7 +307,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   />
                 </label>
                 <label className="space-y-1 text-xs text-purple-200">
-                  <span>শুরুর বছর</span>
+                  <span>{t('শুরুর বছর', 'Founded Year')}</span>
                   <input
                     type="number"
                     value={foundedYear}
@@ -308,7 +316,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   />
                 </label>
                 <label className="space-y-1 text-xs text-purple-200">
-                  <span>বর্তমান সিজন</span>
+                  <span>{t('বর্তমান সিজন', 'Current Season')}</span>
                   <input
                     type="number"
                     value={currentSeason}
@@ -318,7 +326,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </label>
               </div>
               <label className="block space-y-1 text-xs text-purple-200">
-                <span>হোমপেজ শিরোনাম</span>
+                <span>{t('হোমপেজ শিরোনাম', 'Homepage Title')}</span>
                 <input
                   type="text"
                   value={heroTitle}
@@ -327,7 +335,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 />
               </label>
               <label className="block space-y-1 text-xs text-purple-200">
-                <span>পরিচিতি / গল্প</span>
+                <span>{t('পরিচিতি / গল্প', 'About / Story')}</span>
                 <textarea
                   rows={3}
                   value={introText}
@@ -337,7 +345,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1 text-xs text-purple-200">
-                  <span>কোর্টের স্থান</span>
+                  <span>{t('কোর্টের স্থান', 'Court Location')}</span>
                   <input
                     type="text"
                     value={courtLocation}
@@ -346,7 +354,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   />
                 </label>
                 <label className="space-y-1 text-xs text-purple-200">
-                  <span>ট্যাগলাইন</span>
+                  <span>{t('ট্যাগলাইন', 'Tagline')}</span>
                   <input
                     type="text"
                     value={tagline}
@@ -356,12 +364,17 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </label>
               </div>
               <label className="block space-y-1 text-xs text-purple-200 pt-2 border-t border-purple-500/15">
-                <span>নতুন মক অ্যাডমিন পাসওয়ার্ড (বদলাতে চাইলে কমপক্ষে ৪ অক্ষর)</span>
+                <span>
+                  {t(
+                    'নতুন মক অ্যাডমিন পাসওয়ার্ড (বদলাতে চাইলে কমপক্ষে ৪ অক্ষর)',
+                    'New Demo Admin Password (min 4 characters to change)'
+                  )}
+                </span>
                 <input
                   type="text"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="ফাঁকা রাখলে আগেরটাই থাকবে"
+                  placeholder={t('ফাঁকা রাখলে আগেরটাই থাকবে', 'Leave blank to keep current')}
                   className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
               </label>
@@ -370,18 +383,18 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   type="button"
                   onClick={() => {
                     onResetMock();
-                    showNotice('মক ডেটা রিসেট হয়েছে।');
+                    showNotice(t('মক ডেটা রিসেট হয়েছে।', 'Demo data reset.'));
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/30 text-xs text-rose-200 hover:bg-rose-500/15 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  মক ডেটা রিসেট
+                  {t('মক ডেটা রিসেট', 'Reset Demo Data')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
                 >
-                  তথ্য সেভ করুন
+                  {t('তথ্য সেভ করুন', 'Save Changes')}
                 </button>
               </div>
             </form>
@@ -398,44 +411,44 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   onAddMemory({
                     year: Number(memYear) || 2026,
                     season: Number(memSeason) || legacy.club.currentSeason,
-                    dateLabel: memDate.trim() || '২০২৬',
+                    dateLabel: memDate.trim() || '2026',
                     title: memTitle.trim(),
                     summary: memSummary.trim(),
                     story: memStory.trim() || memSummary.trim(),
-                    highlight: memHighlight.trim() || 'Court Legacy স্মৃতি',
+                    highlight: memHighlight.trim() || t('Court Legacy স্মৃতি', 'Court Legacy Memory'),
                     imageKey: memImage,
                   });
                   setMemTitle('');
                   setMemSummary('');
                   setMemStory('');
                   setMemHighlight('');
-                  showNotice('নতুন স্মৃতি/ব্লগ পোস্ট যুক্ত হয়েছে!');
+                  showNotice(t('নতুন স্মৃতি/ব্লগ পোস্ট যুক্ত হয়েছে!', 'New story published!'));
                 }}
               >
                 <div className="text-sm font-bold text-white flex items-center gap-1.5">
                   <Plus className="w-4 h-4 text-purple-300" />
-                  নতুন স্মৃতি / ব্লগ পোস্ট লিখুন
+                  {t('নতুন স্মৃতি / ব্লগ পোস্ট লিখুন', 'Write a New Story / Post')}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <input
                     type="number"
                     value={memYear}
                     onChange={(e) => setMemYear(e.target.value)}
-                    placeholder="বছর"
+                    placeholder={t('বছর', 'Year')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="number"
                     value={memSeason}
                     onChange={(e) => setMemSeason(e.target.value)}
-                    placeholder="সিজন"
+                    placeholder={t('সিজন', 'Season')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="text"
                     value={memDate}
                     onChange={(e) => setMemDate(e.target.value)}
-                    placeholder="তারিখ লেবেল"
+                    placeholder={t('তারিখ লেবেল', 'Date label')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <select
@@ -455,7 +468,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   value={memTitle}
                   onChange={(e) => setMemTitle(e.target.value)}
                   required
-                  placeholder="পোস্টের শিরোনাম *"
+                  placeholder={t('পোস্টের শিরোনাম *', 'Post title *')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
                 <input
@@ -463,14 +476,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   value={memSummary}
                   onChange={(e) => setMemSummary(e.target.value)}
                   required
-                  placeholder="সংক্ষিপ্ত বিবরণ (কার্ডে দেখাবে) *"
+                  placeholder={t('সংক্ষিপ্ত বিবরণ (কার্ডে দেখাবে) *', 'Short summary (shown on card) *')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
                 <textarea
                   rows={3}
                   value={memStory}
                   onChange={(e) => setMemStory(e.target.value)}
-                  placeholder="পুরো গল্প লিখুন..."
+                  placeholder={t('পুরো গল্প লিখুন...', 'Write the full story...')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white resize-none"
                 />
                 <div className="flex flex-wrap gap-3 justify-between items-center">
@@ -478,14 +491,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     type="text"
                     value={memHighlight}
                     onChange={(e) => setMemHighlight(e.target.value)}
-                    placeholder="হাইলাইট (যেমন: ফাইনাল ২৩–২১)"
+                    placeholder={t('হাইলাইট (যেমন: ফাইনাল ২৩–২১)', 'Highlight (e.g. Final 23–21)')}
                     className="flex-1 min-w-[200px] rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <button
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
                   >
-                    পোস্ট প্রকাশ করুন
+                    {t('পোস্ট প্রকাশ করুন', 'Publish Post')}
                   </button>
                 </div>
               </form>
@@ -496,7 +509,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-white truncate">{m.title}</div>
                       <div className="text-xs text-purple-300/70">
-                        {m.year} · সিজন {m.season} · {m.dateLabel}
+                        {m.year} · {t('সিজন', 'Season')} {m.season} · {m.dateLabel}
                       </div>
                     </div>
                     <button
@@ -526,22 +539,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   for (let s = joined; s <= current; s++) played.push(s);
                   onAddPlayer({
                     name: plrName.trim(),
-                    role: plrRole.trim() || 'প্লেয়ার',
+                    role: plrRole.trim() || t('প্লেয়ার', 'Player'),
                     joinedSeason: joined,
                     seasonsPlayed: played,
                     titles: Number(plrTitles) || 0,
                     runnersUp: Number(plrRunners) || 0,
-                    favoriteShot: plrShot.trim() || 'স্ম্যাশ',
-                    bio: plrBio.trim() || 'Court Legacy-এর নিয়মিত খেলোয়াড়।',
+                    favoriteShot: plrShot.trim() || t('স্ম্যাশ', 'Smash'),
+                    bio: plrBio.trim() || t('Court Legacy-এর নিয়মিত খেলোয়াড়।', 'Regular Court Legacy player.'),
                   });
                   setPlrName('');
                   setPlrBio('');
-                  showNotice('নতুন খেলোয়াড় যুক্ত হয়েছে!');
+                  showNotice(t('নতুন খেলোয়াড় যুক্ত হয়েছে!', 'New player added!'));
                 }}
               >
                 <div className="text-sm font-bold text-white flex items-center gap-1.5">
                   <Plus className="w-4 h-4 text-purple-300" />
-                  নতুন খেলোয়াড় যোগ করুন
+                  {t('নতুন খেলোয়াড় যোগ করুন', 'Add New Player')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <input
@@ -549,42 +562,42 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     value={plrName}
                     onChange={(e) => setPlrName(e.target.value)}
                     required
-                    placeholder="খেলোয়াড়ের নাম *"
+                    placeholder={t('খেলোয়াড়ের নাম *', 'Player name *')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="text"
                     value={plrRole}
                     onChange={(e) => setPlrRole(e.target.value)}
-                    placeholder="ভূমিকা (যেমন: ক্যাপ্টেন)"
+                    placeholder={t('ভূমিকা (যেমন: ক্যাপ্টেন)', 'Role (e.g. Captain)')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="text"
                     value={plrShot}
                     onChange={(e) => setPlrShot(e.target.value)}
-                    placeholder="পছন্দের শট"
+                    placeholder={t('পছন্দের শট', 'Favorite shot')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="number"
                     value={plrJoined}
                     onChange={(e) => setPlrJoined(e.target.value)}
-                    placeholder="যোগদানের সিজন"
+                    placeholder={t('যোগদানের সিজন', 'Joined season')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="number"
                     value={plrTitles}
                     onChange={(e) => setPlrTitles(e.target.value)}
-                    placeholder="শিরোপা"
+                    placeholder={t('শিরোপা', 'Titles')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="number"
                     value={plrRunners}
                     onChange={(e) => setPlrRunners(e.target.value)}
-                    placeholder="রানার্স আপ"
+                    placeholder={t('রানার্স আপ', 'Runner-up')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                 </div>
@@ -592,7 +605,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   rows={2}
                   value={plrBio}
                   onChange={(e) => setPlrBio(e.target.value)}
-                  placeholder="সংক্ষিপ্ত পরিচিতি..."
+                  placeholder={t('সংক্ষিপ্ত পরিচিতি...', 'Short bio...')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white resize-none"
                 />
                 <div className="flex justify-end">
@@ -600,7 +613,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
                   >
-                    খেলোয়াড় যুক্ত করুন
+                    {t('খেলোয়াড় যুক্ত করুন', 'Add Player')}
                   </button>
                 </div>
               </form>
@@ -611,7 +624,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-white truncate">{p.name}</div>
                       <div className="text-xs text-purple-300/70">
-                        {p.role} · শিরোপা {p.titles} · সিজন {p.joinedSeason}+
+                        {p.role} · {t('শিরোপা', 'Titles')} {p.titles} · {t('সিজন', 'Season')} {p.joinedSeason}+
                       </div>
                     </div>
                     <button
@@ -632,9 +645,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
             <div className="space-y-6">
               <div className="rounded-2xl bg-purple-900/25 border border-purple-400/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold text-white">চলমান টুর্নামেন্ট আর্কাইভ করুন</div>
+                  <div className="text-sm font-bold text-white">
+                    {t('চলমান টুর্নামেন্ট আর্কাইভ করুন', 'Archive Live Tournament')}
+                  </div>
                   <div className="text-xs text-purple-200/75 mt-0.5">
-                    টুর্নামেন্ট ট্যাবের বর্তমান দল, পয়েন্ট টেবিল ও চ্যাম্পিয়ন তথ্য সরাসরি হোমপেজের আর্কাইভে যোগ করুন।
+                    {t(
+                      'টুর্নামেন্ট ট্যাবের বর্তমান দল, পয়েন্ট টেবিল ও চ্যাম্পিয়ন তথ্য সরাসরি হোমপেজের আর্কাইভে যোগ করুন।',
+                      'Save current teams, standings, and champion info directly to the club archive.'
+                    )}
                   </div>
                 </div>
                 <button
@@ -646,7 +664,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   className="inline-flex items-center gap-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/45 px-4 py-2 text-xs sm:text-sm font-semibold text-amber-200 whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <Archive className="w-4 h-4" />
-                  এখনই স্ন্যাপশট সেভ
+                  {t('এখনই স্ন্যাপশট সেভ', 'Save Snapshot Now')}
                 </button>
               </div>
 
@@ -659,9 +677,9 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     name: tName.trim(),
                     year: Number(tYear) || 2026,
                     season: Number(tSeason) || legacy.club.currentSeason,
-                    dateRange: tDateRange.trim() || '২০২৬',
+                    dateRange: tDateRange.trim() || '2026',
                     champion: tChamp.trim(),
-                    runnerUp: tRunner.trim() || 'অনির্ধারিত',
+                    runnerUp: tRunner.trim() || t('অনির্ধারিত', 'TBD'),
                     finalScore: tFinalScore.trim() || '21 – 15',
                     participants: tParticipants
                       .split(/[,،\n]+/)
@@ -676,12 +694,12 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   setTRunner('');
                   setTParticipants('');
                   setTNotes('');
-                  showNotice('নতুন টুর্নামেন্ট আর্কাইভে যুক্ত হয়েছে!');
+                  showNotice(t('নতুন টুর্নামেন্ট আর্কাইভে যুক্ত হয়েছে!', 'Tournament added to archive!'));
                 }}
               >
                 <div className="text-sm font-bold text-white flex items-center gap-1.5">
                   <Plus className="w-4 h-4 text-purple-300" />
-                  ম্যানুয়ালি বিগত টুর্নামেন্ট যোগ করুন
+                  {t('ম্যানুয়ালি বিগত টুর্নামেন্ট যোগ করুন', 'Manually Add Past Tournament')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <input
@@ -689,7 +707,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     value={tName}
                     onChange={(e) => setTName(e.target.value)}
                     required
-                    placeholder="টুর্নামেন্টের নাম *"
+                    placeholder={t('টুর্নামেন্টের নাম *', 'Tournament name *')}
                     className="sm:col-span-2 rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <select
@@ -707,21 +725,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     type="number"
                     value={tYear}
                     onChange={(e) => setTYear(e.target.value)}
-                    placeholder="বছর"
+                    placeholder={t('বছর', 'Year')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="number"
                     value={tSeason}
                     onChange={(e) => setTSeason(e.target.value)}
-                    placeholder="সিজন"
+                    placeholder={t('সিজন', 'Season')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                   <input
                     type="text"
                     value={tDateRange}
                     onChange={(e) => setTDateRange(e.target.value)}
-                    placeholder="তারিখ (যেমন: ২৭–৩০ ডিসেম্বর)"
+                    placeholder={t('তারিখ (যেমন: ২৭–৩০ ডিসেম্বর)', 'Date range (e.g. Dec 27–30)')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
@@ -729,21 +747,21 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     value={tChamp}
                     onChange={(e) => setTChamp(e.target.value)}
                     required
-                    placeholder="বিজয়ী (Champion) *"
+                    placeholder={t('বিজয়ী (Champion) *', 'Champion *')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="text"
                     value={tRunner}
                     onChange={(e) => setTRunner(e.target.value)}
-                    placeholder="রানার্স আপ"
+                    placeholder={t('রানার্স আপ', 'Runner-up')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="text"
                     value={tFinalScore}
                     onChange={(e) => setTFinalScore(e.target.value)}
-                    placeholder="ফাইনাল স্কোর (21 – 16)"
+                    placeholder={t('ফাইনাল স্কোর (21 – 16)', 'Final score (21 – 16)')}
                     className="rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white font-mono-tabular"
                   />
                 </div>
@@ -751,14 +769,14 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                   type="text"
                   value={tParticipants}
                   onChange={(e) => setTParticipants(e.target.value)}
-                  placeholder="অংশগ্রহণকারী (কমা দিয়ে লিখুন: আব্দুল হাই, নাবিল, রাফি...)"
+                  placeholder={t('অংশগ্রহণকারী (কমা দিয়ে লিখুন: আব্দুল হাই, নাবিল, রাফি...)', 'Participants (comma-separated)')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
                 <input
                   type="text"
                   value={tNotes}
                   onChange={(e) => setTNotes(e.target.value)}
-                  placeholder="সংক্ষিপ্ত মন্তব্য..."
+                  placeholder={t('সংক্ষিপ্ত মন্তব্য...', 'Short notes...')}
                   className="w-full rounded-xl bg-[#130C22] border border-purple-500/30 px-3 py-2 text-sm text-white"
                 />
                 <div className="flex justify-end">
@@ -766,23 +784,23 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                     type="submit"
                     className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold text-white cursor-pointer"
                   >
-                    আর্কাইভে যোগ করুন
+                    {t('আর্কাইভে যোগ করুন', 'Add to Archive')}
                   </button>
                 </div>
               </form>
 
               <div className="divide-y divide-purple-500/15">
-                {legacy.tournaments.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between gap-3 py-3">
+                {legacy.tournaments.map((tr) => (
+                  <div key={tr.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">{t.name}</div>
+                      <div className="text-sm font-semibold text-white truncate">{tr.name}</div>
                       <div className="text-xs text-purple-300/70">
-                        সিজন {t.season} ({t.year}) · বিজয়ী: {t.champion}
+                        {t('সিজন', 'Season')} {tr.season} ({tr.year}) · {t('বিজয়ী:', 'Champion:')} {tr.champion}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => onDeleteTournament(t.id)}
+                      onClick={() => onDeleteTournament(tr.id)}
                       className="p-2 rounded-lg text-rose-300 hover:bg-rose-500/15 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Award, CheckCircle2, Search, Trophy, UserPen, Users, X } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getPlayerEarnedBadges, getPlayerSeasonEmblems, TIER_META } from '../data/badges';
 import type { LegacyPlayer, PlayerAccount } from '../types/legacy';
@@ -20,6 +21,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
   onOpenProfile,
 }) => {
   const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [selectedSeason, setSelectedSeason] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activePlayer, setActivePlayer] = useState<LegacyPlayer | null>(null);
@@ -31,19 +33,21 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
     // Immediately display signed-in approved player even before Firestore listener catches up
     const selfPlayer: LegacyPlayer = {
       id: acctId,
-      name: currentPlayerAccount.displayName || 'ক্লাব সদস্য',
-      role: 'ক্লাব খেলোয়াড়',
+      name: currentPlayerAccount.displayName || t('ক্লাব সদস্য', 'Club Member'),
+      role: t('ক্লাব খেলোয়াড়', 'Club Player'),
       joinedSeason: currentSeason,
       seasonsPlayed: [currentSeason],
       titles: 0,
       runnersUp: 0,
-      favoriteShot: currentPlayerAccount.favoriteShot || 'অলরাউন্ড',
-      bio: currentPlayerAccount.bio || 'Court Legacy-এর নিবন্ধিত সদস্য।',
+      favoriteShot: currentPlayerAccount.favoriteShot || t('অলরাউন্ড', 'All-round'),
+      bio:
+        currentPlayerAccount.bio ||
+        t('Court Legacy-এর নিবন্ধিত সদস্য।', 'Registered member of Court Legacy.'),
       photoUrl: currentPlayerAccount.photoUrl || '',
       badges: [],
     };
     return [selfPlayer, ...players];
-  }, [players, currentPlayerAccount, currentSeason]);
+  }, [players, currentPlayerAccount, currentSeason, t]);
 
   const availableSeasons = useMemo(() => {
     const set = new Set<number>([currentSeason]);
@@ -61,11 +65,14 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
         !q
           ? true
           : p.name.toLowerCase().includes(q) ||
+            tx(p.name).toLowerCase().includes(q) ||
             p.role.toLowerCase().includes(q) ||
-            p.favoriteShot.toLowerCase().includes(q)
+            tx(p.role).toLowerCase().includes(q) ||
+            p.favoriteShot.toLowerCase().includes(q) ||
+            tx(p.favoriteShot).toLowerCase().includes(q)
       )
       .sort((a, b) => b.titles - a.titles || a.joinedSeason - b.joinedSeason);
-  }, [mergedPlayers, selectedSeason, searchQuery]);
+  }, [mergedPlayers, selectedSeason, searchQuery, tx]);
 
   const totalTitles = useMemo(
     () => mergedPlayers.reduce((sum, p) => sum + (p.titles || 0), 0),
@@ -116,7 +123,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
             />
             <div className="min-w-0">
               <div className="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                <span className="truncate">{currentPlayerAccount.displayName}</span>
+                <span className="truncate">{tx(currentPlayerAccount.displayName)}</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               </div>
               <div className="text-[11px] text-purple-300/75 truncate">
@@ -190,7 +197,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-purple-200 transition-colors flex items-center gap-1.5">
-                      <span className="truncate">{player.name}</span>
+                      <span className="truncate">{tx(player.name)}</span>
                       {isRegistered && (
                         <CheckCircle2
                           className="w-3.5 h-3.5 text-emerald-300 shrink-0"
@@ -198,7 +205,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                         />
                       )}
                     </h2>
-                    <div className="text-xs text-purple-300/85 truncate">{player.role}</div>
+                    <div className="text-xs text-purple-300/85 truncate">{tx(player.role)}</div>
                     <div className="text-[11px] text-purple-300/65 mt-0.5">
                       {t(
                         `সিজন ${num(player.joinedSeason)} · ${num(player.seasonsPlayed.length)} সিজন`,
@@ -224,7 +231,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
 
                 <div className="flex items-center justify-between pt-3 border-t border-purple-500/15 text-xs">
                   <span className="text-purple-200/75 truncate max-w-[65%]">
-                    {player.favoriteShot}
+                    {tx(player.favoriteShot)}
                   </span>
                   <div className="flex items-center gap-3 shrink-0 font-mono-tabular font-semibold">
                     <span className="inline-flex items-center gap-1 text-amber-300" title={t('শিরোপা', 'Titles')}>
@@ -264,10 +271,10 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                   textClass="text-2xl"
                 />
                 <div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-white">{activePlayer.name}</h3>
-                  <div className="text-xs sm:text-sm text-purple-300 mt-0.5">{activePlayer.role}</div>
+                  <h3 className="text-xl sm:text-2xl font-bold text-white">{tx(activePlayer.name)}</h3>
+                  <div className="text-xs sm:text-sm text-purple-300 mt-0.5">{tx(activePlayer.role)}</div>
                   <div className="text-xs text-purple-300/70 mt-1">
-                    {t(`যোগদান: সিজন ${num(activePlayer.joinedSeason)}`, `Joined: Season ${activePlayer.joinedSeason}`)} · {activePlayer.favoriteShot}
+                    {t(`যোগদান: সিজন ${num(activePlayer.joinedSeason)}`, `Joined: Season ${activePlayer.joinedSeason}`)} · {tx(activePlayer.favoriteShot)}
                   </div>
                 </div>
               </div>
@@ -281,7 +288,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
               </button>
             </div>
 
-            <p className="text-sm text-purple-100/85 leading-relaxed">{activePlayer.bio}</p>
+            <p className="text-sm text-purple-100/85 leading-relaxed">{tx(activePlayer.bio)}</p>
 
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-xl bg-[#0B0714] border border-purple-500/20 p-3">

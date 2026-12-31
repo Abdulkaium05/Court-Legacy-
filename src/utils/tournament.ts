@@ -11,6 +11,7 @@ import type {
   TournamentState,
 } from '../types';
 import type { ArchivedTournament } from '../types/legacy';
+import { getActiveLang, pickLang } from './lang';
 
 export function uid(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}_${Date.now().toString(36)}`;
@@ -50,17 +51,32 @@ export function validateMatchScore(
   deuceRule: boolean
 ): ScoreValidationResult {
   if (rawA === null || rawB === null || Number.isNaN(rawA) || Number.isNaN(rawB)) {
-    return { valid: false, error: 'দুই দলেরই স্কোর লিখুন।' };
+    return {
+      valid: false,
+      error: pickLang('দুই দলেরই স্কোর লিখুন।', 'Enter scores for both teams.'),
+    };
   }
   if (!Number.isInteger(rawA) || !Number.isInteger(rawB) || rawA < 0 || rawB < 0) {
-    return { valid: false, error: 'স্কোর অবশ্যই ০ বা তার বড় পূর্ণসংখ্যা হতে হবে।' };
+    return {
+      valid: false,
+      error: pickLang(
+        'স্কোর অবশ্যই ০ বা তার বড় পূর্ণসংখ্যা হতে হবে।',
+        'Scores must be whole numbers of 0 or greater.'
+      ),
+    };
   }
   if (rawA === rawB) {
     return {
       valid: false,
       error: deuceRule
-        ? 'ম্যাচ ড্র হতে পারে না — জয়ের জন্য ২ পয়েন্ট এগিয়ে থাকতে হবে।'
-        : 'ম্যাচ ড্র হতে পারে না — এক দলকে ২১ পয়েন্টে জিততে হবে।',
+        ? pickLang(
+            'ম্যাচ ড্র হতে পারে না — জয়ের জন্য ২ পয়েন্ট এগিয়ে থাকতে হবে।',
+            'Match cannot end in a draw — a 2-point lead is required to win.'
+          )
+        : pickLang(
+            'ম্যাচ ড্র হতে পারে না — এক দলকে ২১ পয়েন্টে জিততে হবে।',
+            'Match cannot end in a draw — one team must reach 21 points.'
+          ),
     };
   }
 
@@ -73,7 +89,10 @@ export function validateMatchScore(
     if (high !== 21) {
       return {
         valid: false,
-        error: 'সহজ নিয়মে বিজয়ী দলের স্কোর ঠিক ২১ হতে হবে (ডিউস খেললে উপরের সুইচ চালু করুন)।',
+        error: pickLang(
+          'সহজ নিয়মে বিজয়ী দলের স্কোর ঠিক ২১ হতে হবে (ডিউস খেললে উপরের সুইচ চালু করুন)।',
+          'In simple mode the winning score must be exactly 21 (turn on deuce rule above if playing deuce).'
+        ),
       };
     }
     return { valid: true, winner, margin };
@@ -83,14 +102,20 @@ export function validateMatchScore(
   if (high < 21) {
     return {
       valid: false,
-      error: 'ম্যাচ শেষ হতে যেকোনো এক দলকে অন্তত ২১ পয়েন্ট করতে হবে।',
+      error: pickLang(
+        'ম্যাচ শেষ হতে যেকোনো এক দলকে অন্তত ২১ পয়েন্ট করতে হবে।',
+        'One team must reach at least 21 points to finish the game.'
+      ),
     };
   }
   if (high === 21) {
     if (low === 20) {
       return {
         valid: false,
-        error: '২০–২০ সমতায় জয়ের জন্য ২ পয়েন্ট ব্যবধান দরকার (যেমন ২২–২০)।',
+        error: pickLang(
+          '২০–২০ সমতায় জয়ের জন্য ২ পয়েন্ট ব্যবধান দরকার (যেমন ২২–২০)।',
+          'At 20–20 deuce, a 2-point lead is required (e.g. 22–20).'
+        ),
       };
     }
     return { valid: true, winner, margin };
@@ -98,14 +123,20 @@ export function validateMatchScore(
   if (high > 30) {
     return {
       valid: false,
-      error: 'ব্যাডমিন্টনে সর্বোচ্চ স্কোর ৩০ পয়েন্ট হতে পারে।',
+      error: pickLang(
+        'ব্যাডমিন্টনে সর্বোচ্চ স্কোর ৩০ পয়েন্ট হতে পারে।',
+        'Maximum possible score in badminton is 30 points.'
+      ),
     };
   }
   if (high === 30) {
     if (low !== 28 && low !== 29) {
       return {
         valid: false,
-        error: '৩০ পয়েন্টে জিততে প্রতিপক্ষের স্কোর ২৮ বা ২৯ হতে হবে।',
+        error: pickLang(
+          '৩০ পয়েন্টে জিততে প্রতিপক্ষের স্কোর ২৮ বা ২৯ হতে হবে।',
+          'To win at 30 points, the opponent must have 28 or 29.'
+        ),
       };
     }
     return { valid: true, winner, margin };
@@ -114,7 +145,10 @@ export function validateMatchScore(
   if (high - low !== 2) {
     return {
       valid: false,
-      error: 'ডিউস স্কোরে (২২–২৯) জয়ের ব্যবধান ঠিক ২ পয়েন্ট হতে হবে।',
+      error: pickLang(
+        'ডিউস স্কোরে (২২–২৯) জয়ের ব্যবধান ঠিক ২ পয়েন্ট হতে হবে।',
+        'For deuce scores (22–29), the winning margin must be exactly 2 points.'
+      ),
     };
   }
   return { valid: true, winner, margin };
@@ -169,8 +203,11 @@ export function validateTripleMatchScore(
       totalB: 0,
       needsThird: false,
       earlyWin: false,
-      error: filled[1] || filled[2] ? 'প্রথমে গেম ১-এর স্কোর দিন।' : 'কমপক্ষে গেম ১-এর স্কোর দিন।',
-      setErrors: ['গেম ১-এর স্কোর দিন।', null, null],
+      error:
+        filled[1] || filled[2]
+          ? pickLang('প্রথমে গেম ১-এর স্কোর দিন।', 'Enter Game 1 score first.')
+          : pickLang('কমপক্ষে গেম ১-এর স্কোর দিন।', 'Enter at least Game 1 score.'),
+      setErrors: [pickLang('গেম ১-এর স্কোর দিন।', 'Enter Game 1 score.'), null, null],
     };
   }
 
@@ -185,8 +222,12 @@ export function validateTripleMatchScore(
       totalB: 0,
       needsThird: false,
       earlyWin: false,
-      error: `গেম ১: ${v1.error ?? 'সঠিক স্কোর দিন।'}`,
-      setErrors: [v1.error ?? 'গেম ১-এর স্কোর সঠিক নয়।', null, null],
+      error: `${pickLang('গেম ১', 'Game 1')}: ${v1.error ?? pickLang('সঠিক স্কোর দিন।', 'Enter a valid score.')}`,
+      setErrors: [
+        v1.error ?? pickLang('গেম ১-এর স্কোর সঠিক নয়।', 'Game 1 score is invalid.'),
+        null,
+        null,
+      ],
     };
   }
 
@@ -207,8 +248,8 @@ export function validateTripleMatchScore(
         totalB: g1Sets[0].b,
         needsThird: false,
         earlyWin: false,
-        error: 'গেম ৩-এর আগে গেম ২-এর স্কোর দিন।',
-        setErrors: [null, 'গেম ২-এর স্কোর দিন।', null],
+        error: pickLang('গেম ৩-এর আগে গেম ২-এর স্কোর দিন।', 'Enter Game 2 score before Game 3.'),
+        setErrors: [null, pickLang('গেম ২-এর স্কোর দিন।', 'Enter Game 2 score.'), null],
       };
     }
     return {
@@ -238,8 +279,12 @@ export function validateTripleMatchScore(
       totalB: g1Sets[0].b,
       needsThird: false,
       earlyWin: false,
-      error: `গেম ২: ${v2.error ?? 'সঠিক স্কোর দিন।'}`,
-      setErrors: [null, v2.error ?? 'গেম ২-এর স্কোর সঠিক নয়।', null],
+      error: `${pickLang('গেম ২', 'Game 2')}: ${v2.error ?? pickLang('সঠিক স্কোর দিন।', 'Enter a valid score.')}`,
+      setErrors: [
+        null,
+        v2.error ?? pickLang('গেম ২-এর স্কোর সঠিক নয়।', 'Game 2 score is invalid.'),
+        null,
+      ],
     };
   }
 
@@ -302,8 +347,12 @@ export function validateTripleMatchScore(
       totalB: totalTwoB,
       needsThird: true,
       earlyWin: false,
-      error: `গেম ৩: ${v3.error ?? 'সঠিক স্কোর দিন।'}`,
-      setErrors: [null, null, v3.error ?? 'গেম ৩-এর স্কোর সঠিক নয়।'],
+      error: `${pickLang('গেম ৩', 'Game 3')}: ${v3.error ?? pickLang('সঠিক স্কোর দিন।', 'Enter a valid score.')}`,
+      setErrors: [
+        null,
+        null,
+        v3.error ?? pickLang('গেম ৩-এর স্কোর সঠিক নয়।', 'Game 3 score is invalid.'),
+      ],
     };
   }
 
@@ -361,7 +410,7 @@ export function generateRandomTeams(
       captainName: cap.name,
       playerId: plr.id,
       playerName: plr.name,
-      name: `${cap.name} ও ${plr.name}`,
+      name: `${cap.name} ${pickLang('ও', '&')} ${plr.name}`,
       groupId: assignedGroup,
       seedOrder: idx + 1,
     };
@@ -499,7 +548,9 @@ export function computePlayerLeaderboard(
 
   for (const team of teams) {
     const standing = standingsMap.get(team.id);
-    const groupName = team.groupId ? groupNameById.get(team.groupId) ?? 'গ্রুপহীন' : 'গ্রুপহীন';
+    const groupName = team.groupId
+      ? groupNameById.get(team.groupId) ?? pickLang('গ্রুপহীন', 'Unassigned')
+      : pickLang('গ্রুপহীন', 'Unassigned');
     const played = standing?.played ?? 0;
     const won = standing?.won ?? 0;
     const lost = standing?.lost ?? 0;
@@ -763,9 +814,9 @@ export function buildArchivedTournamentInput(
       ? teamMap.get(state.knockout.final.customTeamBId) ?? sf2Winner
       : sf2Winner;
 
-  let champion = allStandings[0]?.team.name ?? 'অনির্ধারিত';
-  let runnerUp = allStandings[1]?.team.name ?? 'অনির্ধারিত';
-  let finalScore = 'গ্রুপ টেবিল অনুযায়ী';
+  let champion = allStandings[0]?.team.name ?? pickLang('অনির্ধারিত', 'TBD');
+  let runnerUp = allStandings[1]?.team.name ?? pickLang('অনির্ধারিত', 'TBD');
+  let finalScore = pickLang('গ্রুপ টেবিল অনুযায়ী', 'Based on group table');
 
   if (
     state.knockout.final.completed &&
@@ -789,11 +840,12 @@ export function buildArchivedTournamentInput(
   });
 
   const year = new Date().getFullYear();
+  const locale = getActiveLang() === 'en' ? 'en-US' : 'bn-BD';
   return {
-    name: `${state.settings.title} (সিজন ${currentSeason})`,
+    name: `${state.settings.title} (${pickLang(`সিজন ${currentSeason}`, `Season ${currentSeason}`)})`,
     year,
     season: currentSeason,
-    dateRange: new Date().toLocaleDateString('bn-BD', {
+    dateRange: new Date().toLocaleDateString(locale, {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Crown, Download, Medal, Trophy } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
 import type { LegacyPlayer } from '../types/legacy';
@@ -30,6 +31,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [filter, setFilter] = useState<LeaderboardFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('points');
   const [exporting, setExporting] = useState(false);
@@ -187,8 +189,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             const name = 'team' in item ? item.team.captainName : item.name;
             const sub =
               'team' in item
-                ? `${item.team.playerName} · ${item.groupName}`
-                : `${item.role === 'captain' ? t('ক্যাপ্টেন', 'Captain') : t('পার্টনার', 'Partner')} · ${item.partnerName}`;
+                ? `${tx(item.team.playerName)} · ${tx(item.groupName)}`
+                : `${item.role === 'captain' ? t('ক্যাপ্টেন', 'Captain') : t('পার্টনার', 'Partner')} · ${tx(item.partnerName)}`;
 
             return (
               <div
@@ -223,7 +225,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         onSelectPlayer={onSelectPlayer}
                       />
                     ) : (
-                      name
+                      tx(name)
                     )}
                   </div>
                   <div className="text-xs text-purple-300/75 truncate">{sub}</div>
@@ -286,7 +288,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                                 showIdTag={false}
                               />
                             ) : (
-                              row.team.captainName
+                              tx(row.team.captainName)
                             )}
                             <span className="text-xs font-normal text-purple-300/65 inline-flex items-center gap-1">
                               &amp;{' '}
@@ -299,12 +301,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                                   showIdTag={false}
                                 />
                               ) : (
-                                row.team.playerName
+                                tx(row.team.playerName)
                               )}
                             </span>
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-xs text-purple-300/80">{row.groupName}</td>
+                        <td className="py-3 px-3 text-xs text-purple-300/80">{tx(row.groupName)}</td>
                         <td className="py-3 px-2 text-right font-mono-tabular text-sm text-purple-100">
                           {row.played}
                         </td>
@@ -345,14 +347,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                                 onSelectPlayer={onSelectPlayer}
                               />
                             ) : (
-                              row.name
+                              tx(row.name)
                             )}
                           </span>
                           <span className="text-xs text-purple-300/65 ml-1.5">
-                            · {row.partnerName}
+                            · {tx(row.partnerName)}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-xs text-purple-300/80">{row.groupName}</td>
+                        <td className="py-3 px-3 text-xs text-purple-300/80">{tx(row.groupName)}</td>
                         <td className="py-3 px-2 text-right font-mono-tabular text-sm text-purple-100">
                           {row.played}
                         </td>

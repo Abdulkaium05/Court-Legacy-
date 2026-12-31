@@ -7,6 +7,7 @@ export interface LegacyClubInfo {
   introText: string;
   courtLocation: string;
   tagline: string;
+  heroImageUrl?: string; // Optional custom club hero photo URL
   adminPassword?: string; // Deprecated local mock field, kept optional for legacy migration
 }
 

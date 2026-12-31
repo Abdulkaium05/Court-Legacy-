@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { LegacyPlayer } from '../types/legacy';
 import type { Match, Team, TournamentState } from '../types';
@@ -115,7 +116,7 @@ function playCoinAudio(kind: 'launch' | 'land', ctxRef: React.MutableRefObject<A
   }
 }
 
-function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
+function extractScheduledMatches(state: TournamentState, isEn: boolean): ScheduledTossMatch[] {
   const list: ScheduledTossMatch[] = [];
   const teamMap = new Map(state.teams.map((t) => [t.id, t]));
   const groupMap = new Map(state.groups.map((g) => [g.id, g]));
@@ -131,7 +132,7 @@ function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
     const grp = groupMap.get(m.groupId);
     list.push({
       id: `group:${m.id}`,
-      stageLabel: grp?.name ?? 'গ্রুপ ম্যাচ',
+      stageLabel: grp?.name ?? (isEn ? 'Group Match' : 'গ্রুপ ম্যাচ'),
       title: `Match ${m.matchNumber}`,
       subtitle: grp?.name ?? 'Group Stage',
       dateLabel: m.dateLabel,
@@ -185,9 +186,9 @@ function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
   if (!state.knockout.sf1.completed && sf1Res.a && sf1Res.b) {
     list.push({
       id: 'ko:sf1',
-      stageLabel: 'সেমিফাইনাল – ১',
-      title: 'সেমিফাইনাল ১',
-      subtitle: 'নকআউট পর্ব',
+      stageLabel: isEn ? 'Semifinal 1' : 'সেমিফাইনাল – ১',
+      title: isEn ? 'Semifinal 1' : 'সেমিফাইনাল ১',
+      subtitle: isEn ? 'Knockout Stage' : 'নকআউট পর্ব',
       dateLabel: state.knockout.sf1.dateLabel || 'Semi-Final 1',
       timeLabel: state.knockout.sf1.timeLabel,
       teamA: sf1Res.a,
@@ -198,9 +199,9 @@ function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
   if (!state.knockout.sf2.completed && sf2Res.a && sf2Res.b) {
     list.push({
       id: 'ko:sf2',
-      stageLabel: 'সেমিফাইনাল – ২',
-      title: 'সেমিফাইনাল ২',
-      subtitle: 'নকআউট পর্ব',
+      stageLabel: isEn ? 'Semifinal 2' : 'সেমিফাইনাল – ২',
+      title: isEn ? 'Semifinal 2' : 'সেমিফাইনাল ২',
+      subtitle: isEn ? 'Knockout Stage' : 'নকআউট পর্ব',
       dateLabel: state.knockout.sf2.dateLabel || 'Semi-Final 2',
       timeLabel: state.knockout.sf2.timeLabel,
       teamA: sf2Res.a,
@@ -227,9 +228,9 @@ function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
   if (!state.knockout.final.completed && finalA && finalB) {
     list.push({
       id: 'ko:final',
-      stageLabel: 'গ্র্যান্ড ফাইনাল',
-      title: 'গ্র্যান্ড ফাইনাল',
-      subtitle: 'চ্যাম্পিয়নশিপ ম্যাচ',
+      stageLabel: isEn ? 'Grand Final' : 'গ্র্যান্ড ফাইনাল',
+      title: isEn ? 'Grand Final' : 'গ্র্যান্ড ফাইনাল',
+      subtitle: isEn ? 'Championship Match' : 'চ্যাম্পিয়নশিপ ম্যাচ',
       dateLabel: state.knockout.final.dateLabel || 'Grand Final',
       timeLabel: state.knockout.final.timeLabel,
       teamA: finalA,
@@ -241,7 +242,7 @@ function extractScheduledMatches(state: TournamentState): ScheduledTossMatch[] {
 }
 
 /** Precision Gold Badminton Racket Medallion SVG (Front Face) */
-const RacketFaceArtwork: React.FC = () => (
+const RacketFaceArtwork: React.FC<{ bottomLabel: string }> = ({ bottomLabel }) => (
   <svg viewBox="0 0 240 240" className="w-full h-full select-none" aria-hidden="true">
     <defs>
       <radialGradient id="coinGoldRim" cx="35%" cy="28%" r="75%">
@@ -301,7 +302,7 @@ const RacketFaceArtwork: React.FC = () => (
     </text>
     <text fill="#FCD34D" fontSize="11" fontWeight="700" letterSpacing="2" opacity="0.9">
       <textPath href="#racketBotArc" startOffset="50%" textAnchor="middle">
-        ব্যাডমিন্টন ব্যাট
+        {bottomLabel}
       </textPath>
     </text>
 
@@ -368,7 +369,7 @@ const RacketFaceArtwork: React.FC = () => (
 );
 
 /** Precision Platinum-Silver Shuttlecock Medallion SVG (Back Face) */
-const ShuttleFaceArtwork: React.FC = () => (
+const ShuttleFaceArtwork: React.FC<{ bottomLabel: string }> = ({ bottomLabel }) => (
   <svg viewBox="0 0 240 240" className="w-full h-full select-none" aria-hidden="true">
     <defs>
       <radialGradient id="coinSilverRim" cx="35%" cy="28%" r="75%">
@@ -433,7 +434,7 @@ const ShuttleFaceArtwork: React.FC = () => (
     </text>
     <text fill="#CBD5E1" fontSize="11.5" fontWeight="700" letterSpacing="2" opacity="0.92">
       <textPath href="#shuttleBotArc" startOffset="50%" textAnchor="middle">
-        কর্ক
+        {bottomLabel}
       </textPath>
     </text>
 
@@ -486,10 +487,12 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
   onBack,
   backLabel,
 }) => {
-  const { t, num } = useLanguage();
+  const { lang, t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
+  const isEn = lang === 'en';
 
-  const liveScheduled = useMemo(() => extractScheduledMatches(liveState), [liveState]);
-  const hostScheduled = useMemo(() => extractScheduledMatches(hostState), [hostState]);
+  const liveScheduled = useMemo(() => extractScheduledMatches(liveState, isEn), [liveState, isEn]);
+  const hostScheduled = useMemo(() => extractScheduledMatches(hostState, isEn), [hostState, isEn]);
 
   const [source, setSource] = useState<'live' | 'host'>(() => {
     if (initialSource === 'host' && hostScheduled.length > 0) return 'host';
@@ -589,8 +592,8 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
   // Derive active Racket vs Shuttlecock teams
   const activeAssignment = useMemo(() => {
     if (tossMode === 'scheduled' && selectedMatch) {
-      const nameA = `${selectedMatch.teamA.captainName} ও ${selectedMatch.teamA.playerName}`;
-      const nameB = `${selectedMatch.teamB.captainName} ও ${selectedMatch.teamB.playerName}`;
+      const nameA = `${selectedMatch.teamA.captainName} ${t('ও', '&')} ${selectedMatch.teamA.playerName}`;
+      const nameB = `${selectedMatch.teamB.captainName} ${t('ও', '&')} ${selectedMatch.teamB.playerName}`;
       return {
         ready: true,
         matchTitle: `${selectedMatch.title} · ${selectedMatch.stageLabel}`,
@@ -999,22 +1002,22 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-bold text-amber-300">
-                                {m.title} · {m.stageLabel}
+                                {tx(m.title)} · {tx(m.stageLabel)}
                               </span>
                               {m.timeLabel && (
                                 <span className="inline-flex items-center gap-1 text-[11px] text-purple-300/75">
                                   <Clock className="w-3 h-3" />
-                                  {m.timeLabel}
+                                  {tx(m.timeLabel)}
                                 </span>
                               )}
                             </div>
                             <div className="text-sm font-semibold text-white mt-1 truncate">
-                              {m.teamA.captainName} ({m.teamA.playerName}){' '}
+                              {tx(m.teamA.captainName)} ({tx(m.teamA.playerName)}){' '}
                               <span className="text-purple-400 font-normal">vs</span>{' '}
-                              {m.teamB.captainName} ({m.teamB.playerName})
+                              {tx(m.teamB.captainName)} ({tx(m.teamB.playerName)})
                             </div>
                             <div className="text-[11px] text-purple-300/65 mt-0.5 truncate">
-                              {m.dateLabel}
+                              {tx(m.dateLabel)}
                             </div>
                           </button>
                         );
@@ -1046,7 +1049,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                             {t('ব্যাডমিন্টন ব্যাট (Racket)', 'Badminton Racket')}
                           </div>
                           <div className="text-sm font-bold text-white truncate">
-                            {activeAssignment.racketTeam}
+                            {tx(activeAssignment.racketTeam)}
                           </div>
                           <div className="grid grid-cols-2 gap-1 pt-1">
                             <button
@@ -1059,7 +1062,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                                   : 'bg-[#140D24] text-purple-200/80 hover:text-white'
                               }`}
                             >
-                              {selectedMatch.teamA.captainName}
+                              {tx(selectedMatch.teamA.captainName)}
                             </button>
                             <button
                               type="button"
@@ -1071,7 +1074,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                                   : 'bg-[#140D24] text-purple-200/80 hover:text-white'
                               }`}
                             >
-                              {selectedMatch.teamB.captainName}
+                              {tx(selectedMatch.teamB.captainName)}
                             </button>
                           </div>
                         </div>
@@ -1081,7 +1084,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                             {t('কর্ক (Shuttlecock)', 'Shuttlecock')}
                           </div>
                           <div className="text-sm font-bold text-white truncate">
-                            {activeAssignment.shuttleTeam}
+                            {tx(activeAssignment.shuttleTeam)}
                           </div>
                           <div className="grid grid-cols-2 gap-1 pt-1">
                             <button
@@ -1094,7 +1097,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                                   : 'bg-[#140D24] text-purple-200/80 hover:text-white'
                               }`}
                             >
-                              {selectedMatch.teamA.captainName}
+                              {tx(selectedMatch.teamA.captainName)}
                             </button>
                             <button
                               type="button"
@@ -1106,7 +1109,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                                   : 'bg-[#140D24] text-purple-200/80 hover:text-white'
                               }`}
                             >
-                              {selectedMatch.teamB.captainName}
+                              {tx(selectedMatch.teamB.captainName)}
                             </button>
                           </div>
                         </div>
@@ -1228,10 +1231,10 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="font-semibold text-emerald-300 truncate">
-                        {item.winnerName}
+                        {tx(item.winnerName)}
                       </div>
                       <div className="text-[11px] text-purple-300/70 truncate">
-                        {item.matchTitle} ·{' '}
+                        {tx(item.matchTitle)} ·{' '}
                         {item.resultSide === 'racket'
                           ? t('ব্যাট (Racket)', 'Racket')
                           : t('কর্ক (Shuttle)', 'Shuttlecock')}
@@ -1278,7 +1281,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                   {t('ব্যাডমিন্টন ব্যাট', 'Racket')}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-white truncate mt-0.5">
-                  {activeAssignment.racketTeam}
+                  {tx(activeAssignment.racketTeam)}
                 </div>
               </div>
 
@@ -1295,7 +1298,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                   {t('কর্ক', 'Shuttlecock')}
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-white truncate mt-0.5">
-                  {activeAssignment.shuttleTeam}
+                  {tx(activeAssignment.shuttleTeam)}
                 </div>
               </div>
             </div>
@@ -1373,7 +1376,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                         WebkitBackfaceVisibility: 'hidden',
                       }}
                     >
-                      <RacketFaceArtwork />
+                      <RacketFaceArtwork bottomLabel={t('ব্যাডমিন্টন ব্যাট', 'GOLD MEDALLION')} />
                       <div
                         ref={coinGlintRef}
                         className="pointer-events-none absolute inset-[-35%] w-[45%] bg-gradient-to-r from-transparent via-white/35 to-transparent"
@@ -1390,7 +1393,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                         WebkitBackfaceVisibility: 'hidden',
                       }}
                     >
-                      <ShuttleFaceArtwork />
+                      <ShuttleFaceArtwork bottomLabel={t('কর্ক', 'SILVER MEDALLION')} />
                       <div
                         className="pointer-events-none absolute inset-[-35%] w-[45%] bg-gradient-to-r from-transparent via-white/30 to-transparent"
                         style={{ transform: 'translateX(20%) rotate(22deg)', opacity: 0.2 }}
@@ -1469,7 +1472,7 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                         </div>
                         <div className="text-lg sm:text-xl font-extrabold text-white truncate">
                           {t('টস বিজয়ী:', 'Toss Winner:')}{' '}
-                          <span className="text-emerald-300">{lastResult.winnerName}</span>
+                          <span className="text-emerald-300">{tx(lastResult.winnerName)}</span>
                         </div>
                       </div>
                     </div>
@@ -1482,11 +1485,11 @@ export const CoinTossView: React.FC<CoinTossViewProps> = ({
                         ? lastResult.decision === 'serve'
                           ? t(
                               `${lastResult.winnerName} প্রথমে সার্ভ করার সিদ্ধান্ত নিয়েছে।`,
-                              `${lastResult.winnerName} chose to Serve first.`
+                              `${tx(lastResult.winnerName)} chose to Serve first.`
                             )
                           : t(
                               `${lastResult.winnerName} পছন্দের কোর্ট সাইড বেছে নিয়েছে।`,
-                              `${lastResult.winnerName} chose Court Side.`
+                              `${tx(lastResult.winnerName)} chose Court Side.`
                             )
                         : t(
                             'টস বিজয়ী সার্ভ অথবা কোর্ট সাইড বেছে নিতে পারবে:',

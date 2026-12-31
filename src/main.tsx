@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { AutoTranslateProvider } from './context/AutoTranslateContext.tsx';
 import { LanguageProvider } from './context/LanguageContext.tsx';
 import './index.css';
 
@@ -34,7 +35,9 @@ if ('serviceWorker' in navigator) {
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <LanguageProvider>
-      <App />
+      <AutoTranslateProvider>
+        <App />
+      </AutoTranslateProvider>
     </LanguageProvider>
   </ErrorBoundary>
 );

@@ -222,7 +222,10 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
                               [tm.id]: { ...(prev[tm.id] ?? { cap: '', plr: '' }), cap: e.target.value },
                             }))
                           }
-                          aria-label={`${tm.captainName} সাইন-ইন আইডি`}
+                          aria-label={t(
+                            `${tm.captainName} সাইন-ইন আইডি`,
+                            `${tm.captainName} signed-in ID`
+                          )}
                           className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-2.5 py-2 text-xs sm:text-sm text-white"
                         >
                           <option value="">
@@ -257,7 +260,10 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
                               [tm.id]: { ...(prev[tm.id] ?? { cap: '', plr: '' }), plr: e.target.value },
                             }))
                           }
-                          aria-label={`${tm.playerName} সাইন-ইন আইডি`}
+                          aria-label={t(
+                            `${tm.playerName} সাইন-ইন আইডি`,
+                            `${tm.playerName} signed-in ID`
+                          )}
                           className="w-full rounded-xl bg-[#0B0714] border border-purple-500/35 px-2.5 py-2 text-xs sm:text-sm text-white"
                         >
                           <option value="">

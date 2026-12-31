@@ -10,6 +10,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { ADMIN_EMAIL, isValidImageUrl } from '../firebase';
 import {
   isSyntheticPhoneEmail,
@@ -29,6 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onOpenAdminStudio,
 }) => {
+  const { t } = useLanguage();
   const {
     user,
     isAdmin,
@@ -78,11 +80,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setFeedback(null);
     if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
-      setFeedback({ ok: false, text: 'ছবির লিংকটি অবশ্যই https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      setFeedback({
+        ok: false,
+        text: t('ছবির লিংকটি অবশ্যই https:// বা http:// দিয়ে শুরু হতে হবে।', 'Image URL must start with https:// or http://.'),
+      });
       return;
     }
     if (phone.trim() && !isValidPhoneInput(phone)) {
-      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      setFeedback({
+        ok: false,
+        text: t('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।', 'Enter a valid mobile number (e.g. 017XXXXXXXX).'),
+      });
       return;
     }
     setSubmitting(true);
@@ -97,10 +105,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (res.ok) {
       setFeedback({
         ok: true,
-        text: 'আপনার আবেদন জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি প্লেয়ার হিসেবে সাইন-ইন থাকতে পারবেন।',
+        text: t(
+          'আপনার আবেদন জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি প্লেয়ার হিসেবে সাইন-ইন থাকতে পারবেন।',
+          'Application submitted! Once approved by the admin, you can sign in as an active player.'
+        ),
       });
     } else {
-      setFeedback({ ok: false, text: res.error || 'সমস্যা হয়েছে।' });
+      setFeedback({ ok: false, text: res.error || t('সমস্যা হয়েছে।', 'Something went wrong.') });
     }
   };
 
@@ -108,11 +119,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setFeedback(null);
     if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
-      setFeedback({ ok: false, text: 'ছবির লিংকটি অবশ্যই https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      setFeedback({
+        ok: false,
+        text: t('ছবির লিংকটি অবশ্যই https:// বা http:// দিয়ে শুরু হতে হবে।', 'Image URL must start with https:// or http://.'),
+      });
       return;
     }
     if (phone.trim() && !isValidPhoneInput(phone)) {
-      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      setFeedback({
+        ok: false,
+        text: t('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।', 'Enter a valid mobile number (e.g. 017XXXXXXXX).'),
+      });
       return;
     }
     setSubmitting(true);
@@ -125,9 +142,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     });
     setSubmitting(false);
     if (res.ok) {
-      setFeedback({ ok: true, text: 'আপনার প্রোফাইল আপডেট হয়েছে।' });
+      setFeedback({ ok: true, text: t('আপনার প্রোফাইল আপডেট হয়েছে।', 'Your profile has been updated.') });
     } else {
-      setFeedback({ ok: false, text: res.error || 'আপডেট করা যায়নি।' });
+      setFeedback({ ok: false, text: res.error || t('আপডেট করা যায়নি।', 'Could not update profile.') });
     }
   };
 
@@ -137,7 +154,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="অ্যাকাউন্ট লগইন"
+      aria-label={t('অ্যাকাউন্ট লগইন', 'Account Login')}
     >
       <div
         className="court-panel w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl p-6 space-y-5 animate-modal-spring"
@@ -147,19 +164,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div>
             <h2 className="text-xl font-bold text-white">
               {!user
-                ? 'সাইন-ইন ও সাইন-আপ'
+                ? t('সাইন-ইন ও সাইন-আপ', 'Sign In & Sign Up')
                 : isAdmin
-                ? 'অ্যাডমিন অ্যাকাউন্ট'
-                : 'খেলোয়াড় অ্যাকাউন্ট'}
+                ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account')
+                : t('খেলোয়াড় অ্যাকাউন্ট', 'Player Account')}
             </h2>
             <p className="text-xs text-purple-300/75 mt-0.5">
-              মোবাইল ও পাসওয়ার্ড অথবা Google দিয়ে প্লেয়ার ও অ্যাডমিন অ্যাকাউন্ট।
+              {t(
+                'মোবাইল ও পাসওয়ার্ড অথবা Google দিয়ে প্লেয়ার ও অ্যাডমিন অ্যাকাউন্ট।',
+                'Sign in with Mobile & Password or Google for player and admin access.'
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="বন্ধ করুন"
+            aria-label={t('বন্ধ করুন', 'Close')}
             className="p-2 rounded-xl text-purple-200/75 hover:text-white hover:bg-purple-500/15 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -190,25 +210,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full inline-flex items-center justify-center gap-3 rounded-2xl bg-purple-600 hover:bg-purple-500 px-5 py-3.5 text-sm font-semibold text-white cursor-pointer transition-colors"
             >
               <UserCheck className="w-5 h-5" />
-              Google দিয়ে সাইন-ইন / সাইন-আপ করুন
+              {t('Google দিয়ে সাইন-ইন / সাইন-আপ করুন', 'Continue with Google')}
             </button>
 
             <div className="rounded-2xl border border-purple-500/20 bg-[#0B0714] p-4 space-y-2 text-xs text-purple-200/80 leading-relaxed">
               <div className="font-semibold text-purple-100 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-purple-300" />
-                কীভাবে কাজ করে?
+                {t('কীভাবে কাজ করে?', 'How it works')}
               </div>
               <p>
-                • <strong className="text-white">নতুন খেলোয়াড়:</strong> Google দিয়ে সাইন-আপ করলে
-                আপনার আবেদন <span className="text-amber-300">অ্যাডমিন অনুমোদনের</span> জন্য অপেক্ষায়
-                থাকবে। অ্যাপ্রুভ হলে আপনি খেলোয়াড় হিসেবে প্রবেশ করতে পারবেন।
+                • <strong className="text-white">{t('নতুন খেলোয়াড়:', 'New Players:')}</strong>{' '}
+                {t(
+                  'Google দিয়ে সাইন-আপ করলে আপনার আবেদন অ্যাডমিন অনুমোদনের জন্য অপেক্ষায় থাকবে। অ্যাপ্রুভ হলে আপনি খেলোয়াড় হিসেবে প্রবেশ করতে পারবেন।',
+                  'After signing up, your application awaits admin approval before you can enter as a registered player.'
+                )}
               </p>
               <p>
-                • <strong className="text-white">অ্যাডমিন:</strong> নির্ধারিত অ্যাডমিন ইমেইল দিয়ে
-                সাইন-ইন করলেই পোস্ট, খেলোয়াড় ও লাইভ টুর্নামেন্ট এডিট করার পূর্ণ অ্যাক্সেস পাবেন।
+                • <strong className="text-white">{t('অ্যাডমিন:', 'Admin:')}</strong>{' '}
+                {t(
+                  'নির্ধারিত অ্যাডমিন ইমেইল দিয়ে সাইন-ইন করলেই পোস্ট, খেলোয়াড় ও লাইভ টুর্নামেন্ট এডিট করার পূর্ণ অ্যাক্সেস পাবেন।',
+                  'Sign in with the designated admin email for full control over posts, players, and live tournaments.'
+                )}
               </p>
               <p className="text-purple-300/70">
-                • সাধারণ দর্শকরা লগইন ছাড়াই সব পোস্ট ও লাইভ টুর্নামেন্ট দেখতে পারবেন।
+                • {t(
+                  'সাধারণ দর্শকরা লগইন ছাড়াই সব পোস্ট ও লাইভ টুর্নামেন্ট দেখতে পারবেন।',
+                  'Public viewers can browse all stories and live tournaments without signing in.'
+                )}
               </p>
             </div>
           </div>
@@ -235,7 +263,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                   <div className="font-mono-tabular text-xs text-cyan-300/90 truncate">{ADMIN_EMAIL}</div>
                   <div className="text-[11px] text-emerald-200/75 mt-0.5">
-                    পূর্ণ এডিট ও প্লেয়ার অ্যাপ্রুভাল ক্ষমতা সক্রিয়
+                    {t('পূর্ণ এডিট ও প্লেয়ার অ্যাপ্রুভাল ক্ষমতা সক্রিয়', 'Full edit & player approval access active')}
                   </div>
                 </div>
               </div>
@@ -252,7 +280,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 border border-emerald-300/40 px-4 py-2.5 text-sm font-bold text-white cursor-pointer"
                 >
                   <Terminal className="w-4 h-4" />
-                  কমান্ড স্টুডিও খুলুন
+                  {t('কমান্ড স্টুডিও খুলুন', 'Open Command Studio')}
                 </button>
               )}
               <button
@@ -261,7 +289,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-[#06120E] hover:bg-emerald-950 px-4 py-2.5 text-sm text-emerald-100 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                লগআউট
+                {t('লগআউট', 'Sign Out')}
               </button>
             </div>
           </div>
@@ -270,7 +298,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* 3) Signed in as Player — Loading */}
         {user && !isAdmin && playerLoading && (
           <div className="py-8 text-center text-sm text-purple-200/80">
-            অ্যাকাউন্টের অবস্থা যাচাই করা হচ্ছে...
+            {t('অ্যাকাউন্টের অবস্থা যাচাই করা হচ্ছে...', 'Checking account status...')}
           </div>
         )}
 
@@ -280,7 +308,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="rounded-xl border border-purple-500/25 bg-[#0B0714] px-3.5 py-2.5 flex items-center gap-3 text-xs text-purple-200/85">
               <UserPlus className="w-4 h-4 text-purple-300 shrink-0" />
               <span className="truncate">
-                নতুন প্লেয়ার নিবন্ধন
+                {t('নতুন প্লেয়ার নিবন্ধন', 'New Player Registration')}
                 {user.email && !isSyntheticPhoneEmail(user.email) ? `: ${user.email}` : ''}
               </span>
             </div>
@@ -289,7 +317,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <AvatarImage src={photoUrl || user.photoURL} alt={displayName || 'P'} sizeClass="w-14 h-14" />
               <div className="flex-1">
                 <label className="block text-xs font-medium text-purple-200 mb-1">
-                  প্রোফাইল ছবির লিংক (Image URL)
+                  {t('প্রোফাইল ছবির লিংক (Image URL)', 'Profile Photo URL')}
                 </label>
                 <input
                   type="url"
@@ -302,19 +330,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">আপনার নাম *</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('আপনার নাম *', 'Full Name *')}
+              </label>
               <input
                 type="text"
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="যেমন: রাফি আহমেদ"
+                placeholder={t('যেমন: রাফি আহমেদ', 'e.g. Rafi Ahmed')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">মোবাইল নম্বর</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('মোবাইল নম্বর', 'Mobile Number')}
+              </label>
               <input
                 type="tel"
                 value={phone}
@@ -325,23 +357,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">পছন্দের শট</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('পছন্দের শট', 'Favorite Shot')}
+              </label>
               <input
                 type="text"
                 value={favoriteShot}
                 onChange={(e) => setFavoriteShot(e.target.value)}
-                placeholder="যেমন: জাম্প স্ম্যাশ / নেট ড্রপ"
+                placeholder={t('যেমন: জাম্প স্ম্যাশ / নেট ড্রপ', 'e.g. Jump Smash / Net Drop')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">সংক্ষিপ্ত পরিচয়</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('সংক্ষিপ্ত পরিচয়', 'Short Bio')}
+              </label>
               <textarea
                 rows={2}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="আপনার খেলার ধরন লিখুন..."
+                placeholder={t('আপনার খেলার ধরন লিখুন...', 'Describe your play style...')}
                 className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-400"
               />
             </div>
@@ -352,14 +388,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 disabled={submitting}
                 className="flex-1 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
               >
-                {submitting ? 'জমা হচ্ছে...' : 'অ্যাপ্রুভালের জন্য জমা দিন'}
+                {submitting ? t('জমা হচ্ছে...', 'Submitting...') : t('অ্যাপ্রুভালের জন্য জমা দিন', 'Submit for Approval')}
               </button>
               <button
                 type="button"
                 onClick={() => void signOutUser()}
                 className="rounded-xl border border-purple-500/35 bg-[#140D24] px-3.5 py-2.5 text-xs text-purple-200 cursor-pointer"
               >
-                বাতিল
+                {t('বাতিল', 'Cancel')}
               </button>
             </div>
           </form>
@@ -370,11 +406,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="space-y-4">
             <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-5 text-center space-y-2.5">
               <Clock className="w-9 h-9 text-amber-300 mx-auto" />
-              <h3 className="text-base font-bold text-white">অ্যাডমিন অনুমোদনের অপেক্ষায়</h3>
+              <h3 className="text-base font-bold text-white">
+                {t('অ্যাডমিন অনুমোদনের অপেক্ষায়', 'Awaiting Admin Approval')}
+              </h3>
               <p className="text-xs text-amber-100/90 leading-relaxed">
-                ধন্যবাদ, <strong>{playerAccount.displayName}</strong>! আপনার প্লেয়ার অ্যাকাউন্টটি
-                অ্যাডমিন অ্যাপ্রুভ করলেই আপনি সক্রিয় খেলোয়াড় হিসেবে লগইন করতে পারবেন।
-                তবে এখনই আপনি সব পোস্ট ও লাইভ টুর্নামেন্ট দেখতে পারবেন।
+                {t(
+                  `ধন্যবাদ, ${playerAccount.displayName}! আপনার প্লেয়ার অ্যাকাউন্টটি অ্যাডমিন অ্যাপ্রুভ করলেই আপনি সক্রিয় খেলোয়াড় হিসেবে লগইন করতে পারবেন। তবে এখনই আপনি সব পোস্ট ও লাইভ টুর্নামেন্ট দেখতে পারবেন।`,
+                  `Thank you, ${playerAccount.displayName}! Once the admin approves your account you can sign in as an active player. In the meantime you can browse all stories and live tournaments.`
+                )}
               </p>
             </div>
             <button
@@ -383,7 +422,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm text-purple-100 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              লগআউট করুন
+              {t('লগআউট করুন', 'Sign Out')}
             </button>
           </div>
         )}
@@ -393,10 +432,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="space-y-4">
             <div className="rounded-2xl border border-rose-400/40 bg-rose-500/10 p-5 text-center space-y-2.5">
               <XCircle className="w-9 h-9 text-rose-300 mx-auto" />
-              <h3 className="text-base font-bold text-white">আবেদন অনুমোদিত হয়নি</h3>
+              <h3 className="text-base font-bold text-white">
+                {t('আবেদন অনুমোদিত হয়নি', 'Application Not Approved')}
+              </h3>
               <p className="text-xs text-rose-100/90 leading-relaxed">
-                আপনার প্লেয়ার সাইন-আপ আবেদনটি অ্যাডমিন অনুমোদন করেননি। প্রয়োজনে ক্লাব অ্যাডমিনের
-                সাথে যোগাযোগ করুন।
+                {t(
+                  'আপনার প্লেয়ার সাইন-আপ আবেদনটি অ্যাডমিন অনুমোদন করেননি। প্রয়োজনে ক্লাব অ্যাডমিনের সাথে যোগাযোগ করুন।',
+                  'Your player signup request was not approved. Please contact the club admin if needed.'
+                )}
               </p>
             </div>
             <button
@@ -405,7 +448,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/35 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm text-purple-100 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              লগআউট করুন
+              {t('লগআউট করুন', 'Sign Out')}
             </button>
           </div>
         )}
@@ -421,13 +464,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span className="truncate">{playerAccount.displayName}</span>
                 </div>
                 <div className="text-[11px] text-emerald-200/90">
-                  অনুমোদিত খেলোয়াড় · লাইভ ভিউ সক্রিয় (রিড-অনলি)
+                  {t('অনুমোদিত খেলোয়াড় · লাইভ ভিউ সক্রিয় (রিড-অনলি)', 'Approved Player · Live View Active (Read-only)')}
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">নাম</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('নাম', 'Name')}
+              </label>
               <input
                 type="text"
                 required
@@ -438,7 +483,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">মোবাইল নম্বর</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('মোবাইল নম্বর', 'Mobile Number')}
+              </label>
               <input
                 type="tel"
                 value={phone}
@@ -450,7 +497,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-purple-200 mb-1">
-                প্রোফাইল ছবির লিংক (Image URL)
+                {t('প্রোফাইল ছবির লিংক (Image URL)', 'Profile Photo URL')}
               </label>
               <input
                 type="url"
@@ -462,7 +509,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">পছন্দের শট</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('পছন্দের শট', 'Favorite Shot')}
+              </label>
               <input
                 type="text"
                 value={favoriteShot}
@@ -472,7 +521,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-purple-200 mb-1">সংক্ষিপ্ত পরিচয়</label>
+              <label className="block text-xs font-medium text-purple-200 mb-1">
+                {t('সংক্ষিপ্ত পরিচয়', 'Short Bio')}
+              </label>
               <textarea
                 rows={2}
                 value={bio}
@@ -487,7 +538,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 disabled={submitting}
                 className="flex-1 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
               >
-                {submitting ? 'সেভ হচ্ছে...' : 'প্রোফাইল আপডেট'}
+                {submitting ? t('সেভ হচ্ছে...', 'Saving...') : t('প্রোফাইল আপডেট', 'Update Profile')}
               </button>
               <button
                 type="button"
@@ -495,7 +546,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/35 bg-[#140D24] px-4 py-2.5 text-xs text-purple-100 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                লগআউট
+                {t('লগআউট', 'Sign Out')}
               </button>
             </div>
           </form>

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { Group, Team } from '../types';
 import type { AppTheme } from '../types/theme';
-import { toBanglaNum } from '../utils/tournament';
 import { ShuttlecockArt } from './BadmintonArt';
 
 interface SpinWheelModalProps {
@@ -105,6 +105,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
   onRespin,
   onNavigateToGroups,
 }) => {
+  const { t, num } = useLanguage();
   const [phase, setPhase] = useState<'spinning' | 'reveal'>('spinning');
   const [rotation, setRotation] = useState(0);
   const [tickerIndex, setTickerIndex] = useState(0);
@@ -215,7 +216,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 backdrop-blur-md p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
-      aria-label="স্পিন ড্র ও দল প্রকাশ"
+      aria-label={t('স্পিন ড্র ও দল প্রকাশ', 'Spin Draw & Team Reveal')}
       onClick={() => phase === 'reveal' && onClose()}
     >
       {/* Confetti burst during reveal */}
@@ -254,7 +255,10 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
               Spinning Draw
             </h3>
             <p className="text-sm text-purple-200/80">
-              {toBanglaNum(teams.length)}টি দল র‍্যান্ডমভাবে তৈরি হচ্ছে...
+              {t(
+                `${num(teams.length)}টি দল র‍্যান্ডমভাবে তৈরি হচ্ছে...`,
+                `Randomly generating ${teams.length} teams...`
+              )}
             </p>
           </div>
 
@@ -355,7 +359,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
             }}
             className="text-xs text-purple-300/80 hover:text-white underline underline-offset-4 cursor-pointer"
           >
-            এখনই সব দল দেখুন
+            {t('এখনই সব দল দেখুন', 'Reveal All Teams Now')}
           </button>
         </div>
       ) : (
@@ -375,17 +379,23 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                 </div>
                 <div>
                   <h3 className="text-xl sm:text-2xl font-bold text-white">
-                    ড্র সম্পন্ন! তৈরি হয়েছে {toBanglaNum(teams.length)}টি দল
+                    {t(
+                      `ড্র সম্পন্ন! তৈরি হয়েছে ${num(teams.length)}টি দল`,
+                      `Draw Complete! ${teams.length} Teams Created`
+                    )}
                   </h3>
                   <p className="text-xs sm:text-sm text-purple-200/75 mt-0.5">
-                    সকল ক্যাপ্টেন ও পার্টনারের চূড়ান্ত তালিকা নিচে দেখুন।
+                    {t(
+                      'সকল ক্যাপ্টেন ও পার্টনারের চূড়ান্ত তালিকা নিচে দেখুন।',
+                      'View the final list of captains and partners below.'
+                    )}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="বন্ধ করুন"
+                aria-label={t('বন্ধ করুন', 'Close')}
                 className="p-2 rounded-xl text-purple-200/70 hover:text-white hover:bg-purple-500/20 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -401,7 +411,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                   style={{ animationDelay: `${idx * 110}ms` }}
                 >
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-purple-600 to-purple-900 text-white font-mono-tabular text-sm font-bold flex items-center justify-center shrink-0">
-                    {toBanglaNum(idx + 1)}
+                    {num(idx + 1)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -413,7 +423,8 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                       </span>
                     </div>
                     <div className="text-xs text-purple-200/80 mt-0.5 truncate">
-                      পার্টনার: <strong className="text-purple-100 font-semibold">{team.playerName}</strong>
+                      {t('পার্টনার:', 'Partner:')}{' '}
+                      <strong className="text-purple-100 font-semibold">{team.playerName}</strong>
                     </div>
                   </div>
                   <Trophy className="w-4 h-4 text-amber-300/70 shrink-0" />
@@ -429,7 +440,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-purple-500/40 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2.5 text-sm font-medium text-purple-100 cursor-pointer min-h-[44px]"
               >
                 <RefreshCw className="w-4 h-4 text-purple-300" />
-                আবার স্পিন করুন
+                {t('আবার স্পিন করুন', 'Spin Again')}
               </button>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -438,7 +449,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                   onClick={onClose}
                   className="px-4 py-2.5 rounded-xl border border-purple-500/30 text-sm text-purple-100 hover:bg-purple-500/10 cursor-pointer min-h-[44px]"
                 >
-                  ঠিক আছে
+                  {t('ঠিক আছে', 'OK')}
                 </button>
                 <button
                   type="button"
@@ -448,7 +459,7 @@ export const SpinWheelModal: React.FC<SpinWheelModalProps> = ({
                   }}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-500 text-sm font-semibold text-white cursor-pointer min-h-[44px]"
                 >
-                  গ্রুপ দেখুন
+                  {t('গ্রুপ দেখুন', 'View Groups')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

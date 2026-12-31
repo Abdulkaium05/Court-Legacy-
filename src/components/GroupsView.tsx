@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, Check, Edit3, FolderPlus, LayoutGrid, Trash2, Users } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team } from '../types';
 
@@ -29,6 +30,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
   onNavigateToMatches,
 }) => {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [newGroupName, setNewGroupName] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -159,7 +161,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                     </div>
                   ) : (
                     <div className="flex items-baseline gap-2.5 min-w-0">
-                      <h3 className="text-lg font-bold text-white truncate">{group.name}</h3>
+                      <h3 className="text-lg font-bold text-white truncate">{tx(group.name)}</h3>
                       <span className="text-xs text-purple-300/75 whitespace-nowrap">
                         {num(groupTeams.length)} {t('দল', 'teams')} · {num(groupMatchCount)} {t('ম্যাচ', 'matches')}
                       </span>
@@ -205,10 +207,10 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
                           </span>
                           <div className="min-w-0">
                             <span className="text-sm sm:text-base font-semibold text-white">
-                              {team.captainName}
+                              {tx(team.captainName)}
                             </span>
                             <span className="text-xs text-purple-300/70 ml-2">
-                              {team.playerName}
+                              {tx(team.playerName)}
                             </span>
                           </div>
                         </div>
@@ -247,7 +249,7 @@ export const GroupsView: React.FC<GroupsViewProps> = ({
           <div className="divide-y divide-purple-500/15">
             {unassignedTeams.map((team) => (
               <div key={team.id} className="flex items-center justify-between gap-3 py-2">
-                <div className="text-sm font-semibold text-white truncate">{team.name}</div>
+                <div className="text-sm font-semibold text-white truncate">{tx(team.name)}</div>
                 {isAdmin && (
                   <select
                     value=""

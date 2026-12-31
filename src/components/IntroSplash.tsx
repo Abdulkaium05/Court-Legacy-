@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import type { AppTheme } from '../types/theme';
 
 interface IntroSplashProps {
@@ -431,6 +432,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
   theme = 'dark',
   onComplete,
 }) => {
+  const { t } = useLanguage();
   const palette = SPLASH_PALETTES[theme] ?? SPLASH_PALETTES.dark;
   const isLight = palette.isLight;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1012,7 +1014,7 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({
         }}
         className={`absolute top-5 right-5 z-20 rounded-full border px-4 py-1.5 text-xs font-medium backdrop-blur-sm cursor-pointer transition-colors ${palette.skipClass}`}
       >
-        স্কিপ
+        {t('স্কিপ', 'Skip')}
       </button>
     </div>
   );

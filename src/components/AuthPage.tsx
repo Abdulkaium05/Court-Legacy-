@@ -35,6 +35,7 @@ interface AuthPageProps {
   foundedYear: number;
   currentSeason: number;
   tagline: string;
+  clubHeroImageUrl?: string;
   theme: AppTheme;
   initialTab?: 'login' | 'signup' | 'admin';
   onContinueAsViewer: () => void;
@@ -49,6 +50,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   foundedYear,
   currentSeason,
   tagline,
+  clubHeroImageUrl,
   theme,
   initialTab = 'login',
   onContinueAsViewer,
@@ -113,14 +115,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setFeedback(null);
     clearAuthError();
     if (!isValidPhoneInput(loginPhone)) {
-      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      setFeedback({
+        ok: false,
+        text: t('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।', 'Enter a valid mobile number (e.g. 017XXXXXXXX).'),
+      });
       return;
     }
     setSubmitting(true);
     const res = await signInWithPhonePassword(loginPhone, loginPassword);
     setSubmitting(false);
     if (!res.ok) {
-      setFeedback({ ok: false, text: res.error || 'লগইন করা যায়নি।' });
+      setFeedback({ ok: false, text: res.error || t('লগইন করা যায়নি।', 'Login failed.') });
     }
   };
 
@@ -130,23 +135,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     clearAuthError();
 
     if (!fullName.trim()) {
-      setFeedback({ ok: false, text: 'আপনার পুরো নাম লিখুন।' });
+      setFeedback({ ok: false, text: t('আপনার পুরো নাম লিখুন।', 'Please enter your full name.') });
       return;
     }
     if (!isValidPhoneInput(signupPhone)) {
-      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      setFeedback({
+        ok: false,
+        text: t('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।', 'Enter a valid mobile number (e.g. 017XXXXXXXX).'),
+      });
       return;
     }
     if (signupPassword.length < 6) {
-      setFeedback({ ok: false, text: 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।' });
+      setFeedback({
+        ok: false,
+        text: t('পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।', 'Password must be at least 6 characters.'),
+      });
       return;
     }
     if (signupPassword !== confirmPassword) {
-      setFeedback({ ok: false, text: 'দুইটি পাসওয়ার্ড এক রকম হয়নি।' });
+      setFeedback({ ok: false, text: t('দুইটি পাসওয়ার্ড এক রকম হয়নি।', 'Passwords do not match.') });
       return;
     }
     if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
-      setFeedback({ ok: false, text: 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      setFeedback({
+        ok: false,
+        text: t(
+          'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'Image URL must start with https:// or http://.'
+        ),
+      });
       return;
     }
 
@@ -164,10 +181,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     if (res.ok) {
       setFeedback({
         ok: true,
-        text: 'সাইন-আপ সম্পন্ন হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি প্লেয়ার হিসেবে প্রবেশ করতে পারবেন।',
+        text: t(
+          'সাইন-আপ সম্পন্ন হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি প্লেয়ার হিসেবে প্রবেশ করতে পারবেন।',
+          'Sign-up complete! Once approved by the admin, you can access your player profile.'
+        ),
       });
     } else {
-      setFeedback({ ok: false, text: res.error || 'সাইন-আপ করা যায়নি।' });
+      setFeedback({ ok: false, text: res.error || t('সাইন-আপ করা যায়নি।', 'Sign-up failed.') });
     }
   };
 
@@ -175,15 +195,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     e.preventDefault();
     setFeedback(null);
     if (!fullName.trim()) {
-      setFeedback({ ok: false, text: 'আপনার পুরো নাম লিখুন।' });
+      setFeedback({ ok: false, text: t('আপনার পুরো নাম লিখুন।', 'Please enter your full name.') });
       return;
     }
     if (signupPhone.trim() && !isValidPhoneInput(signupPhone)) {
-      setFeedback({ ok: false, text: 'সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।' });
+      setFeedback({
+        ok: false,
+        text: t('সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।', 'Enter a valid mobile number (e.g. 017XXXXXXXX).'),
+      });
       return;
     }
     if (photoUrl.trim() && !isValidImageUrl(photoUrl)) {
-      setFeedback({ ok: false, text: 'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।' });
+      setFeedback({
+        ok: false,
+        text: t(
+          'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'Image URL must start with https:// or http://.'
+        ),
+      });
       return;
     }
 
@@ -199,10 +228,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     if (res.ok) {
       setFeedback({
         ok: true,
-        text: 'আপনার আবেদন জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ করতে পারবেন।',
+        text: t(
+          'আপনার আবেদন জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলে আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ করতে পারবেন।',
+          'Request submitted! Once approved by the admin, you will have player access.'
+        ),
       });
     } else {
-      setFeedback({ ok: false, text: res.error || 'আবেদন জমা দেওয়া যায়নি।' });
+      setFeedback({ ok: false, text: res.error || t('আবেদন জমা দেওয়া যায়নি।', 'Could not submit request.') });
     }
   };
 
@@ -335,8 +367,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
             <div className="relative rounded-3xl overflow-hidden border border-purple-500/30 aspect-[16/10] bg-[#0D0818]">
               <img
-                src={LEGACY_IMAGES.hero}
-                alt="Court Legacy রাতের ব্যাডমিন্টন কোর্ট"
+                src={isValidImageUrl(clubHeroImageUrl) ? clubHeroImageUrl!.trim() : LEGACY_IMAGES.hero}
+                alt={t('Court Legacy রাতের ব্যাডমিন্টন কোর্ট', 'Court Legacy night badminton court')}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />
@@ -344,7 +376,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <div className="photo-scrim-text absolute bottom-5 left-5 right-5">
                 <div className="font-script text-2xl text-[#E9D5FF]">{tagline}</div>
                 <div className="text-xs text-purple-200/85 mt-1">
-                  সাধারণ দর্শকদের কোনো লগইন লাগবে না — সরাসরি লাইভ টুর্নামেন্ট ও পোস্ট দেখুন।
+                  {t(
+                    'সাধারণ দর্শকদের কোনো লগইন লাগবে না — সরাসরি লাইভ টুর্নামেন্ট ও পোস্ট দেখুন।',
+                    'No login required for viewers — explore live tournaments and stories directly.'
+                  )}
                 </div>
               </div>
             </div>
@@ -536,7 +571,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     <form onSubmit={handleLoginSubmit} className="space-y-4">
                       <div>
                         <label htmlFor="login-phone" className={labelClass}>
-                          মোবাইল নম্বর
+                          {t('মোবাইল নম্বর', 'Mobile Number')}
                         </label>
                         <div className="relative">
                           <Phone
@@ -560,7 +595,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                       <div>
                         <label htmlFor="login-password" className={labelClass}>
-                          পাসওয়ার্ড
+                          {t('পাসওয়ার্ড', 'Password')}
                         </label>
                         <div className="relative">
                           <Lock
@@ -575,13 +610,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                             autoComplete="current-password"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
-                            placeholder="আপনার পাসওয়ার্ড"
+                            placeholder={t('আপনার পাসওয়ার্ড', 'Your password')}
                             className={`${inputClass} pl-10 pr-10`}
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
-                            aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                            aria-label={
+                              showPassword
+                                ? t('পাসওয়ার্ড লুকান', 'Hide password')
+                                : t('পাসওয়ার্ড দেখুন', 'Show password')
+                            }
                             className={`absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer ${
                               isSky ? 'text-slate-500' : 'text-purple-300/70'
                             }`}
@@ -597,7 +636,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
                       >
                         <LogIn className="w-4 h-4" />
-                        {submitting ? 'লগইন হচ্ছে...' : 'লগইন করুন'}
+                        {submitting ? t('লগইন হচ্ছে...', 'Signing in...') : t('লগইন করুন', 'Sign In')}
                       </button>
 
                       <div className="relative flex items-center py-1">
@@ -611,7 +650,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                             isSky ? 'text-slate-500' : 'text-purple-300/70'
                           }`}
                         >
-                          অথবা
+                          {t('অথবা', 'OR')}
                         </span>
                         <div
                           className={`flex-grow border-t ${
@@ -626,7 +665,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         className={`${subtleBtnClass} w-full`}
                       >
                         <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
-                        <span>অ্যাডমিন পোর্টালে যান</span>
+                        <span>{t('অ্যাডমিন পোর্টালে যান', 'Open Admin Portal')}</span>
                       </button>
                     </form>
                   ) : (
@@ -639,7 +678,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         />
                         <div className="flex-1 min-w-0">
                           <label htmlFor="signup-photo" className={labelClass}>
-                            ছবির লিংক (ঐচ্ছিক, Image URL)
+                            {t('ছবির লিংক (ঐচ্ছিক, Image URL)', 'Photo URL (Optional)')}
                           </label>
                           <input
                             id="signup-photo"
@@ -654,7 +693,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                       <div>
                         <label htmlFor="signup-name" className={labelClass}>
-                          আপনার পুরো নাম *
+                          {t('আপনার পুরো নাম *', 'Full Name *')}
                         </label>
                         <input
                           id="signup-name"
@@ -662,14 +701,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           required
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
-                          placeholder="যেমন: রাফি আহমেদ"
+                          placeholder={t('যেমন: রাফি আহমেদ', 'e.g. Rafi Ahmed')}
                           className={inputClass}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="signup-phone" className={labelClass}>
-                          মোবাইল নম্বর *
+                          {t('মোবাইল নম্বর *', 'Mobile Number *')}
                         </label>
                         <div className="relative">
                           <Phone
@@ -694,7 +733,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label htmlFor="signup-pass" className={labelClass}>
-                            পাসওয়ার্ড *
+                            {t('পাসওয়ার্ড *', 'Password *')}
                           </label>
                           <div className="relative">
                             <input
@@ -705,13 +744,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                               autoComplete="new-password"
                               value={signupPassword}
                               onChange={(e) => setSignupPassword(e.target.value)}
-                              placeholder="কমপক্ষে ৬ অক্ষর"
+                              placeholder={t('কমপক্ষে ৬ অক্ষর', 'Min 6 characters')}
                               className={`${inputClass} pr-9`}
                             />
                             <button
                               type="button"
                               onClick={() => setShowPassword((v) => !v)}
-                              aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                              aria-label={
+                                showPassword
+                                  ? t('পাসওয়ার্ড লুকান', 'Hide password')
+                                  : t('পাসওয়ার্ড দেখুন', 'Show password')
+                              }
                               className={`absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer ${
                                 isSky ? 'text-slate-500' : 'text-purple-300/70'
                               }`}
@@ -726,7 +769,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         </div>
                         <div>
                           <label htmlFor="signup-confirm" className={labelClass}>
-                            পাসওয়ার্ড নিশ্চিত *
+                            {t('পাসওয়ার্ড নিশ্চিত *', 'Confirm Password *')}
                           </label>
                           <input
                             id="signup-confirm"
@@ -736,7 +779,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                             autoComplete="new-password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="আবার লিখুন"
+                            placeholder={t('আবার লিখুন', 'Re-enter')}
                             className={inputClass}
                           />
                         </div>
@@ -744,28 +787,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                       <div>
                         <label htmlFor="signup-shot" className={labelClass}>
-                          পছন্দের শট (ঐচ্ছিক)
+                          {t('পছন্দের শট (ঐচ্ছিক)', 'Signature Shot (Optional)')}
                         </label>
                         <input
                           id="signup-shot"
                           type="text"
                           value={favoriteShot}
                           onChange={(e) => setFavoriteShot(e.target.value)}
-                          placeholder="যেমন: জাম্প স্ম্যাশ / নেট ড্রপ"
+                          placeholder={t('যেমন: জাম্প স্ম্যাশ / নেট ড্রপ', 'e.g. Jump smash / Net drop')}
                           className={inputClass}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="signup-bio" className={labelClass}>
-                          সংক্ষিপ্ত পরিচয় (ঐচ্ছিক)
+                          {t('সংক্ষিপ্ত পরিচয় (ঐচ্ছিক)', 'Short Bio (Optional)')}
                         </label>
                         <textarea
                           id="signup-bio"
                           rows={2}
                           value={bio}
                           onChange={(e) => setBio(e.target.value)}
-                          placeholder="আপনার খেলার ধরন সম্পর্কে সংক্ষেপে লিখুন..."
+                          placeholder={t('আপনার খেলার ধরন সম্পর্কে সংক্ষেপে লিখুন...', 'Briefly describe your playing style...')}
                           className={inputClass}
                         />
                       </div>
@@ -776,7 +819,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-5 py-3 text-sm font-semibold text-white cursor-pointer transition-colors"
                       >
                         <UserPlus className="w-4 h-4" />
-                        {submitting ? 'আবেদন জমা হচ্ছে...' : 'অ্যাপ্রুভালের জন্য সাইন-আপ করুন'}
+                        {submitting
+                          ? t('আবেদন জমা হচ্ছে...', 'Submitting...')
+                          : t('অ্যাপ্রুভালের জন্য সাইন-আপ করুন', 'Request Player Account')}
                       </button>
 
                       <p
@@ -784,7 +829,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           isSky ? 'text-slate-500' : 'text-purple-300/75'
                         }`}
                       >
-                        সাইন-আপের পর অ্যাডমিন অনুমোদন দিলে আপনার প্লেয়ার অ্যাকাউন্ট সক্রিয় হবে।
+                        {t(
+                          'সাইন-আপের পর অ্যাডমিন অনুমোদন দিলে আপনার প্লেয়ার অ্যাকাউন্ট সক্রিয় হবে।',
+                          'Your player account activates once approved by the club admin.'
+                        )}
                       </p>
                     </form>
                   )}
@@ -876,7 +924,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     isSky ? 'text-slate-600' : 'text-purple-200/80'
                   }`}
                 >
-                  অ্যাকাউন্টের অবস্থা যাচাই করা হচ্ছে...
+                  {t('অ্যাকাউন্টের অবস্থা যাচাই করা হচ্ছে...', 'Checking account status...')}
                 </div>
               )}
 
@@ -890,7 +938,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         : 'border-purple-500/25 bg-[#0B0714] text-purple-200'
                     }`}
                   >
-                    <div className="font-semibold">প্লেয়ার নিবন্ধন সম্পূর্ণ করুন</div>
+                    <div className="font-semibold">
+                      {t('প্লেয়ার নিবন্ধন সম্পূর্ণ করুন', 'Complete Player Registration')}
+                    </div>
                     {user.email && !isSyntheticPhoneEmail(user.email) && (
                       <div className="opacity-80 truncate">{user.email}</div>
                     )}
@@ -898,7 +948,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <div>
                     <label htmlFor="complete-name" className={labelClass}>
-                      আপনার নাম *
+                      {t('আপনার নাম *', 'Your Name *')}
                     </label>
                     <input
                       id="complete-name"
@@ -906,14 +956,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="যেমন: রাফি আহমেদ"
+                      placeholder={t('যেমন: রাফি আহমেদ', 'e.g. Rafi Ahmed')}
                       className={inputClass}
                     />
                   </div>
 
                   <div>
                     <label htmlFor="complete-phone" className={labelClass}>
-                      মোবাইল নম্বর (ঐচ্ছিক)
+                      {t('মোবাইল নম্বর (ঐচ্ছিক)', 'Mobile Number (Optional)')}
                     </label>
                     <input
                       id="complete-phone"
@@ -927,7 +977,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <div>
                     <label htmlFor="complete-photo" className={labelClass}>
-                      প্রোফাইল ছবির লিংক (ঐচ্ছিক)
+                      {t('প্রোফাইল ছবির লিংক (ঐচ্ছিক)', 'Profile Photo URL (Optional)')}
                     </label>
                     <input
                       id="complete-photo"
@@ -941,14 +991,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
                   <div>
                     <label htmlFor="complete-shot" className={labelClass}>
-                      পছন্দের শট
+                      {t('পছন্দের শট', 'Signature Shot')}
                     </label>
                     <input
                       id="complete-shot"
                       type="text"
                       value={favoriteShot}
                       onChange={(e) => setFavoriteShot(e.target.value)}
-                      placeholder="যেমন: জাম্প স্ম্যাশ"
+                      placeholder={t('যেমন: জাম্প স্ম্যাশ', 'e.g. Jump smash')}
                       className={inputClass}
                     />
                   </div>
@@ -959,14 +1009,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       disabled={submitting}
                       className="flex-1 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white cursor-pointer"
                     >
-                      {submitting ? 'জমা হচ্ছে...' : 'জমা দিন'}
+                      {submitting ? t('জমা হচ্ছে...', 'Submitting...') : t('জমা দিন', 'Submit')}
                     </button>
                     <button
                       type="button"
                       onClick={() => void signOutUser()}
                       className={subtleBtnClass}
                     >
-                      বাতিল
+                      {t('বাতিল', 'Cancel')}
                     </button>
                   </div>
                 </form>
@@ -988,16 +1038,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         isSky ? 'text-slate-900' : 'text-white'
                       }`}
                     >
-                      অ্যাডমিন অনুমোদনের অপেক্ষায়
+                      {t('অ্যাডমিন অনুমোদনের অপেক্ষায়', 'Awaiting Admin Approval')}
                     </h2>
                     <p
                       className={`text-xs leading-relaxed ${
                         isSky ? 'text-amber-900' : 'text-amber-100/90'
                       }`}
                     >
-                      ধন্যবাদ, <strong>{playerAccount.displayName}</strong>! আপনার প্লেয়ার
-                      অ্যাকাউন্টটি অ্যাডমিন অনুমোদন করলেই আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ করতে
-                      পারবেন। চাইলে এখনই ভিউয়ার হিসেবে সব পোস্ট ও লাইভ খেলা দেখতে পারেন।
+                      {lang === 'en' ? (
+                        <>
+                          Thank you, <strong>{playerAccount.displayName}</strong>! Once the admin
+                          approves your request, you will gain player access. Meanwhile, feel free
+                          to continue as a viewer.
+                        </>
+                      ) : (
+                        <>
+                          ধন্যবাদ, <strong>{playerAccount.displayName}</strong>! আপনার প্লেয়ার
+                          অ্যাকাউন্টটি অ্যাডমিন অনুমোদন করলেই আপনি সক্রিয় খেলোয়াড় হিসেবে প্রবেশ
+                          করতে পারবেন। চাইলে এখনই ভিউয়ার হিসেবে সব পোস্ট ও লাইভ খেলা দেখতে পারেন।
+                        </>
+                      )}
                     </p>
                   </div>
                   <button
@@ -1006,7 +1066,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
-                    ভিউয়ার হিসেবে দেখুন
+                    {t('ভিউয়ার হিসেবে দেখুন', 'Continue as Viewer')}
                   </button>
                   <button
                     type="button"
@@ -1014,7 +1074,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className={`${subtleBtnClass} w-full`}
                   >
                     <LogOut className="w-4 h-4" />
-                    লগআউট করুন
+                    {t('লগআউট করুন', 'Sign Out')}
                   </button>
                 </div>
               )}
@@ -1035,15 +1095,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         isSky ? 'text-slate-900' : 'text-white'
                       }`}
                     >
-                      আবেদন অনুমোদিত হয়নি
+                      {t('আবেদন অনুমোদিত হয়নি', 'Request Not Approved')}
                     </h2>
                     <p
                       className={`text-xs leading-relaxed ${
                         isSky ? 'text-rose-900' : 'text-rose-100/90'
                       }`}
                     >
-                      আপনার প্লেয়ার সাইন-আপ আবেদনটি অ্যাডমিন অনুমোদন করেননি। প্রয়োজনে ক্লাব
-                      অ্যাডমিনের সাথে যোগাযোগ করুন।
+                      {t(
+                        'আপনার প্লেয়ার সাইন-আপ আবেদনটি অ্যাডমিন অনুমোদন করেননি। প্রয়োজনে ক্লাব অ্যাডমিনের সাথে যোগাযোগ করুন।',
+                        'Your player registration request was not approved. Please contact the club admin if needed.'
+                      )}
                     </p>
                   </div>
                   <button
@@ -1052,7 +1114,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
                   >
                     <Eye className="w-4 h-4" />
-                    ভিউয়ার হিসেবে দেখুন
+                    {t('ভিউয়ার হিসেবে দেখুন', 'Continue as Viewer')}
                   </button>
                   <button
                     type="button"
@@ -1060,7 +1122,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className={`${subtleBtnClass} w-full`}
                   >
                     <LogOut className="w-4 h-4" />
-                    লগআউট করুন
+                    {t('লগআউট করুন', 'Sign Out')}
                   </button>
                 </div>
               )}
@@ -1094,7 +1156,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           isSky ? 'text-emerald-700' : 'text-emerald-200/90'
                         }`}
                       >
-                        অনুমোদিত খেলোয়াড় · লাইভ ভিউ সক্রিয়
+                        {t('অনুমোদিত খেলোয়াড় · লাইভ ভিউ সক্রিয়', 'Approved Player · Live View Active')}
                       </div>
                     </div>
                   </div>
@@ -1103,7 +1165,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     onClick={onEnterApp}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-3 text-sm font-semibold text-white cursor-pointer"
                   >
-                    অ্যাপে প্রবেশ করুন
+                    {t('অ্যাপে প্রবেশ করুন', 'Enter App')}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
@@ -1112,7 +1174,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className={`${subtleBtnClass} w-full`}
                   >
                     <LogOut className="w-4 h-4" />
-                    লগআউট করুন
+                    {t('লগআউট করুন', 'Sign Out')}
                   </button>
                 </div>
               )}

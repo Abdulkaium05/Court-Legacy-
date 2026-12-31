@@ -53,7 +53,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'brandName', 'foundedYear', 'currentSeason', 'heroTitle',
-          'heroSubtitle', 'introText', 'courtLocation', 'tagline', 'updatedAt'
+          'heroSubtitle', 'introText', 'courtLocation', 'tagline', 'heroImageUrl', 'updatedAt'
         ])
         && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100
         && data.foundedYear is int && data.foundedYear >= 1900 && data.foundedYear <= 2100
@@ -63,6 +63,7 @@ service cloud.firestore {
         && data.introText is string && data.introText.size() <= 1500
         && data.courtLocation is string && data.courtLocation.size() <= 200
         && data.tagline is string && data.tagline.size() <= 160
+        && (!('heroImageUrl' in data) || isValidOptionalUrl(data.heroImageUrl))
         && isRecentTime(data.updatedAt);
     }
 

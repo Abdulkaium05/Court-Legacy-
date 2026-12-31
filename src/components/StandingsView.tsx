@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Crown, Download, IdCard, Trophy } from 'lucide-react';
+import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { Group, Match, Team, TournamentSettings } from '../types';
 import type { LegacyPlayer } from '../types/legacy';
@@ -39,6 +40,7 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
   onPreviewPoster,
 }) => {
   const { t, num } = useLanguage();
+  const { tx } = useAutoTranslate();
   const [exportingId, setExportingId] = useState<string | null>(null);
   const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.order - b.order), [groups]);
 
@@ -139,7 +141,7 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
             <section key={group.id} className="court-panel rounded-2xl overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-purple-500/20">
                 <div className="flex items-baseline gap-2.5">
-                  <h3 className="text-base sm:text-lg font-bold text-white">{group.name}</h3>
+                  <h3 className="text-base sm:text-lg font-bold text-white">{tx(group.name)}</h3>
                   <span className="text-xs text-purple-300/75">
                     {num(completedMatches)}/{num(totalMatches)} {t('ম্যাচ', 'played')}
                   </span>
@@ -203,7 +205,7 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
                                         showIdTag={false}
                                       />
                                     ) : (
-                                      row.team.captainName
+                                      tx(row.team.captainName)
                                     )}
                                   </span>
                                   <span className="text-xs text-purple-300/65 inline-flex items-center gap-1">
@@ -217,7 +219,7 @@ export const StandingsView: React.FC<StandingsViewProps> = ({
                                         showIdTag={false}
                                       />
                                     ) : (
-                                      row.team.playerName
+                                      tx(row.team.playerName)
                                     )}
                                   </span>
                                 </div>

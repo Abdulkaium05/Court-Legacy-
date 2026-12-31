@@ -217,7 +217,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-purple-300/80">
               <Globe className="w-3.5 h-3.5" />
-              <span>{t('ভাষা / Language', 'Language / ভাষা')}</span>
+              <span>{t('ভাষা / Language', 'Language')}</span>
             </div>
             <div
               className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${
@@ -300,7 +300,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                         isSky ? 'text-slate-800' : 'text-purple-100'
                       }`}
                     >
-                      {opt.label}
+                      {lang === 'en' ? opt.labelEn : opt.label}
                     </span>
                   </button>
                 );
