@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
-  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -18,10 +17,14 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import {
+  activateFirebaseSlot,
   ADMIN_EMAIL,
-  auth,
-  db,
-  googleProvider,
+  createGoogleProvider,
+  DEFAULT_SLOT_ID,
+  getActiveAuth,
+  getActiveDb,
+  getActiveSlotId,
+  getSlotFirebase,
   handleFirestoreError,
   OperationType,
   sanitizeImageUrl,
@@ -33,9 +36,11 @@ import { pickLang } from '../utils/lang';
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 const SAVED_ACCOUNTS_KEY = 'court_legacy_saved_accounts_v1';
 const MAX_SAVED_ACCOUNTS = 6;
+const SLOT_POOL = ['default', 'acct_2', 'acct_3', 'acct_4', 'acct_5', 'acct_6'];
 
 export interface SavedAccountEntry {
   uid: string;
+  slotId: string;
   role: 'admin' | 'player';
   method: 'google' | 'phone';
   displayName: string;
@@ -43,6 +48,8 @@ export interface SavedAccountEntry {
   /** Non-sensitive login hint: email for Google accounts, phone number for phone accounts. */
   identifier: string;
   lastUsedAt: number;
+  /** True when Firebase holds a live signed-in session in IndexedDB for this account (instant 1-tap switch). */
+  sessionActive?: boolean;
 }
 
 function loadSavedAccounts(): SavedAccountEntry[] {
@@ -54,7 +61,7 @@ function loadSavedAccounts(): SavedAccountEntry[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (item): item is SavedAccountEntry =>
+        (item): item is Omit<SavedAccountEntry, 'slotId'> & { slotId?: unknown } =>
           Boolean(
             item &&
               typeof item === 'object' &&
@@ -65,6 +72,16 @@ function loadSavedAccounts(): SavedAccountEntry[] {
               typeof item.identifier === 'string'
           )
       )
+      .map((item) => ({
+        uid: item.uid,
+        slotId: typeof item.slotId === 'string' ? item.slotId : '',
+        role: item.role,
+        method: item.method,
+        displayName: item.displayName,
+        photoUrl: typeof item.photoUrl === 'string' ? item.photoUrl : '',
+        identifier: item.identifier,
+        lastUsedAt: typeof item.lastUsedAt === 'number' ? item.lastUsedAt : Date.now(),
+      }))
       .slice(0, MAX_SAVED_ACCOUNTS);
   } catch {
     return [];
@@ -74,10 +91,24 @@ function loadSavedAccounts(): SavedAccountEntry[] {
 function persistSavedAccounts(list: SavedAccountEntry[]): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, MAX_SAVED_ACCOUNTS)));
+    const clean = list.slice(0, MAX_SAVED_ACCOUNTS).map(({ sessionActive: _omit, ...rest }) => rest);
+    window.localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(clean));
   } catch {
     // localStorage unavailable
   }
+}
+
+function pickNextSlotId(
+  currentList: SavedAccountEntry[],
+  liveSlots: Set<string>,
+  currentActiveSlotId: string
+): string {
+  const used = new Set<string>([currentActiveSlotId, ...liveSlots]);
+  for (const item of currentList) {
+    if (item.slotId) used.add(item.slotId);
+  }
+  const free = SLOT_POOL.find((slot) => !used.has(slot));
+  return free ?? `acct_${Date.now().toString(36)}`;
 }
 
 export function toAsciiDigits(raw: string): string {
@@ -210,30 +241,41 @@ function mapFirebaseAuthError(error: unknown, mode: 'login' | 'signup' | 'google
   );
 }
 
+export interface AuthActionOptions {
+  /** When true, signs in inside a brand-new isolated slot so existing signed-in accounts stay logged in. */
+  newSlot?: boolean;
+}
+
 export interface AuthState {
   authReady: boolean;
+  activeSlotId: string;
   user: User | null;
   isAdmin: boolean;
   playerAccount: PlayerAccount | null;
   playerLoading: boolean;
   isApprovedPlayer: boolean;
   savedAccounts: SavedAccountEntry[];
+  switchToAccount: (uid: string) => Promise<{ ok: boolean; role?: 'admin' | 'player'; needsAuth?: boolean }>;
   removeSavedAccount: (uid: string) => void;
   authError: string | null;
   clearAuthError: () => void;
-  signInWithGoogle: (loginHint?: string) => Promise<boolean>;
+  signInWithGoogle: (loginHint?: string, options?: AuthActionOptions) => Promise<boolean>;
   signInWithPhonePassword: (
     phone: string,
-    password: string
+    password: string,
+    options?: AuthActionOptions
   ) => Promise<{ ok: boolean; error?: string }>;
-  signUpWithPhonePassword: (input: {
-    displayName: string;
-    phone: string;
-    password: string;
-    photoUrl: string;
-    favoriteShot: string;
-    bio: string;
-  }) => Promise<{ ok: boolean; error?: string }>;
+  signUpWithPhonePassword: (
+    input: {
+      displayName: string;
+      phone: string;
+      password: string;
+      photoUrl: string;
+      favoriteShot: string;
+      bio: string;
+    },
+    options?: AuthActionOptions
+  ) => Promise<{ ok: boolean; error?: string }>;
   signOutUser: () => Promise<void>;
   registerPlayerAccount: (input: {
     displayName: string;
@@ -254,17 +296,35 @@ export interface AuthState {
 export function useFirebaseAuth(
   currentSeason = Math.max(1, new Date().getFullYear() - 2017)
 ): AuthState {
+  const [activeSlotId, setActiveSlotId] = useState<string>(() => getActiveSlotId());
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [playerAccount, setPlayerAccount] = useState<PlayerAccount | null>(null);
   const [playerLoading, setPlayerLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [savedAccounts, setSavedAccounts] = useState<SavedAccountEntry[]>(loadSavedAccounts);
+  const [rawSavedAccounts, setRawSavedAccounts] = useState<SavedAccountEntry[]>(loadSavedAccounts);
+  const [liveSlotIds, setLiveSlotIds] = useState<Set<string>>(() => new Set());
   const syncedPlayerUidRef = useRef<string | null>(null);
   const prevAuthUidRef = useRef<string | null>(null);
+  const savedAccountsRef = useRef<SavedAccountEntry[]>(rawSavedAccounts);
+  savedAccountsRef.current = rawSavedAccounts;
+  const liveSlotsRef = useRef<Set<string>>(liveSlotIds);
+  liveSlotsRef.current = liveSlotIds;
+
+  const markSlotLive = useCallback((slotId: string, isLive: boolean) => {
+    setLiveSlotIds((prev) => {
+      const has = prev.has(slotId);
+      if (isLive && has) return prev;
+      if (!isLive && !has) return prev;
+      const next = new Set(prev);
+      if (isLive) next.add(slotId);
+      else next.delete(slotId);
+      return next;
+    });
+  }, []);
 
   const upsertSavedAccount = useCallback((entry: SavedAccountEntry) => {
-    setSavedAccounts((prev) => {
+    setRawSavedAccounts((prev) => {
       const next = [entry, ...prev.filter((item) => item.uid !== entry.uid)].slice(
         0,
         MAX_SAVED_ACCOUNTS
@@ -274,30 +334,80 @@ export function useFirebaseAuth(
     });
   }, []);
 
-  const removeSavedAccount = useCallback((uid: string) => {
-    setSavedAccounts((prev) => {
-      const next = prev.filter((item) => item.uid !== uid);
-      persistSavedAccounts(next);
-      return next;
-    });
-  }, []);
+  const removeSavedAccount = useCallback(
+    (uid: string) => {
+      const target = savedAccountsRef.current.find((a) => a.uid === uid);
+      if (target?.slotId && target.slotId !== activeSlotId) {
+        try {
+          const slotAuth = getSlotFirebase(target.slotId).auth;
+          void signOut(slotAuth);
+        } catch {
+          // Ignore background slot sign-out errors
+        }
+        markSlotLive(target.slotId, false);
+      }
+      setRawSavedAccounts((prev) => {
+        const next = prev.filter((item) => item.uid !== uid);
+        persistSavedAccounts(next);
+        return next;
+      });
+    },
+    [activeSlotId, markSlotLive]
+  );
 
+  // Startup connectivity check
   useEffect(() => {
     void testConnection();
   }, []);
 
+  // Probe all known slots in IndexedDB on mount so we know which accounts can switch instantly (0 passwords / 0 popups)
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
+    let cancelled = false;
+    const slotsToProbe = new Set<string>([DEFAULT_SLOT_ID, activeSlotId]);
+    for (const acc of savedAccountsRef.current) {
+      if (acc.slotId) slotsToProbe.add(acc.slotId);
+    }
+
+    void (async () => {
+      const nextLive = new Set<string>();
+      await Promise.all(
+        Array.from(slotsToProbe).map(async (slotId) => {
+          try {
+            const slotAuth = getSlotFirebase(slotId).auth;
+            await slotAuth.authStateReady();
+            if (slotAuth.currentUser) {
+              nextLive.add(slotId);
+            }
+          } catch {
+            // Ignore unreadable slot
+          }
+        })
+      );
+      if (!cancelled) {
+        setLiveSlotIds(nextLive);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSlotId]);
+
+  // Listen to auth state changes on the currently active slot ONLY
+  useEffect(() => {
+    const activeAuth = getSlotFirebase(activeSlotId).auth;
+    const unsub = onAuthStateChanged(activeAuth, (fbUser) => {
       const nextUid = fbUser?.uid ?? null;
       if (prevAuthUidRef.current !== nextUid) {
         setPlayerAccount(null);
         prevAuthUidRef.current = nextUid;
       }
       setUser(fbUser);
+      markSlotLive(activeSlotId, Boolean(fbUser));
       setAuthReady(true);
     });
     return () => unsub();
-  }, []);
+  }, [activeSlotId, markSlotLive]);
 
   const isAdmin = Boolean(
     user &&
@@ -305,11 +415,13 @@ export function useFirebaseAuth(
       user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
   );
 
-  // Remember verified admin account metadata locally for one-tap switching
+  // Remember verified admin account + live slot metadata locally
   useEffect(() => {
     if (!user || !isAdmin) return;
+    markSlotLive(activeSlotId, true);
     upsertSavedAccount({
       uid: user.uid,
+      slotId: activeSlotId,
       role: 'admin',
       method: 'google',
       displayName: (user.displayName || 'Admin').trim().slice(0, 120),
@@ -317,9 +429,9 @@ export function useFirebaseAuth(
       identifier: user.email || ADMIN_EMAIL,
       lastUsedAt: Date.now(),
     });
-  }, [user, isAdmin, upsertSavedAccount]);
+  }, [user, isAdmin, activeSlotId, markSlotLive, upsertSavedAccount]);
 
-  // Subscribe to signed-in non-admin user's own account status
+  // Subscribe to signed-in non-admin user's own account status using the active slot's Firestore instance
   useEffect(() => {
     if (!user || isAdmin) {
       setPlayerAccount(null);
@@ -328,7 +440,8 @@ export function useFirebaseAuth(
     }
 
     setPlayerLoading(true);
-    const ref = doc(db, 'playerAccounts', user.uid);
+    const activeDb = getSlotFirebase(activeSlotId).db;
+    const ref = doc(activeDb, 'playerAccounts', user.uid);
     const unsub = onSnapshot(
       ref,
       (snap) => {
@@ -336,9 +449,11 @@ export function useFirebaseAuth(
           const data = snap.data() as PlayerAccount;
           setPlayerAccount(data);
           const isPhone = isSyntheticPhoneEmail(user.email);
-          const identifier = isPhone ? (data.phone || '') : (user.email || '');
+          const identifier = isPhone ? data.phone || '' : user.email || '';
+          markSlotLive(activeSlotId, true);
           upsertSavedAccount({
             uid: user.uid,
+            slotId: activeSlotId,
             role: 'player',
             method: isPhone ? 'phone' : 'google',
             displayName: (data.displayName || user.displayName || 'Player').trim().slice(0, 120),
@@ -359,7 +474,7 @@ export function useFirebaseAuth(
     );
 
     return () => unsub();
-  }, [user, isAdmin, upsertSavedAccount]);
+  }, [user, isAdmin, activeSlotId, markSlotLive, upsertSavedAccount]);
 
   // Automatically ensure an approved logged-in player appears in the public Players directory
   useEffect(() => {
@@ -368,7 +483,8 @@ export function useFirebaseAuth(
     syncedPlayerUidRef.current = user.uid;
 
     const publicId = `acct_${user.uid}`;
-    const playerRef = doc(db, 'legacyPlayers', publicId);
+    const activeDb = getSlotFirebase(activeSlotId).db;
+    const playerRef = doc(activeDb, 'legacyPlayers', publicId);
     void (async () => {
       try {
         const snap = await getDoc(playerRef);
@@ -407,32 +523,118 @@ export function useFirebaseAuth(
           });
         }
       } catch (err) {
-        // Non-fatal: reset guard only on next login
         handleFirestoreError(err, OperationType.WRITE, `legacyPlayers/${publicId}`);
       }
     })();
-  }, [user, isAdmin, playerAccount, currentSeason]);
+  }, [user, isAdmin, playerAccount, currentSeason, activeSlotId]);
 
-  const signInWithGoogle = useCallback(async (loginHint?: string): Promise<boolean> => {
-    setAuthError(null);
-    try {
-      const provider = loginHint ? new GoogleAuthProvider() : googleProvider;
-      provider.setCustomParameters(
-        loginHint
-          ? { prompt: 'select_account', login_hint: loginHint }
-          : { prompt: 'select_account' }
+  /**
+   * Activates a slot after a successful sign-in, deduplicating if that exact UID already lives in another slot.
+   */
+  const finalizeSlotSignIn = useCallback(
+    async (targetSlotId: string, signedInUser: User) => {
+      const existing = savedAccountsRef.current.find(
+        (a) => a.uid === signedInUser.uid && a.slotId && a.slotId !== targetSlotId
       );
-      await signInWithPopup(auth, provider);
-      return true;
-    } catch (error) {
-      setAuthError(mapFirebaseAuthError(error, 'google'));
-      console.error('Google Sign-In error:', error);
-      return false;
-    }
-  }, []);
+      if (existing?.slotId) {
+        try {
+          await signOut(getSlotFirebase(existing.slotId).auth);
+        } catch {
+          // Non-fatal cleanup of duplicate slot
+        }
+        markSlotLive(existing.slotId, false);
+      }
+
+      activateFirebaseSlot(targetSlotId);
+      markSlotLive(targetSlotId, true);
+      prevAuthUidRef.current = signedInUser.uid;
+      setPlayerAccount(null);
+      setUser(signedInUser);
+      setActiveSlotId(targetSlotId);
+      setAuthReady(true);
+    },
+    [markSlotLive]
+  );
+
+  const chooseTargetSlot = useCallback(
+    (options?: AuthActionOptions): string => {
+      if (options?.newSlot && user) {
+        return pickNextSlotId(savedAccountsRef.current, liveSlotsRef.current, activeSlotId);
+      }
+      return activeSlotId;
+    },
+    [user, activeSlotId]
+  );
+
+  /**
+   * Instant, passwordless, popup-free account switch using Firebase's isolated named-app IndexedDB session.
+   */
+  const switchToAccount = useCallback(
+    async (
+      uid: string
+    ): Promise<{ ok: boolean; role?: 'admin' | 'player'; needsAuth?: boolean }> => {
+      setAuthError(null);
+      const entry = savedAccountsRef.current.find((a) => a.uid === uid);
+      if (!entry || !entry.slotId) {
+        return { ok: false, needsAuth: true };
+      }
+
+      try {
+        const bundle = getSlotFirebase(entry.slotId);
+        await bundle.auth.authStateReady();
+        const slotUser = bundle.auth.currentUser;
+        if (!slotUser || slotUser.uid !== uid) {
+          markSlotLive(entry.slotId, false);
+          return { ok: false, needsAuth: true };
+        }
+
+        activateFirebaseSlot(entry.slotId);
+        markSlotLive(entry.slotId, true);
+        prevAuthUidRef.current = slotUser.uid;
+        setPlayerAccount(null);
+        setUser(slotUser);
+        setActiveSlotId(entry.slotId);
+        setAuthReady(true);
+
+        upsertSavedAccount({
+          ...entry,
+          lastUsedAt: Date.now(),
+        });
+
+        return { ok: true, role: entry.role };
+      } catch {
+        markSlotLive(entry.slotId, false);
+        return { ok: false, needsAuth: true };
+      }
+    },
+    [markSlotLive, upsertSavedAccount]
+  );
+
+  const signInWithGoogle = useCallback(
+    async (loginHint?: string, options?: AuthActionOptions): Promise<boolean> => {
+      setAuthError(null);
+      const targetSlotId = chooseTargetSlot(options);
+      try {
+        const targetAuth = getSlotFirebase(targetSlotId).auth;
+        const provider = createGoogleProvider(loginHint);
+        const cred = await signInWithPopup(targetAuth, provider);
+        await finalizeSlotSignIn(targetSlotId, cred.user);
+        return true;
+      } catch (error) {
+        setAuthError(mapFirebaseAuthError(error, 'google'));
+        console.error('Google Sign-In error:', error);
+        return false;
+      }
+    },
+    [chooseTargetSlot, finalizeSlotSignIn]
+  );
 
   const signInWithPhonePassword = useCallback(
-    async (phone: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      phone: string,
+      password: string,
+      options?: AuthActionOptions
+    ): Promise<{ ok: boolean; error?: string }> => {
       setAuthError(null);
       const email = phoneToSyntheticEmail(phone);
       if (!email) {
@@ -452,8 +654,11 @@ export function useFirebaseAuth(
         return { ok: false, error };
       }
 
+      const targetSlotId = chooseTargetSlot(options);
       try {
-        await signInWithEmailAndPassword(auth, email, password);
+        const targetAuth = getSlotFirebase(targetSlotId).auth;
+        const cred = await signInWithEmailAndPassword(targetAuth, email, password);
+        await finalizeSlotSignIn(targetSlotId, cred.user);
         return { ok: true };
       } catch (err) {
         const msg = mapFirebaseAuthError(err, 'login');
@@ -461,18 +666,21 @@ export function useFirebaseAuth(
         return { ok: false, error: msg };
       }
     },
-    []
+    [chooseTargetSlot, finalizeSlotSignIn]
   );
 
   const signUpWithPhonePassword = useCallback(
-    async (input: {
-      displayName: string;
-      phone: string;
-      password: string;
-      photoUrl: string;
-      favoriteShot: string;
-      bio: string;
-    }): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      input: {
+        displayName: string;
+        phone: string;
+        password: string;
+        photoUrl: string;
+        favoriteShot: string;
+        bio: string;
+      },
+      options?: AuthActionOptions
+    ): Promise<{ ok: boolean; error?: string }> => {
       setAuthError(null);
       const displayName = input.displayName.trim().slice(0, 120);
       if (!displayName) {
@@ -506,8 +714,10 @@ export function useFirebaseAuth(
         input.favoriteShot.trim().slice(0, 140) || pickLang('অলরাউন্ড', 'All-round');
       const bio = input.bio.trim().slice(0, 600);
 
+      const targetSlotId = chooseTargetSlot(options);
       try {
-        const cred = await createUserWithEmailAndPassword(auth, email, input.password);
+        const bundle = getSlotFirebase(targetSlotId);
+        const cred = await createUserWithEmailAndPassword(bundle.auth, email, input.password);
         try {
           await updateProfile(cred.user, {
             displayName,
@@ -517,7 +727,7 @@ export function useFirebaseAuth(
           // Non-fatal profile sync error
         }
 
-        await setDoc(doc(db, 'playerAccounts', cred.user.uid), {
+        await setDoc(doc(bundle.db, 'playerAccounts', cred.user.uid), {
           uid: cred.user.uid,
           email,
           phone: cleanedPhone,
@@ -530,6 +740,8 @@ export function useFirebaseAuth(
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+
+        await finalizeSlotSignIn(targetSlotId, cred.user);
         return { ok: true };
       } catch (err) {
         const msg = mapFirebaseAuthError(err, 'signup');
@@ -537,19 +749,47 @@ export function useFirebaseAuth(
         return { ok: false, error: msg };
       }
     },
-    []
+    [chooseTargetSlot, finalizeSlotSignIn]
   );
 
   const signOutUser = useCallback(async () => {
     setAuthError(null);
+    const signingOutSlotId = activeSlotId;
+    const signingOutUid = user?.uid ?? null;
     try {
-      await signOut(auth);
+      await signOut(getActiveAuth());
+      markSlotLive(signingOutSlotId, false);
+
+      const remaining = savedAccountsRef.current.filter((a) => a.uid !== signingOutUid);
+      setRawSavedAccounts(remaining);
+      persistSavedAccounts(remaining);
+
+      // If another live signed-in account exists on this device, switch straight to it smoothly
+      for (const candidate of remaining) {
+        if (!candidate.slotId) continue;
+        const bundle = getSlotFirebase(candidate.slotId);
+        await bundle.auth.authStateReady();
+        if (bundle.auth.currentUser) {
+          activateFirebaseSlot(candidate.slotId);
+          markSlotLive(candidate.slotId, true);
+          prevAuthUidRef.current = bundle.auth.currentUser.uid;
+          setPlayerAccount(null);
+          setUser(bundle.auth.currentUser);
+          setActiveSlotId(candidate.slotId);
+          return;
+        }
+      }
+
+      activateFirebaseSlot(DEFAULT_SLOT_ID);
+      prevAuthUidRef.current = null;
       setPlayerAccount(null);
+      setUser(null);
+      setActiveSlotId(DEFAULT_SLOT_ID);
     } catch (error) {
       console.error('Sign-out error:', error);
       setAuthError(pickLang('লগআউট করা যায়নি।', 'Failed to sign out.'));
     }
-  }, []);
+  }, [activeSlotId, user?.uid, markSlotLive]);
 
   const registerPlayerAccount = useCallback(
     async (input: {
@@ -583,7 +823,7 @@ export function useFirebaseAuth(
       const bio = input.bio.trim().slice(0, 600);
 
       try {
-        await setDoc(doc(db, 'playerAccounts', user.uid), {
+        await setDoc(doc(getActiveDb(), 'playerAccounts', user.uid), {
           uid: user.uid,
           email: user.email,
           phone,
@@ -641,8 +881,9 @@ export function useFirebaseAuth(
       const favoriteShot = input.favoriteShot.trim().slice(0, 140);
       const bio = input.bio.trim().slice(0, 600);
 
+      const activeDb = getActiveDb();
       try {
-        await updateDoc(doc(db, 'playerAccounts', user.uid), {
+        await updateDoc(doc(activeDb, 'playerAccounts', user.uid), {
           displayName,
           phone,
           photoUrl,
@@ -650,9 +891,8 @@ export function useFirebaseAuth(
           bio,
           updatedAt: serverTimestamp(),
         });
-        // Keep public Players directory card & photo in sync for approved players
         if (playerAccount.status === 'approved') {
-          const publicRef = doc(db, 'legacyPlayers', `acct_${user.uid}`);
+          const publicRef = doc(activeDb, 'legacyPlayers', `acct_${user.uid}`);
           try {
             const existing = await getDoc(publicRef);
             if (existing.exists()) {
@@ -700,16 +940,27 @@ export function useFirebaseAuth(
     [user, playerAccount, currentSeason]
   );
 
+  const savedAccounts = useMemo<SavedAccountEntry[]>(
+    () =>
+      rawSavedAccounts.map((acc) => ({
+        ...acc,
+        sessionActive: Boolean(acc.slotId && liveSlotIds.has(acc.slotId)),
+      })),
+    [rawSavedAccounts, liveSlotIds]
+  );
+
   const isApprovedPlayer = Boolean(!isAdmin && playerAccount?.status === 'approved');
 
   return {
     authReady,
+    activeSlotId,
     user,
     isAdmin,
     playerAccount,
     playerLoading,
     isApprovedPlayer,
     savedAccounts,
+    switchToAccount,
     removeSavedAccount,
     authError,
     clearAuthError: () => setAuthError(null),

@@ -11,11 +11,11 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType, sanitizeImageUrl } from '../firebase';
+import { getActiveDb, handleFirestoreError, OperationType, sanitizeImageUrl } from '../firebase';
 import type { PlayerAccount, PlayerAccountStatus } from '../types/legacy';
 import { pickLang } from '../utils/lang';
 
-export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
+export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1, sessionKey = 'default') {
   const [accounts, setAccounts] = useState<PlayerAccount[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +27,7 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
     }
 
     setLoading(true);
-    const q = query(collection(db, 'playerAccounts'), limit(100));
+    const q = query(collection(getActiveDb(), 'playerAccounts'), limit(100));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -53,12 +53,12 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
     );
 
     return () => unsub();
-  }, [isAdmin]);
+  }, [isAdmin, sessionKey]);
 
   const syncAccountToPublicPlayers = useCallback(
     async (account: PlayerAccount) => {
       const publicId = `acct_${account.uid}`;
-      const playerRef = doc(db, 'legacyPlayers', publicId);
+      const playerRef = doc(getActiveDb(), 'legacyPlayers', publicId);
       try {
         const existingSnap = await getDoc(playerRef);
         const safeName = (
@@ -117,7 +117,7 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
         };
       }
       try {
-        await updateDoc(doc(db, 'playerAccounts', uid), {
+        await updateDoc(doc(getActiveDb(), 'playerAccounts', uid), {
           status,
           updatedAt: serverTimestamp(),
         });
@@ -148,7 +148,7 @@ export function usePlayerApprovals(isAdmin: boolean, currentSeason = 1) {
         };
       }
       try {
-        await deleteDoc(doc(db, 'playerAccounts', uid));
+        await deleteDoc(doc(getActiveDb(), 'playerAccounts', uid));
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `playerAccounts/${uid}`);

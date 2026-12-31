@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeftRight,
+  Check,
   Eye,
   EyeOff,
   Loader2,
@@ -38,6 +39,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
     user,
     isAdmin,
     savedAccounts,
+    switchToAccount,
     removeSavedAccount,
     signInWithGoogle,
     signInWithPhonePassword,
@@ -59,9 +61,22 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
     setLocalError(null);
     clearAuthError();
 
+    // Instant 1-tap switch if Firebase already holds a live session for this account (zero password / zero popup!)
+    if (acc.sessionActive) {
+      setBusyUid(acc.uid);
+      const res = await switchToAccount(acc.uid);
+      setBusyUid(null);
+      if (res.ok) {
+        onSwitched?.(res.role ?? acc.role);
+        return;
+      }
+      // If session unexpectedly expired, fall through to reconnect once below
+    }
+
     if (acc.method === 'google') {
       setBusyUid(acc.uid);
-      const ok = await signInWithGoogle(acc.identifier || undefined);
+      // Use a fresh isolated slot when already signed in so the current account stays logged in too
+      const ok = await signInWithGoogle(acc.identifier || undefined, { newSlot: Boolean(user) });
       setBusyUid(null);
       if (ok) {
         onSwitched?.(acc.role);
@@ -69,7 +84,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
       return;
     }
 
-    // Phone & password account: prompt securely for password (never stored in localStorage)
+    // Legacy / expired phone account needs one-time password entry to re-establish a live slot
     if (!acc.identifier) {
       onOpenPage?.('login');
       return;
@@ -95,7 +110,9 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
       return;
     }
     setBusyUid(acc.uid);
-    const res = await signInWithPhonePassword(acc.identifier, phonePassword);
+    const res = await signInWithPhonePassword(acc.identifier, phonePassword, {
+      newSlot: Boolean(user),
+    });
     setBusyUid(null);
     if (res.ok) {
       setPhonePromptUid(null);
@@ -106,11 +123,12 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
     }
   };
 
-  const handleQuickAdminSwitch = async () => {
+  const handleQuickAdminAdd = async () => {
     setLocalError(null);
     clearAuthError();
     setBusyRoleAction('admin');
-    const ok = await signInWithGoogle(ADMIN_EMAIL);
+    // Sign in Admin inside a new isolated slot so the active Player stays logged in!
+    const ok = await signInWithGoogle(ADMIN_EMAIL, { newSlot: Boolean(user) });
     setBusyRoleAction(null);
     if (ok) {
       onSwitched?.('admin');
@@ -141,7 +159,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
           <span>
             {user
               ? t('অ্যাকাউন্ট সুইচ করুন', 'Switch Account')
-              : t('সংরক্ষিত অ্যাকাউন্ট (দ্রুত সুইচ)', 'Saved Accounts (Quick Switch)')}
+              : t('লগইন করা অ্যাকাউন্ট', 'Signed-in Accounts')}
           </span>
         </div>
         {user && onOpenPage && (
@@ -170,13 +188,14 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
         </div>
       )}
 
-      {/* Remembered accounts list */}
+      {/* Logged-in accounts list */}
       {otherAccounts.length > 0 && (
         <div className="space-y-2">
           {otherAccounts.map((acc) => {
             const isEntryAdmin = acc.role === 'admin';
             const isBusy = busyUid === acc.uid;
             const isPromptOpen = phonePromptUid === acc.uid;
+            const isLive = Boolean(acc.sessionActive);
             return (
               <div
                 key={acc.uid}
@@ -197,11 +216,19 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
                     onClick={() => void handleSelectAccount(acc)}
                     className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer disabled:opacity-60"
                   >
-                    <AvatarImage
-                      src={acc.photoUrl}
-                      alt={acc.displayName}
-                      sizeClass="w-9 h-9"
-                    />
+                    <div className="relative shrink-0">
+                      <AvatarImage
+                        src={acc.photoUrl}
+                        alt={acc.displayName}
+                        sizeClass="w-9 h-9"
+                      />
+                      {isLive && (
+                        <span
+                          title={t('সরাসরি কানেক্ট হবে', 'Instant switch ready')}
+                          className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0B0714] absolute -bottom-0.5 -right-0.5"
+                        />
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         {isEntryAdmin ? (
@@ -236,14 +263,16 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
                             : 'text-purple-300/70'
                         }`}
                       >
-                        {isEntryAdmin
-                          ? t('অ্যাডমিন', 'Admin')
-                          : t('প্লেয়ার', 'Player')}
-                        {acc.identifier ? ` · ${acc.identifier}` : ''}
+                        {isEntryAdmin ? t('অ্যাডমিন', 'Admin') : t('প্লেয়ার', 'Player')}
+                        {isLive
+                          ? ` · ${t('লগইন আছে', 'Signed in')}`
+                          : acc.identifier
+                          ? ` · ${acc.identifier}`
+                          : ''}
                       </div>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0 ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0 ${
                         isEntryAdmin
                           ? 'bg-emerald-600 text-white'
                           : 'bg-purple-600 text-white'
@@ -251,17 +280,19 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
                     >
                       {isBusy ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : isLive ? (
+                        <Check className="w-3 h-3" />
                       ) : (
                         <ArrowLeftRight className="w-3 h-3" />
                       )}
-                      {t('সুইচ', 'Switch')}
+                      {isLive ? t('কানেক্ট', 'Switch') : t('সংযুক্ত', 'Connect')}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => removeSavedAccount(acc.uid)}
-                    aria-label={t('তালিকা থেকে সরান', 'Remove from list')}
-                    title={t('তালিকা থেকে সরান', 'Remove from list')}
+                    aria-label={t('অ্যাকাউন্ট সরান', 'Remove account')}
+                    title={t('অ্যাকাউন্ট সরান', 'Remove account')}
                     className={`p-1.5 rounded-lg cursor-pointer shrink-0 transition-colors ${
                       isSky
                         ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
@@ -272,8 +303,8 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
                   </button>
                 </div>
 
-                {/* Inline password entry when switching to a saved Phone Player account */}
-                {isPromptOpen && acc.method === 'phone' && (
+                {/* Fallback one-time password entry ONLY if this phone slot has no live session yet */}
+                {!isLive && isPromptOpen && acc.method === 'phone' && (
                   <form
                     onSubmit={(e) => void handleSubmitPhoneSwitch(e, acc)}
                     className={`px-2.5 pb-2.5 pt-2 border-t flex items-center gap-2 ${
@@ -291,7 +322,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
                         autoFocus
                         value={phonePassword}
                         onChange={(e) => setPhonePassword(e.target.value)}
-                        placeholder={t('পাসওয়ার্ড দিন', 'Enter password')}
+                        placeholder={t('একবার পাসওয়ার্ড দিন', 'Enter password once')}
                         className={`w-full rounded-lg border pl-8 pr-8 py-1.5 text-xs focus:outline-none ${
                           isSky
                             ? 'bg-white border-sky-200 text-slate-900 focus:border-sky-500'
@@ -336,7 +367,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
         </div>
       )}
 
-      {/* Direct fallback actions so Admin <-> Player switch always works even before both are saved */}
+      {/* Add second role without logging out the current account */}
       {showRoleActions && user && (
         <div className="grid grid-cols-1 gap-2">
           {isAdmin && !hasSavedPlayer && onOpenPage && (
@@ -350,14 +381,14 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
               }`}
             >
               <UserCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('প্লেয়ার অ্যাকাউন্টে সুইচ করুন', 'Switch to Player Account')}</span>
+              <span>{t('প্লেয়ার অ্যাকাউন্ট যোগ করুন', 'Add Player Account')}</span>
             </button>
           )}
           {!isAdmin && !hasSavedAdmin && (
             <button
               type="button"
               disabled={busyRoleAction === 'admin'}
-              onClick={() => void handleQuickAdminSwitch()}
+              onClick={() => void handleQuickAdminAdd()}
               className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 ${
                 isSky
                   ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
@@ -369,7 +400,7 @@ export const SwitchAccountPanel: React.FC<SwitchAccountPanelProps> = ({
               ) : (
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>{t('অ্যাডমিন অ্যাকাউন্টে সুইচ করুন', 'Switch to Admin Account')}</span>
+              <span>{t('অ্যাডমিন অ্যাকাউন্ট যোগ করুন', 'Add Admin Account')}</span>
             </button>
           )}
         </div>

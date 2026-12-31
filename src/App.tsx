@@ -82,12 +82,12 @@ export default function App() {
   const auth = useFirebaseAuth();
   const { isAdmin, user, playerAccount, isApprovedPlayer } = auth;
 
-  const store = useTournamentStore(isAdmin);
+  const store = useTournamentStore(isAdmin, auth.activeSlotId);
   const localStore = useLocalTournamentStore();
-  const legacyStore = useLegacyStore(isAdmin);
+  const legacyStore = useLegacyStore(isAdmin, auth.activeSlotId);
   const { state } = store;
   const { legacy } = legacyStore;
-  const approvals = usePlayerApprovals(isAdmin, legacy.club.currentSeason);
+  const approvals = usePlayerApprovals(isAdmin, legacy.club.currentSeason, auth.activeSlotId);
 
   const [showIntro, setShowIntro] = useState(true);
   const [appMode, setAppMode] = useState<AppMode>('home');
@@ -359,13 +359,23 @@ export default function App() {
   const userLabel = isAdmin
     ? t('অ্যাডমিন', 'Admin')
     : playerAccount?.displayName || user?.displayName || '';
-  const alternateAccount = auth.savedAccounts.find((acc) => acc.uid !== user?.uid);
+  const alternateAccounts = useMemo(
+    () =>
+      auth.savedAccounts
+        .filter((acc) => acc.uid !== user?.uid)
+        .map((acc) => ({
+          ...acc,
+          displayName: tx(acc.displayName),
+        })),
+    [auth.savedAccounts, user?.uid, tx]
+  );
+  const alternateAccount = alternateAccounts[0];
   const alternateAccountLabel = alternateAccount
     ? alternateAccount.role === 'admin'
       ? t('সুইচ: অ্যাডমিন অ্যাকাউন্ট', 'Switch: Admin Account')
       : t(
-          `সুইচ: ${tx(alternateAccount.displayName)}`,
-          `Switch: ${tx(alternateAccount.displayName)}`
+          `সুইচ: ${alternateAccount.displayName}`,
+          `Switch: ${alternateAccount.displayName}`
         )
     : undefined;
 
@@ -1213,6 +1223,7 @@ export default function App() {
         pendingCount={approvals.pendingCount}
         userLabel={userLabel}
         alternateAccountLabel={alternateAccountLabel}
+        alternateAccounts={alternateAccounts}
         onClose={() => setShowMoreMenu(false)}
         onSelectTheme={setTheme}
         onOpenThemePicker={() => setShowThemePicker(true)}
@@ -1222,6 +1233,15 @@ export default function App() {
         onOpenSettings={() => setShowSettings(true)}
         onOpenAuth={handleOpenAccount}
         onOpenSwitchAccount={() => handleOpenSwitchPage(isAdmin ? 'login' : 'admin')}
+        onQuickSwitchAccount={(uid) => {
+          void auth.switchToAccount(uid).then((res) => {
+            if (res.ok && res.role) {
+              handleAccountSwitched(res.role);
+            } else {
+              setShowAuthModal(true);
+            }
+          });
+        }}
       />
 
       {/* Dedicated Theme Picker Modal */}

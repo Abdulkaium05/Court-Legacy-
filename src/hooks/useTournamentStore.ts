@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { createDefaultKnockout, createEmptyTournament, createSeedTournament } from '../data/seed';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { getActiveDb, handleFirestoreError, OperationType } from '../firebase';
 import type {
   GameSetScore,
   Group,
@@ -85,7 +85,7 @@ function loadInitialState(): TournamentState {
   }
 }
 
-export function useTournamentStore(isAdmin: boolean) {
+export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
   const [state, setState] = useState<TournamentState>(loadInitialState);
   const [lastSavedAt, setLastSavedAt] = useState<number>(Date.now());
   const [isRemoteLive, setIsRemoteLive] = useState<boolean>(false);
@@ -97,7 +97,7 @@ export function useTournamentStore(isAdmin: boolean) {
 
   // Real-time listener: every viewer & approved player sees live admin updates instantly
   useEffect(() => {
-    const ref = doc(db, 'liveTournament', 'current');
+    const ref = doc(getActiveDb(), 'liveTournament', 'current');
     const unsub = onSnapshot(
       ref,
       (snap) => {
@@ -118,7 +118,7 @@ export function useTournamentStore(isAdmin: boolean) {
       }
     );
     return () => unsub();
-  }, [isAdmin]);
+  }, [isAdmin, sessionKey]);
 
   // Persist local cache immediately
   useEffect(() => {
@@ -135,7 +135,7 @@ export function useTournamentStore(isAdmin: boolean) {
       if (!isAdmin) return;
       setCloudSaving(true);
       try {
-        await setDoc(doc(db, 'liveTournament', 'current'), {
+        await setDoc(doc(getActiveDb(), 'liveTournament', 'current'), {
           version: 1,
           settings: {
             title: String(snapshot.settings.title || 'Badminton Tournament').slice(0, 200),

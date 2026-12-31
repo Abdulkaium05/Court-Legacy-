@@ -112,7 +112,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setFeedback(null);
     clearAuthError();
     setAdminSigningIn(true);
-    const ok = await signInWithGoogle(ADMIN_EMAIL);
+    const ok = await signInWithGoogle(ADMIN_EMAIL, { newSlot: Boolean(showSwitchForm && user) });
     setAdminSigningIn(false);
     if (ok && (showSwitchForm || user)) {
       setShowSwitchForm(false);
@@ -132,7 +132,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
     setSubmitting(true);
-    const res = await signInWithPhonePassword(loginPhone, loginPassword);
+    const res = await signInWithPhonePassword(loginPhone, loginPassword, {
+      newSlot: Boolean(showSwitchForm && user),
+    });
     setSubmitting(false);
     if (!res.ok) {
       setFeedback({ ok: false, text: res.error || t('লগইন করা যায়নি।', 'Login failed.') });
@@ -181,14 +183,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     setSubmitting(true);
-    const res = await signUpWithPhonePassword({
-      displayName: fullName,
-      phone: signupPhone,
-      password: signupPassword,
-      photoUrl,
-      favoriteShot,
-      bio,
-    });
+    const res = await signUpWithPhonePassword(
+      {
+        displayName: fullName,
+        phone: signupPhone,
+        password: signupPassword,
+        photoUrl,
+        favoriteShot,
+        bio,
+      },
+      { newSlot: Boolean(showSwitchForm && user) }
+    );
     setSubmitting(false);
 
     if (res.ok) {

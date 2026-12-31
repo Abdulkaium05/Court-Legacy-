@@ -12,7 +12,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { createInitialLegacyData } from '../data/legacyMock';
-import { db, handleFirestoreError, OperationType, sanitizeImageUrl } from '../firebase';
+import { getActiveDb, handleFirestoreError, OperationType, sanitizeImageUrl } from '../firebase';
 import type {
   ArchivedTournament,
   LegacyClubInfo,
@@ -45,7 +45,7 @@ function loadLegacyCache(): LegacyState {
   }
 }
 
-export function useLegacyStore(isAdmin: boolean) {
+export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
   const [legacy, setLegacy] = useState<LegacyState>(loadLegacyCache);
   const [remoteHasClub, setRemoteHasClub] = useState(false);
   const [remoteCounts, setRemoteCounts] = useState({ memories: 0, players: 0, tournaments: 0 });
@@ -63,8 +63,9 @@ export function useLegacyStore(isAdmin: boolean) {
 
   // Real-time Firestore listeners (public read-only content, zero PII)
   useEffect(() => {
+    const activeDb = getActiveDb();
     const unsubClub = onSnapshot(
-      doc(db, 'club', 'main'),
+      doc(activeDb, 'club', 'main'),
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
@@ -91,7 +92,7 @@ export function useLegacyStore(isAdmin: boolean) {
     );
 
     const unsubMemories = onSnapshot(
-      query(collection(db, 'memories'), limit(100)),
+      query(collection(activeDb, 'memories'), limit(100)),
       (snap) => {
         setRemoteCounts((c) => ({ ...c, memories: snap.size }));
         if (!snap.empty) {
@@ -120,7 +121,7 @@ export function useLegacyStore(isAdmin: boolean) {
     );
 
     const unsubPlayers = onSnapshot(
-      query(collection(db, 'legacyPlayers'), limit(150)),
+      query(collection(activeDb, 'legacyPlayers'), limit(150)),
       (snap) => {
         setRemoteCounts((c) => ({ ...c, players: snap.size }));
         if (!snap.empty) {
@@ -151,7 +152,7 @@ export function useLegacyStore(isAdmin: boolean) {
     );
 
     const unsubTours = onSnapshot(
-      query(collection(db, 'tournamentsHistory'), limit(100)),
+      query(collection(activeDb, 'tournamentsHistory'), limit(100)),
       (snap) => {
         setRemoteCounts((c) => ({ ...c, tournaments: snap.size }));
         if (!snap.empty) {
@@ -188,7 +189,7 @@ export function useLegacyStore(isAdmin: boolean) {
       unsubPlayers();
       unsubTours();
     };
-  }, []);
+  }, [sessionKey]);
 
   const updateClub = useCallback(
     async (patch: Partial<LegacyClubInfo>): Promise<{ ok: boolean; error?: string }> => {
@@ -202,7 +203,7 @@ export function useLegacyStore(isAdmin: boolean) {
       setLegacy((prev) => ({ ...prev, club: next }));
       setSyncError(null);
       try {
-        await setDoc(doc(db, 'club', 'main'), {
+        await setDoc(doc(getActiveDb(), 'club', 'main'), {
           brandName: next.brandName.trim().slice(0, 100) || 'Court Legacy',
           foundedYear: Math.max(1900, Math.min(2100, Math.round(Number(next.foundedYear) || 2018))),
           currentSeason: Math.max(1, Math.min(200, Math.round(Number(next.currentSeason) || 1))),
@@ -258,7 +259,7 @@ export function useLegacyStore(isAdmin: boolean) {
         players: [{ id, ...payload }, ...prev.players],
       }));
       try {
-        await setDoc(doc(db, 'legacyPlayers', id), {
+        await setDoc(doc(getActiveDb(), 'legacyPlayers', id), {
           ...payload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -310,7 +311,7 @@ export function useLegacyStore(isAdmin: boolean) {
         players: prev.players.map((p) => (p.id === id ? { id, ...payload } : p)),
       }));
       try {
-        await updateDoc(doc(db, 'legacyPlayers', id), {
+        await updateDoc(doc(getActiveDb(), 'legacyPlayers', id), {
           ...payload,
           updatedAt: serverTimestamp(),
         });
@@ -318,7 +319,7 @@ export function useLegacyStore(isAdmin: boolean) {
       } catch (err) {
         // Fallback if doc only existed in local seed
         try {
-          await setDoc(doc(db, 'legacyPlayers', id), {
+          await setDoc(doc(getActiveDb(), 'legacyPlayers', id), {
             ...payload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -349,7 +350,7 @@ export function useLegacyStore(isAdmin: boolean) {
         players: prev.players.filter((p) => p.id !== id),
       }));
       try {
-        await deleteDoc(doc(db, 'legacyPlayers', id));
+        await deleteDoc(doc(getActiveDb(), 'legacyPlayers', id));
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `legacyPlayers/${id}`);
@@ -388,7 +389,7 @@ export function useLegacyStore(isAdmin: boolean) {
         memories: [{ id, ...payload }, ...prev.memories],
       }));
       try {
-        await setDoc(doc(db, 'memories', id), {
+        await setDoc(doc(getActiveDb(), 'memories', id), {
           ...payload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -434,14 +435,14 @@ export function useLegacyStore(isAdmin: boolean) {
         memories: prev.memories.map((m) => (m.id === id ? { id, ...payload } : m)),
       }));
       try {
-        await updateDoc(doc(db, 'memories', id), {
+        await updateDoc(doc(getActiveDb(), 'memories', id), {
           ...payload,
           updatedAt: serverTimestamp(),
         });
         return { ok: true };
       } catch {
         try {
-          await setDoc(doc(db, 'memories', id), {
+          await setDoc(doc(getActiveDb(), 'memories', id), {
             ...payload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -472,7 +473,7 @@ export function useLegacyStore(isAdmin: boolean) {
         memories: prev.memories.filter((m) => m.id !== id),
       }));
       try {
-        await deleteDoc(doc(db, 'memories', id));
+        await deleteDoc(doc(getActiveDb(), 'memories', id));
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `memories/${id}`);
@@ -511,7 +512,7 @@ export function useLegacyStore(isAdmin: boolean) {
         tournaments: [{ id, ...payload }, ...prev.tournaments],
       }));
       try {
-        await setDoc(doc(db, 'tournamentsHistory', id), {
+        await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
           ...payload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -569,14 +570,14 @@ export function useLegacyStore(isAdmin: boolean) {
         tournaments: prev.tournaments.map((t) => (t.id === id ? { id, ...payload } : t)),
       }));
       try {
-        await updateDoc(doc(db, 'tournamentsHistory', id), {
+        await updateDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
           ...payload,
           updatedAt: serverTimestamp(),
         });
         return { ok: true };
       } catch {
         try {
-          await setDoc(doc(db, 'tournamentsHistory', id), {
+          await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
             ...payload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -629,7 +630,7 @@ export function useLegacyStore(isAdmin: boolean) {
         };
       });
       try {
-        await setDoc(doc(db, 'tournamentsHistory', id), {
+        await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
           ...payload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -662,7 +663,7 @@ export function useLegacyStore(isAdmin: boolean) {
         tournaments: prev.tournaments.filter((t) => t.id !== id),
       }));
       try {
-        await deleteDoc(doc(db, 'tournamentsHistory', id));
+        await deleteDoc(doc(getActiveDb(), 'tournamentsHistory', id));
         return { ok: true };
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `tournamentsHistory/${id}`);
@@ -686,9 +687,9 @@ export function useLegacyStore(isAdmin: boolean) {
     setSyncError(null);
     try {
       const seed = legacy;
-      const batch = writeBatch(db);
+      const batch = writeBatch(getActiveDb());
 
-      batch.set(doc(db, 'club', 'main'), {
+      batch.set(doc(getActiveDb(), 'club', 'main'), {
         brandName: seed.club.brandName.trim().slice(0, 100) || 'Court Legacy',
         foundedYear: Math.round(Number(seed.club.foundedYear) || 2018),
         currentSeason: Math.round(Number(seed.club.currentSeason) || 1),
@@ -702,7 +703,7 @@ export function useLegacyStore(isAdmin: boolean) {
       });
 
       for (const mem of seed.memories) {
-        batch.set(doc(db, 'memories', mem.id), {
+        batch.set(doc(getActiveDb(), 'memories', mem.id), {
           year: Math.round(mem.year),
           season: Math.round(mem.season),
           dateLabel: mem.dateLabel.slice(0, 120),
@@ -718,7 +719,7 @@ export function useLegacyStore(isAdmin: boolean) {
       }
 
       for (const p of seed.players) {
-        batch.set(doc(db, 'legacyPlayers', p.id), {
+        batch.set(doc(getActiveDb(), 'legacyPlayers', p.id), {
           name: p.name.slice(0, 120),
           role: p.role.slice(0, 140),
           joinedSeason: Math.round(p.joinedSeason),
@@ -735,7 +736,7 @@ export function useLegacyStore(isAdmin: boolean) {
       }
 
       for (const t of seed.tournaments) {
-        batch.set(doc(db, 'tournamentsHistory', t.id), {
+        batch.set(doc(getActiveDb(), 'tournamentsHistory', t.id), {
           name: t.name.slice(0, 200),
           year: Math.round(t.year),
           season: Math.round(t.season),

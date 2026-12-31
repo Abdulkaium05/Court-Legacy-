@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Award,
   CalendarDays,
+  Check,
   Coins,
   Crown,
   Globe,
@@ -24,8 +25,10 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import type { SavedAccountEntry } from '../hooks/useFirebaseAuth';
 import type { AppTab } from '../types';
 import { THEME_OPTIONS, type AppTheme } from '../types/theme';
+import { AvatarImage } from './AvatarImage';
 import { PWAInstallButton } from './PWAControls';
 
 export type { AppTheme } from '../types/theme';
@@ -42,6 +45,7 @@ interface MoreMenuDrawerProps {
   pendingCount: number;
   userLabel?: string;
   alternateAccountLabel?: string;
+  alternateAccounts?: SavedAccountEntry[];
   onClose: () => void;
   onSelectTheme: (theme: AppTheme) => void;
   onOpenThemePicker: () => void;
@@ -51,6 +55,7 @@ interface MoreMenuDrawerProps {
   onOpenSettings: () => void;
   onOpenAuth: () => void;
   onOpenSwitchAccount?: () => void;
+  onQuickSwitchAccount?: (uid: string) => void;
 }
 
 const TOURNAMENT_LINKS: Array<{
@@ -82,6 +87,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   pendingCount,
   userLabel,
   alternateAccountLabel,
+  alternateAccounts = [],
   onClose,
   onSelectTheme,
   onOpenThemePicker,
@@ -91,6 +97,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   onOpenSettings,
   onOpenAuth,
   onOpenSwitchAccount,
+  onQuickSwitchAccount,
 }) => {
   const { lang, setLang, t, num } = useLanguage();
 
@@ -218,6 +225,57 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                 </div>
               </div>
             </button>
+            {isSignedIn && alternateAccounts.length > 0 && onQuickSwitchAccount && (
+              <div className="space-y-1.5">
+                {alternateAccounts.map((acc) => {
+                  const isEntryAdmin = acc.role === 'admin';
+                  const isLive = Boolean(acc.sessionActive);
+                  return (
+                    <button
+                      key={acc.uid}
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (isLive) {
+                          onQuickSwitchAccount(acc.uid);
+                        } else {
+                          onOpenSwitchAccount?.();
+                        }
+                      }}
+                      className={`w-full flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left cursor-pointer transition-colors ${
+                        isEntryAdmin
+                          ? isSky
+                            ? 'border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
+                            : 'border-emerald-500/35 bg-[#06130E] hover:border-emerald-400/60'
+                          : isSky
+                          ? 'border-sky-200 bg-white hover:bg-sky-50'
+                          : 'border-purple-500/25 bg-[#120B21] hover:border-purple-400/55'
+                      }`}
+                    >
+                      <div className="relative shrink-0">
+                        <AvatarImage src={acc.photoUrl} alt={acc.displayName} sizeClass="w-7 h-7" />
+                        {isLive && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#0B0714] absolute -bottom-0.5 -right-0.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className={`text-xs font-bold truncate ${isSky ? 'text-slate-900' : 'text-white'}`}>
+                          {isEntryAdmin ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account') : acc.displayName}
+                        </div>
+                        <div className={`text-[10px] truncate ${isSky ? 'text-slate-500' : 'text-purple-300/70'}`}>
+                          {isLive ? t('সরাসরি সুইচ (পাসওয়ার্ড লাগবে না)', 'Instant switch') : t('সংযুক্ত করুন', 'Reconnect')}
+                        </div>
+                      </div>
+                      {isLive ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      ) : (
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {isSignedIn && onOpenSwitchAccount && (
               <button
                 type="button"
@@ -234,7 +292,9 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-purple-400" />
                   <span className="truncate">
-                    {alternateAccountLabel || t('সুইচ অ্যাকাউন্ট', 'Switch Account')}
+                    {alternateAccounts.length > 0
+                      ? t('অন্য অ্যাকাউন্ট যোগ করুন', 'Add Another Account')
+                      : alternateAccountLabel || t('সুইচ অ্যাকাউন্ট', 'Switch Account')}
                   </span>
                 </span>
                 <span className="text-[10px] opacity-70 shrink-0">
