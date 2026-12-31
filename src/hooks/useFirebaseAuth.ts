@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -30,6 +31,54 @@ import type { PlayerAccount } from '../types/legacy';
 import { pickLang } from '../utils/lang';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+const SAVED_ACCOUNTS_KEY = 'court_legacy_saved_accounts_v1';
+const MAX_SAVED_ACCOUNTS = 6;
+
+export interface SavedAccountEntry {
+  uid: string;
+  role: 'admin' | 'player';
+  method: 'google' | 'phone';
+  displayName: string;
+  photoUrl: string;
+  /** Non-sensitive login hint: email for Google accounts, phone number for phone accounts. */
+  identifier: string;
+  lastUsedAt: number;
+}
+
+function loadSavedAccounts(): SavedAccountEntry[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is SavedAccountEntry =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.uid === 'string' &&
+              (item.role === 'admin' || item.role === 'player') &&
+              (item.method === 'google' || item.method === 'phone') &&
+              typeof item.displayName === 'string' &&
+              typeof item.identifier === 'string'
+          )
+      )
+      .slice(0, MAX_SAVED_ACCOUNTS);
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedAccounts(list: SavedAccountEntry[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list.slice(0, MAX_SAVED_ACCOUNTS)));
+  } catch {
+    // localStorage unavailable
+  }
+}
 
 export function toAsciiDigits(raw: string): string {
   let out = raw;
@@ -168,9 +217,11 @@ export interface AuthState {
   playerAccount: PlayerAccount | null;
   playerLoading: boolean;
   isApprovedPlayer: boolean;
+  savedAccounts: SavedAccountEntry[];
+  removeSavedAccount: (uid: string) => void;
   authError: string | null;
   clearAuthError: () => void;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (loginHint?: string) => Promise<boolean>;
   signInWithPhonePassword: (
     phone: string,
     password: string
@@ -208,7 +259,28 @@ export function useFirebaseAuth(
   const [playerAccount, setPlayerAccount] = useState<PlayerAccount | null>(null);
   const [playerLoading, setPlayerLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccountEntry[]>(loadSavedAccounts);
   const syncedPlayerUidRef = useRef<string | null>(null);
+  const prevAuthUidRef = useRef<string | null>(null);
+
+  const upsertSavedAccount = useCallback((entry: SavedAccountEntry) => {
+    setSavedAccounts((prev) => {
+      const next = [entry, ...prev.filter((item) => item.uid !== entry.uid)].slice(
+        0,
+        MAX_SAVED_ACCOUNTS
+      );
+      persistSavedAccounts(next);
+      return next;
+    });
+  }, []);
+
+  const removeSavedAccount = useCallback((uid: string) => {
+    setSavedAccounts((prev) => {
+      const next = prev.filter((item) => item.uid !== uid);
+      persistSavedAccounts(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     void testConnection();
@@ -216,6 +288,11 @@ export function useFirebaseAuth(
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (fbUser) => {
+      const nextUid = fbUser?.uid ?? null;
+      if (prevAuthUidRef.current !== nextUid) {
+        setPlayerAccount(null);
+        prevAuthUidRef.current = nextUid;
+      }
       setUser(fbUser);
       setAuthReady(true);
     });
@@ -227,6 +304,20 @@ export function useFirebaseAuth(
       user.emailVerified &&
       user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()
   );
+
+  // Remember verified admin account metadata locally for one-tap switching
+  useEffect(() => {
+    if (!user || !isAdmin) return;
+    upsertSavedAccount({
+      uid: user.uid,
+      role: 'admin',
+      method: 'google',
+      displayName: (user.displayName || 'Admin').trim().slice(0, 120),
+      photoUrl: sanitizeImageUrl(user.photoURL),
+      identifier: user.email || ADMIN_EMAIL,
+      lastUsedAt: Date.now(),
+    });
+  }, [user, isAdmin, upsertSavedAccount]);
 
   // Subscribe to signed-in non-admin user's own account status
   useEffect(() => {
@@ -242,7 +333,19 @@ export function useFirebaseAuth(
       ref,
       (snap) => {
         if (snap.exists()) {
-          setPlayerAccount(snap.data() as PlayerAccount);
+          const data = snap.data() as PlayerAccount;
+          setPlayerAccount(data);
+          const isPhone = isSyntheticPhoneEmail(user.email);
+          const identifier = isPhone ? (data.phone || '') : (user.email || '');
+          upsertSavedAccount({
+            uid: user.uid,
+            role: 'player',
+            method: isPhone ? 'phone' : 'google',
+            displayName: (data.displayName || user.displayName || 'Player').trim().slice(0, 120),
+            photoUrl: sanitizeImageUrl(data.photoUrl || user.photoURL),
+            identifier,
+            lastUsedAt: Date.now(),
+          });
         } else {
           setPlayerAccount(null);
         }
@@ -256,7 +359,7 @@ export function useFirebaseAuth(
     );
 
     return () => unsub();
-  }, [user, isAdmin]);
+  }, [user, isAdmin, upsertSavedAccount]);
 
   // Automatically ensure an approved logged-in player appears in the public Players directory
   useEffect(() => {
@@ -310,13 +413,21 @@ export function useFirebaseAuth(
     })();
   }, [user, isAdmin, playerAccount, currentSeason]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (loginHint?: string): Promise<boolean> => {
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const provider = loginHint ? new GoogleAuthProvider() : googleProvider;
+      provider.setCustomParameters(
+        loginHint
+          ? { prompt: 'select_account', login_hint: loginHint }
+          : { prompt: 'select_account' }
+      );
+      await signInWithPopup(auth, provider);
+      return true;
     } catch (error) {
       setAuthError(mapFirebaseAuthError(error, 'google'));
       console.error('Google Sign-In error:', error);
+      return false;
     }
   }, []);
 
@@ -598,6 +709,8 @@ export function useFirebaseAuth(
     playerAccount,
     playerLoading,
     isApprovedPlayer,
+    savedAccounts,
+    removeSavedAccount,
     authError,
     clearAuthError: () => setAuthError(null),
     signInWithGoogle,

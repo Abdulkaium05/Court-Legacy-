@@ -98,6 +98,7 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAuthPage, setShowAuthPage] = useState(false);
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'signup' | 'admin'>('login');
+  const [authForceSwitch, setAuthForceSwitch] = useState(false);
   const [viewerMode, setViewerMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -136,15 +137,36 @@ export default function App() {
     if (user) {
       setShowAuthModal(true);
     } else {
+      setAuthForceSwitch(false);
       setAuthInitialTab('login');
       setShowAuthPage(true);
     }
   }, [user]);
 
+  const handleOpenSwitchPage = useCallback((tab: 'login' | 'signup' | 'admin') => {
+    setShowAuthModal(false);
+    setAuthInitialTab(tab);
+    setAuthForceSwitch(true);
+    setShowAuthPage(true);
+  }, []);
+
+  const handleAccountSwitched = useCallback(
+    (targetRole: 'admin' | 'player') => {
+      setAuthForceSwitch(false);
+      setShowAuthPage(false);
+      setShowAuthModal(false);
+      if (targetRole === 'player' && appMode === 'admin') {
+        setAppMode('home');
+      }
+    },
+    [appMode]
+  );
+
   const handleOpenAdminLogin = useCallback(() => {
     if (user) {
       setShowAuthModal(true);
     } else {
+      setAuthForceSwitch(false);
       setAuthInitialTab('admin');
       setShowAuthPage(true);
     }
@@ -337,6 +359,15 @@ export default function App() {
   const userLabel = isAdmin
     ? t('অ্যাডমিন', 'Admin')
     : playerAccount?.displayName || user?.displayName || '';
+  const alternateAccount = auth.savedAccounts.find((acc) => acc.uid !== user?.uid);
+  const alternateAccountLabel = alternateAccount
+    ? alternateAccount.role === 'admin'
+      ? t('সুইচ: অ্যাডমিন অ্যাকাউন্ট', 'Switch: Admin Account')
+      : t(
+          `সুইচ: ${tx(alternateAccount.displayName)}`,
+          `Switch: ${tx(alternateAccount.displayName)}`
+        )
+    : undefined;
 
   const needsAuthGate =
     auth.authReady && !isAdmin && !isApprovedPlayer && !viewerMode;
@@ -353,12 +384,20 @@ export default function App() {
           clubHeroImageUrl={legacy.club.heroImageUrl}
           theme={theme}
           initialTab={authInitialTab}
+          forceSwitch={authForceSwitch}
+          onCancelSwitch={() => {
+            setAuthForceSwitch(false);
+            setShowAuthPage(false);
+          }}
+          onAccountSwitched={handleAccountSwitched}
           onContinueAsViewer={handleContinueAsViewer}
           onEnterApp={() => {
+            setAuthForceSwitch(false);
             setShowAuthPage(false);
             navigateMode('home');
           }}
           onOpenAdminStudio={() => {
+            setAuthForceSwitch(false);
             setShowAuthPage(false);
             navigateMode('admin');
           }}
@@ -1173,6 +1212,7 @@ export default function App() {
         isAdmin={isAdmin}
         pendingCount={approvals.pendingCount}
         userLabel={userLabel}
+        alternateAccountLabel={alternateAccountLabel}
         onClose={() => setShowMoreMenu(false)}
         onSelectTheme={setTheme}
         onOpenThemePicker={() => setShowThemePicker(true)}
@@ -1181,6 +1221,7 @@ export default function App() {
         onNavigateHost={(tab) => enterHostTournament(tab)}
         onOpenSettings={() => setShowSettings(true)}
         onOpenAuth={handleOpenAccount}
+        onOpenSwitchAccount={() => handleOpenSwitchPage(isAdmin ? 'login' : 'admin')}
       />
 
       {/* Dedicated Theme Picker Modal */}
@@ -1235,6 +1276,8 @@ export default function App() {
           auth={auth}
           onClose={() => setShowAuthModal(false)}
           onOpenAdminStudio={() => navigateMode('admin')}
+          onOpenSwitchPage={handleOpenSwitchPage}
+          onAccountSwitched={handleAccountSwitched}
         />
       )}
 

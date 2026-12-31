@@ -18,17 +18,22 @@ import {
   type AuthState,
 } from '../hooks/useFirebaseAuth';
 import { AvatarImage } from './AvatarImage';
+import { SwitchAccountPanel } from './SwitchAccountPanel';
 
 interface AuthModalProps {
   auth: AuthState;
   onClose: () => void;
   onOpenAdminStudio?: () => void;
+  onOpenSwitchPage?: (tab: 'login' | 'signup' | 'admin') => void;
+  onAccountSwitched?: (targetRole: 'admin' | 'player') => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   auth,
   onClose,
   onOpenAdminStudio,
+  onOpenSwitchPage,
+  onAccountSwitched,
 }) => {
   const { t } = useLanguage();
   const {
@@ -201,6 +206,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* 1) Signed Out State */}
         {!user && (
           <div className="space-y-4">
+            <SwitchAccountPanel
+              auth={auth}
+              showRoleActions={false}
+              onSwitched={(role) => {
+                onClose();
+                onAccountSwitched?.(role);
+              }}
+            />
+
             <button
               type="button"
               onClick={() => {
@@ -292,6 +306,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {t('লগআউট', 'Sign Out')}
               </button>
             </div>
+
+            <SwitchAccountPanel
+              auth={auth}
+              onOpenPage={(tab) => {
+                onClose();
+                onOpenSwitchPage?.(tab);
+              }}
+              onSwitched={(role) => {
+                onClose();
+                onAccountSwitched?.(role);
+              }}
+            />
           </div>
         )}
 
@@ -416,6 +442,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 )}
               </p>
             </div>
+            <SwitchAccountPanel
+              auth={auth}
+              onOpenPage={(tab) => {
+                onClose();
+                onOpenSwitchPage?.(tab);
+              }}
+              onSwitched={(role) => {
+                onClose();
+                onAccountSwitched?.(role);
+              }}
+            />
             <button
               type="button"
               onClick={() => void signOutUser()}
@@ -442,6 +479,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 )}
               </p>
             </div>
+            <SwitchAccountPanel
+              auth={auth}
+              onOpenPage={(tab) => {
+                onClose();
+                onOpenSwitchPage?.(tab);
+              }}
+              onSwitched={(role) => {
+                onClose();
+                onAccountSwitched?.(role);
+              }}
+            />
             <button
               type="button"
               onClick={() => void signOutUser()}
@@ -549,6 +597,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {t('লগআউট', 'Sign Out')}
               </button>
             </div>
+
+            <SwitchAccountPanel
+              auth={auth}
+              onOpenPage={(tab) => {
+                onClose();
+                onOpenSwitchPage?.(tab);
+              }}
+              onSwitched={(role) => {
+                onClose();
+                onAccountSwitched?.(role);
+              }}
+            />
           </form>
         )}
       </div>

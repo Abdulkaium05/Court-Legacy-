@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import {
+  ArrowLeftRight,
   Award,
   CalendarDays,
   Coins,
@@ -40,6 +41,7 @@ interface MoreMenuDrawerProps {
   isAdmin: boolean;
   pendingCount: number;
   userLabel?: string;
+  alternateAccountLabel?: string;
   onClose: () => void;
   onSelectTheme: (theme: AppTheme) => void;
   onOpenThemePicker: () => void;
@@ -48,6 +50,7 @@ interface MoreMenuDrawerProps {
   onNavigateHost: (tab?: AppTab) => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
+  onOpenSwitchAccount?: () => void;
 }
 
 const TOURNAMENT_LINKS: Array<{
@@ -78,6 +81,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   isAdmin,
   pendingCount,
   userLabel,
+  alternateAccountLabel,
   onClose,
   onSelectTheme,
   onOpenThemePicker,
@@ -86,6 +90,7 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
   onNavigateHost,
   onOpenSettings,
   onOpenAuth,
+  onOpenSwitchAccount,
 }) => {
   const { lang, setLang, t, num } = useLanguage();
 
@@ -173,45 +178,71 @@ export const MoreMenuDrawer: React.FC<MoreMenuDrawerProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
-          {/* Account Card */}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenAuth();
-            }}
-            className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left cursor-pointer transition-colors ${
-              isSky
-                ? 'border-sky-200 bg-sky-50/70 hover:bg-sky-100/70'
-                : 'border-purple-500/30 bg-[#140D24] hover:border-purple-400/60'
-            }`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-purple-600/90 text-white flex items-center justify-center shrink-0">
-              {isAdmin ? (
-                <ShieldCheck className="w-4 h-4" />
-              ) : isSignedIn ? (
-                <UserCheck className="w-4 h-4" />
-              ) : (
-                <LogIn className="w-4 h-4" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className={`text-sm font-bold truncate ${isSky ? 'text-slate-900' : 'text-white'}`}>
-                {isAdmin
-                  ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account')
-                  : isSignedIn
-                  ? userLabel || t('খেলোয়াড় প্রোফাইল', 'Player Profile')
-                  : t('সাইন-ইন / সাইন-আপ', 'Sign In / Sign Up')}
+          {/* Account Card + Switch Account Shortcut */}
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAuth();
+              }}
+              className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left cursor-pointer transition-colors ${
+                isSky
+                  ? 'border-sky-200 bg-sky-50/70 hover:bg-sky-100/70'
+                  : 'border-purple-500/30 bg-[#140D24] hover:border-purple-400/60'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-xl bg-purple-600/90 text-white flex items-center justify-center shrink-0">
+                {isAdmin ? (
+                  <ShieldCheck className="w-4 h-4" />
+                ) : isSignedIn ? (
+                  <UserCheck className="w-4 h-4" />
+                ) : (
+                  <LogIn className="w-4 h-4" />
+                )}
               </div>
-              <div className={`text-[11px] truncate ${isSky ? 'text-slate-500' : 'text-purple-300/75'}`}>
-                {isAdmin
-                  ? t('পূর্ণ এডিট অ্যাক্সেস সক্রিয়', 'Full admin access active')
-                  : isSignedIn
-                  ? t('খেলোয়াড় প্রোফাইল দেখুন', 'View player profile')
-                  : t('মোবাইল ও পাসওয়ার্ড / Google', 'Phone & password / Google')}
+              <div className="min-w-0 flex-1">
+                <div className={`text-sm font-bold truncate ${isSky ? 'text-slate-900' : 'text-white'}`}>
+                  {isAdmin
+                    ? t('অ্যাডমিন অ্যাকাউন্ট', 'Admin Account')
+                    : isSignedIn
+                    ? userLabel || t('খেলোয়াড় প্রোফাইল', 'Player Profile')
+                    : t('সাইন-ইন / সাইন-আপ', 'Sign In / Sign Up')}
+                </div>
+                <div className={`text-[11px] truncate ${isSky ? 'text-slate-500' : 'text-purple-300/75'}`}>
+                  {isAdmin
+                    ? t('পূর্ণ এডিট অ্যাক্সেস সক্রিয়', 'Full admin access active')
+                    : isSignedIn
+                    ? t('খেলোয়াড় প্রোফাইল দেখুন', 'View player profile')
+                    : t('মোবাইল ও পাসওয়ার্ড / Google', 'Phone & password / Google')}
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+            {isSignedIn && onOpenSwitchAccount && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSwitchAccount();
+                }}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                  isSky
+                    ? 'border-sky-200 bg-white hover:bg-sky-50 text-sky-800'
+                    : 'border-purple-500/25 bg-[#120B21] hover:border-purple-400/50 text-purple-100'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-purple-400" />
+                  <span className="truncate">
+                    {alternateAccountLabel || t('সুইচ অ্যাকাউন্ট', 'Switch Account')}
+                  </span>
+                </span>
+                <span className="text-[10px] opacity-70 shrink-0">
+                  {t('বদলান', 'Switch')}
+                </span>
+              </button>
+            )}
+          </div>
 
           {/* Language Switcher — Strictly Bangla & English ONLY */}
           <div className="space-y-2">

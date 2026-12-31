@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -28,6 +29,7 @@ import {
 } from '../hooks/useFirebaseAuth';
 import type { AppTheme } from '../types/theme';
 import { AvatarImage } from './AvatarImage';
+import { SwitchAccountPanel } from './SwitchAccountPanel';
 
 interface AuthPageProps {
   auth: AuthState;
@@ -38,6 +40,9 @@ interface AuthPageProps {
   clubHeroImageUrl?: string;
   theme: AppTheme;
   initialTab?: 'login' | 'signup' | 'admin';
+  forceSwitch?: boolean;
+  onCancelSwitch?: () => void;
+  onAccountSwitched?: (targetRole: 'admin' | 'player') => void;
   onContinueAsViewer: () => void;
   onEnterApp: () => void;
   onOpenAdminStudio: () => void;
@@ -53,6 +58,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   clubHeroImageUrl,
   theme,
   initialTab = 'login',
+  forceSwitch = false,
+  onCancelSwitch,
+  onAccountSwitched,
   onContinueAsViewer,
   onEnterApp,
   onOpenAdminStudio,
@@ -75,6 +83,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const { lang, setLang, t, num } = useLanguage();
   const isSky = theme === 'sky';
   const [mode, setMode] = useState<'login' | 'signup' | 'admin'>(initialTab);
+  const [showSwitchForm, setShowSwitchForm] = useState(forceSwitch);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [adminSigningIn, setAdminSigningIn] = useState(false);
@@ -103,10 +112,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setFeedback(null);
     clearAuthError();
     setAdminSigningIn(true);
-    try {
-      await signInWithGoogle();
-    } finally {
-      setAdminSigningIn(false);
+    const ok = await signInWithGoogle(ADMIN_EMAIL);
+    setAdminSigningIn(false);
+    if (ok && (showSwitchForm || user)) {
+      setShowSwitchForm(false);
+      onAccountSwitched?.('admin');
     }
   };
 
@@ -126,6 +136,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setSubmitting(false);
     if (!res.ok) {
       setFeedback({ ok: false, text: res.error || t('লগইন করা যায়নি।', 'Login failed.') });
+    } else if (showSwitchForm || user) {
+      setShowSwitchForm(false);
+      onAccountSwitched?.('player');
     }
   };
 
@@ -423,9 +436,49 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 </div>
               )}
 
-              {/* STATE A: Signed Out — Login / Sign Up / Admin Tabs */}
-              {!user && (
+              {/* STATE A: Signed Out — OR Switching Account While Signed In */}
+              {(!user || showSwitchForm) && (
                 <>
+                  {user && showSwitchForm && (
+                    <div
+                      className={`rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs ${
+                        isSky
+                          ? 'border-sky-200 bg-sky-50 text-sky-900'
+                          : 'border-purple-500/30 bg-[#120B21] text-purple-100'
+                      }`}
+                    >
+                      <span className="truncate">
+                        {t('বর্তমান অ্যাকাউন্ট:', 'Active:')}{' '}
+                        <strong>
+                          {isAdmin
+                            ? t('অ্যাডমিন', 'Admin')
+                            : playerAccount?.displayName || user.displayName || t('প্লেয়ার', 'Player')}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowSwitchForm(false);
+                          onCancelSwitch?.();
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold text-purple-300 hover:underline shrink-0 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        {t('ফিরে যান', 'Back')}
+                      </button>
+                    </div>
+                  )}
+
+                  <SwitchAccountPanel
+                    auth={auth}
+                    isSky={isSky}
+                    showRoleActions={false}
+                    onSwitched={(role) => {
+                      setShowSwitchForm(false);
+                      onAccountSwitched?.(role);
+                    }}
+                  />
+
                   <div
                     className={`grid grid-cols-3 gap-1 p-1 rounded-2xl border ${
                       isSky
@@ -861,7 +914,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE B: Signed in as Admin */}
-              {user && isAdmin && (
+              {user && !showSwitchForm && isAdmin && (
                 <div className="space-y-4">
                   <div className="admin-console-surface relative overflow-hidden rounded-2xl border border-emerald-400/45 bg-[#040B08] p-4 space-y-3 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.45)]">
                     <span aria-hidden="true" className="admin-scan-bar" />
@@ -906,6 +959,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       {t('হোমপেজে যান', 'Enter App')}
                     </button>
                   </div>
+                  <SwitchAccountPanel
+                    auth={auth}
+                    isSky={isSky}
+                    onOpenPage={(tab) => {
+                      switchMode(tab);
+                      setShowSwitchForm(true);
+                    }}
+                    onSwitched={(role) => onAccountSwitched?.(role)}
+                  />
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
@@ -918,7 +980,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE C: Checking Player Account */}
-              {user && !isAdmin && playerLoading && (
+              {user && !showSwitchForm && !isAdmin && playerLoading && (
                 <div
                   className={`py-8 text-center text-sm ${
                     isSky ? 'text-slate-600' : 'text-purple-200/80'
@@ -929,7 +991,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE D: New Google/Auth User Without Firestore Profile */}
-              {user && !isAdmin && !playerLoading && !playerAccount && (
+              {user && !showSwitchForm && !isAdmin && !playerLoading && !playerAccount && (
                 <form onSubmit={handleCompleteGoogleProfile} className="space-y-3.5">
                   <div
                     className={`rounded-xl border px-3.5 py-2.5 text-xs ${
@@ -1023,7 +1085,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE E: Pending Approval */}
-              {user && !isAdmin && playerAccount?.status === 'pending' && (
+              {user && !showSwitchForm && !isAdmin && playerAccount?.status === 'pending' && (
                 <div className="space-y-4">
                   <div
                     className={`rounded-2xl border p-5 text-center space-y-2.5 ${
@@ -1068,6 +1130,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     <Eye className="w-4 h-4" />
                     {t('ভিউয়ার হিসেবে দেখুন', 'Continue as Viewer')}
                   </button>
+                  <SwitchAccountPanel
+                    auth={auth}
+                    isSky={isSky}
+                    onOpenPage={(tab) => {
+                      switchMode(tab);
+                      setShowSwitchForm(true);
+                    }}
+                    onSwitched={(role) => onAccountSwitched?.(role)}
+                  />
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
@@ -1080,7 +1151,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE F: Rejected */}
-              {user && !isAdmin && playerAccount?.status === 'rejected' && (
+              {user && !showSwitchForm && !isAdmin && playerAccount?.status === 'rejected' && (
                 <div className="space-y-4">
                   <div
                     className={`rounded-2xl border p-5 text-center space-y-2.5 ${
@@ -1116,6 +1187,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     <Eye className="w-4 h-4" />
                     {t('ভিউয়ার হিসেবে দেখুন', 'Continue as Viewer')}
                   </button>
+                  <SwitchAccountPanel
+                    auth={auth}
+                    isSky={isSky}
+                    onOpenPage={(tab) => {
+                      switchMode(tab);
+                      setShowSwitchForm(true);
+                    }}
+                    onSwitched={(role) => onAccountSwitched?.(role)}
+                  />
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
@@ -1128,7 +1208,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               )}
 
               {/* STATE G: Approved Player */}
-              {user && !isAdmin && playerAccount?.status === 'approved' && (
+              {user && !showSwitchForm && !isAdmin && playerAccount?.status === 'approved' && (
                 <div className="space-y-4">
                   <div
                     className={`rounded-2xl border p-4 flex items-center gap-3.5 ${
@@ -1168,6 +1248,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     {t('অ্যাপে প্রবেশ করুন', 'Enter App')}
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  <SwitchAccountPanel
+                    auth={auth}
+                    isSky={isSky}
+                    onOpenPage={(tab) => {
+                      switchMode(tab);
+                      setShowSwitchForm(true);
+                    }}
+                    onSwitched={(role) => onAccountSwitched?.(role)}
+                  />
                   <button
                     type="button"
                     onClick={() => void signOutUser()}
