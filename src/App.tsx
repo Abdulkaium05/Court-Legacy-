@@ -48,6 +48,7 @@ import { useLanguage } from './context/LanguageContext';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth';
 import { useLegacyStore } from './hooks/useLegacyStore';
 import { useLocalTournamentStore } from './hooks/useLocalTournamentStore';
+import { useMatchPredictions } from './hooks/useMatchPredictions';
 import { usePlayerApprovals } from './hooks/usePlayerApprovals';
 import { useTournamentStore } from './hooks/useTournamentStore';
 import type { AppTab, GameSetScore, KnockoutSlotKey } from './types';
@@ -88,6 +89,12 @@ export default function App() {
   const { state } = store;
   const { legacy } = legacyStore;
   const approvals = usePlayerApprovals(isAdmin, legacy.club.currentSeason, auth.activeSlotId);
+  const predictions = useMatchPredictions(
+    user?.uid ?? null,
+    isApprovedPlayer,
+    playerAccount,
+    auth.activeSlotId
+  );
 
   const [showIntro, setShowIntro] = useState(true);
   const [appMode, setAppMode] = useState<AppMode>('home');
@@ -616,9 +623,13 @@ export default function App() {
             groups={state.groups}
             knockout={state.knockout}
             defaultMatchTime={state.settings.defaultMatchTime}
+            predictions={predictions}
+            isApprovedPlayer={isApprovedPlayer}
+            onRequirePlayerAuth={handleOpenAccount}
             onEnterTournament={() => enterTournament()}
             onOpenHost={() => enterHostTournament()}
             onOpenMatches={() => enterTournament('matches')}
+            onOpenKnockout={() => enterTournament('knockout')}
             onOpenPlayers={() => navigateMode('players')}
             onOpenHistory={() => navigateMode('history')}
           />
@@ -1069,6 +1080,9 @@ export default function App() {
                 matches={activeState.matches}
                 defaultDeuceRule={activeState.settings.defaultDeuceRule}
                 legacyPlayers={legacy.players}
+                predictions={!isHostMode ? predictions : undefined}
+                isApprovedPlayer={isApprovedPlayer}
+                onRequirePlayerAuth={handleOpenAccount}
                 onSelectPlayer={setSelectedQuickPlayer}
                 onOpenLinkIds={() => setShowLinkIdsModal(true)}
                 onAddMatch={activeStore.addMatch}
@@ -1119,6 +1133,9 @@ export default function App() {
                 matches={activeState.matches}
                 knockout={activeState.knockout}
                 legacyPlayers={legacy.players}
+                predictions={!isHostMode ? predictions : undefined}
+                isApprovedPlayer={isApprovedPlayer}
+                onRequirePlayerAuth={handleOpenAccount}
                 onSelectPlayer={setSelectedQuickPlayer}
                 onOpenLinkIds={() => setShowLinkIdsModal(true)}
                 autoSavedNotice={!isHostMode ? autoSavedNotice : null}

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { isValidImageUrl } from '../firebase';
+import type { ImageTransform } from '../types/legacy';
+import { getImageTransformStyle } from '../utils/imageTransform';
 
 interface AvatarImageProps {
   src?: string | null;
@@ -8,6 +10,7 @@ interface AvatarImageProps {
   textClass?: string;
   roundedClass?: string;
   className?: string;
+  transform?: ImageTransform;
 }
 
 export const AvatarImage: React.FC<AvatarImageProps> = ({
@@ -17,6 +20,7 @@ export const AvatarImage: React.FC<AvatarImageProps> = ({
   textClass = 'text-lg',
   roundedClass = 'rounded-2xl',
   className = '',
+  transform,
 }) => {
   const [errored, setErrored] = useState(false);
 
@@ -29,13 +33,18 @@ export const AvatarImage: React.FC<AvatarImageProps> = ({
 
   if (valid) {
     return (
-      <img
-        src={src!.trim()}
-        alt={alt}
-        referrerPolicy="no-referrer"
-        onError={() => setErrored(true)}
-        className={`${sizeClass} ${roundedClass} object-cover border border-purple-400/35 bg-[#120B21] shrink-0 ${className}`}
-      />
+      <div
+        className={`${sizeClass} ${roundedClass} overflow-hidden border border-purple-400/35 bg-[#120B21] shrink-0 ${className}`}
+      >
+        <img
+          src={src!.trim()}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          onError={() => setErrored(true)}
+          style={getImageTransformStyle(transform)}
+          className="w-full h-full object-cover"
+        />
+      </div>
     );
   }
 

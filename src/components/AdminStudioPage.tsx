@@ -5,15 +5,19 @@ import {
   CheckCircle2,
   Clock,
   CloudUpload,
+  Crown,
   Edit3,
   History,
   Image as ImageIcon,
+  Medal,
   Phone,
   Plus,
   RotateCcw,
   Search,
   Settings,
+  Shield,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trash2,
   UserCheck,
@@ -34,6 +38,7 @@ import { isValidImageUrl } from '../firebase';
 import { isSyntheticPhoneEmail } from '../hooks/useFirebaseAuth';
 import type {
   ArchivedTournament,
+  ImageTransform,
   LegacyClubInfo,
   LegacyMemory,
   LegacyPlayer,
@@ -41,8 +46,15 @@ import type {
   MemoryImageKey,
   PlayerAccount,
 } from '../types/legacy';
+import {
+  DEFAULT_IMAGE_TRANSFORM,
+  getImageTransformStyle,
+  normalizeImageTransform,
+} from '../utils/imageTransform';
+import { formatPlayerIdCode } from '../utils/playerIdentity';
 import { AvatarImage } from './AvatarImage';
 import { AchievementBadgeChip, SeasonEmblemBar } from './BadgeEmblem';
+import { ImagePositionEditor } from './ImagePositionEditor';
 
 type AdminTab = 'approvals' | 'posts' | 'players' | 'badges' | 'history' | 'club';
 
@@ -121,6 +133,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   const [mStory, setMStory] = useState('');
   const [mImageKey, setMImageKey] = useState<MemoryImageKey>('hero');
   const [mImageUrl, setMImageUrl] = useState('');
+  const [mImageTransform, setMImageTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
 
   // Player form state (create or edit)
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
@@ -133,6 +146,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   const [pShot, setPShot] = useState('');
   const [pBio, setPBio] = useState('');
   const [pPhotoUrl, setPPhotoUrl] = useState('');
+  const [pPhotoTransform, setPPhotoTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
   const [pBadges, setPBadges] = useState<string[]>([]);
 
   // Tournament history form state (create or edit)
@@ -148,6 +162,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   const [tNotes, setTNotes] = useState('');
   const [tImageKey, setTImageKey] = useState<MemoryImageKey>('trophy');
   const [tImageUrl, setTImageUrl] = useState('');
+  const [tImageTransform, setTImageTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
+  const [tChampionPhotoUrl, setTChampionPhotoUrl] = useState('');
+  const [tChampionPhotoTransform, setTChampionPhotoTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
+  const [tRunnerUpPhotoUrl, setTRunnerUpPhotoUrl] = useState('');
+  const [tRunnerUpPhotoTransform, setTRunnerUpPhotoTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
+  const [tMvpPlayerId, setTMvpPlayerId] = useState('');
+  const [tMvpName, setTMvpName] = useState('');
+  const [tTeamCarryPlayerId, setTTeamCarryPlayerId] = useState('');
+  const [tTeamCarryName, setTTeamCarryName] = useState('');
 
   // Club settings form state
   const [clubDraft, setClubDraft] = useState<LegacyClubInfo>(legacy.club);
@@ -201,6 +224,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setMStory('');
     setMImageKey('hero');
     setMImageUrl('');
+    setMImageTransform({ ...DEFAULT_IMAGE_TRANSFORM });
   };
 
   const startEditMemory = (mem: LegacyMemory) => {
@@ -214,6 +238,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setMStory(mem.story);
     setMImageKey(mem.imageKey);
     setMImageUrl(mem.imageUrl || '');
+    setMImageTransform(normalizeImageTransform(mem.imageTransform));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -240,6 +265,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       story: mStory.trim() || mSummary.trim(),
       imageKey: mImageKey,
       imageUrl: mImageUrl.trim(),
+      imageTransform: normalizeImageTransform(mImageTransform),
     };
 
     const res = editingMemId
@@ -270,6 +296,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setPShot('');
     setPBio('');
     setPPhotoUrl('');
+    setPPhotoTransform({ ...DEFAULT_IMAGE_TRANSFORM });
     setPBadges([]);
   };
 
@@ -284,6 +311,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setPShot(pl.favoriteShot);
     setPBio(pl.bio);
     setPPhotoUrl(pl.photoUrl || '');
+    setPPhotoTransform(normalizeImageTransform(pl.photoTransform));
     setPBadges(Array.isArray(pl.badges) ? [...pl.badges] : []);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -393,6 +421,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       favoriteShot: pShot.trim() || t('অলরাউন্ড', 'All-Round'),
       bio: pBio.trim() || t('Court Legacy ক্লাবের নিয়মিত খেলোয়াড়।', 'Regular player at Court Legacy club.'),
       photoUrl: pPhotoUrl.trim(),
+      photoTransform: normalizeImageTransform(pPhotoTransform),
       badges: pBadges,
     };
 
@@ -426,6 +455,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setTNotes('');
     setTImageKey('trophy');
     setTImageUrl('');
+    setTImageTransform({ ...DEFAULT_IMAGE_TRANSFORM });
+    setTChampionPhotoUrl('');
+    setTChampionPhotoTransform({ ...DEFAULT_IMAGE_TRANSFORM });
+    setTRunnerUpPhotoUrl('');
+    setTRunnerUpPhotoTransform({ ...DEFAULT_IMAGE_TRANSFORM });
+    setTMvpPlayerId('');
+    setTMvpName('');
+    setTTeamCarryPlayerId('');
+    setTTeamCarryName('');
   };
 
   const startEditTour = (tour: ArchivedTournament) => {
@@ -441,24 +479,42 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setTNotes(tour.notes);
     setTImageKey(tour.imageKey);
     setTImageUrl(tour.imageUrl || '');
+    setTImageTransform(normalizeImageTransform(tour.imageTransform));
+    setTChampionPhotoUrl(tour.championPhotoUrl || '');
+    setTChampionPhotoTransform(normalizeImageTransform(tour.championPhotoTransform));
+    setTRunnerUpPhotoUrl(tour.runnerUpPhotoUrl || '');
+    setTRunnerUpPhotoTransform(normalizeImageTransform(tour.runnerUpPhotoTransform));
+    setTMvpPlayerId(tour.mvpPlayerId || '');
+    setTMvpName(tour.mvpName || '');
+    setTTeamCarryPlayerId(tour.teamCarryPlayerId || '');
+    setTTeamCarryName(tour.teamCarryName || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSaveTour = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tName.trim()) return;
-    if (tImageUrl.trim() && !isValidImageUrl(tImageUrl)) {
+    if (
+      (tImageUrl.trim() && !isValidImageUrl(tImageUrl)) ||
+      (tChampionPhotoUrl.trim() && !isValidImageUrl(tChampionPhotoUrl)) ||
+      (tRunnerUpPhotoUrl.trim() && !isValidImageUrl(tRunnerUpPhotoUrl))
+    ) {
       notify(
         false,
         t(
-          'ছবির লিংকটি https:// বা http:// দিয়ে শুরু হতে হবে।',
-          'Image URL must start with https:// or http://.'
+          'সব ছবির লিংক https:// বা http:// দিয়ে শুরু হতে হবে।',
+          'All image URLs must start with https:// or http://.'
         )
       );
       return;
     }
     const existingTour = editingTourId
       ? legacy.tournaments.find((tour) => tour.id === editingTourId)
+      : undefined;
+
+    const mvpPlayer = tMvpPlayerId ? legacy.players.find((p) => p.id === tMvpPlayerId) : undefined;
+    const carryPlayer = tTeamCarryPlayerId
+      ? legacy.players.find((p) => p.id === tTeamCarryPlayerId)
       : undefined;
 
     const payload = {
@@ -476,6 +532,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       notes: tNotes.trim(),
       imageKey: tImageKey,
       imageUrl: tImageUrl.trim(),
+      imageTransform: normalizeImageTransform(tImageTransform),
+      championPhotoUrl: tChampionPhotoUrl.trim(),
+      championPhotoTransform: normalizeImageTransform(tChampionPhotoTransform),
+      runnerUpPhotoUrl: tRunnerUpPhotoUrl.trim(),
+      runnerUpPhotoTransform: normalizeImageTransform(tRunnerUpPhotoTransform),
+      mvpPlayerId: mvpPlayer ? mvpPlayer.id : '',
+      mvpName: mvpPlayer ? mvpPlayer.name : tMvpName.trim(),
+      teamCarryPlayerId: carryPlayer ? carryPlayer.id : '',
+      teamCarryName: carryPlayer ? carryPlayer.name : tTeamCarryName.trim(),
       table: existingTour?.table ?? [],
     };
 
@@ -718,14 +783,14 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             </div>
 
             {(isValidImageUrl(mImageUrl) || mImageKey) && (
-              <div className="rounded-xl overflow-hidden border border-purple-500/25 aspect-[16/7] bg-[#0B0714]">
-                <img
-                  src={isValidImageUrl(mImageUrl) ? mImageUrl.trim() : LEGACY_IMAGES[mImageKey]}
-                  alt="Cover preview"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <ImagePositionEditor
+                src={isValidImageUrl(mImageUrl) ? mImageUrl.trim() : LEGACY_IMAGES[mImageKey]}
+                alt={t('পোস্ট কভার প্রিভিউ', 'Post cover preview')}
+                value={mImageTransform}
+                onChange={setMImageTransform}
+                aspectClass="aspect-[16/7]"
+                badgeLabel={isValidImageUrl(mImageUrl) ? t('কাস্টম ছবি', 'Custom Photo') : t('ডিফল্ট ছবি', 'Default Photo')}
+              />
             )}
 
             <div>
@@ -785,12 +850,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 key={mem.id}
                 className="court-panel rounded-2xl p-4 flex items-center gap-4"
               >
-                <img
-                  src={isValidImageUrl(mem.imageUrl) ? mem.imageUrl!.trim() : LEGACY_IMAGES[mem.imageKey]}
-                  alt={mem.title}
-                  referrerPolicy="no-referrer"
-                  className="w-20 h-16 rounded-xl object-cover border border-purple-500/25 shrink-0"
-                />
+                <div className="w-20 h-16 rounded-xl overflow-hidden border border-purple-500/25 shrink-0 bg-[#0B0714]">
+                  <img
+                    src={isValidImageUrl(mem.imageUrl) ? mem.imageUrl!.trim() : LEGACY_IMAGES[mem.imageKey]}
+                    alt={mem.title}
+                    referrerPolicy="no-referrer"
+                    style={getImageTransformStyle(mem.imageTransform)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-purple-300/80">
                     {mem.year} · {t(`সিজন ${num(mem.season)}`, `Season ${mem.season}`)}
@@ -852,20 +920,41 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-4">
-              <AvatarImage src={pPhotoUrl} alt={pName || 'P'} sizeClass="w-16 h-16" textClass="text-2xl" />
-              <div className="flex-1">
-                <label className="block text-xs text-purple-200 mb-1">
-                  {t('খেলোয়াড়ের ছবির লিংক (Image URL)', 'Player Photo URL')}
-                </label>
-                <input
-                  type="url"
-                  value={pPhotoUrl}
-                  onChange={(e) => setPPhotoUrl(e.target.value)}
-                  placeholder="https://example.com/player.jpg"
-                  className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+            <div className="space-y-3">
+              <div className="flex items-center gap-4">
+                <AvatarImage
+                  src={pPhotoUrl}
+                  alt={pName || 'P'}
+                  sizeClass="w-16 h-16"
+                  textClass="text-2xl"
+                  transform={pPhotoTransform}
                 />
+                <div className="flex-1 min-w-0">
+                  <label className="block text-xs text-purple-200 mb-1">
+                    {t('খেলোয়াড়ের ছবির লিংক (Image URL)', 'Player Photo URL')}
+                  </label>
+                  <input
+                    type="url"
+                    value={pPhotoUrl}
+                    onChange={(e) => setPPhotoUrl(e.target.value)}
+                    placeholder="https://example.com/player.jpg"
+                    className="w-full rounded-xl bg-[#0B0714] border border-purple-500/30 px-3 py-2 text-sm text-white"
+                  />
+                </div>
               </div>
+
+              {isValidImageUrl(pPhotoUrl) && (
+                <div className="max-w-[240px]">
+                  <ImagePositionEditor
+                    src={pPhotoUrl.trim()}
+                    alt={pName || t('খেলোয়াড়ের ছবি', 'Player photo')}
+                    value={pPhotoTransform}
+                    onChange={setPPhotoTransform}
+                    aspectClass="aspect-square"
+                    compact
+                  />
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1036,7 +1125,12 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 key={pl.id}
                 className="court-panel rounded-2xl p-4 flex items-center gap-3.5"
               >
-                <AvatarImage src={pl.photoUrl} alt={pl.name} sizeClass="w-12 h-12" />
+                <AvatarImage
+                  src={pl.photoUrl}
+                  alt={pl.name}
+                  sizeClass="w-12 h-12"
+                  transform={pl.photoTransform}
+                />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-white truncate">{pl.name}</div>
                   <div className="text-xs text-purple-300/80 truncate">{pl.role}</div>
@@ -1144,7 +1238,13 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                           : 'border-purple-500/20 bg-[#0B0714] hover:border-purple-400/45'
                       }`}
                     >
-                      <AvatarImage src={pl.photoUrl} alt={pl.name} sizeClass="w-10 h-10" textClass="text-sm" />
+                      <AvatarImage
+                        src={pl.photoUrl}
+                        alt={pl.name}
+                        sizeClass="w-10 h-10"
+                        textClass="text-sm"
+                        transform={pl.photoTransform}
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-bold text-white truncate">{pl.name}</div>
                         <div className="text-[11px] text-purple-300/75 truncate">
@@ -1186,6 +1286,7 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                           alt={selectedBadgePlayer.name}
                           sizeClass="w-14 h-14"
                           textClass="text-xl"
+                          transform={selectedBadgePlayer.photoTransform}
                         />
                         <div className="min-w-0">
                           <h2 className="text-xl font-bold text-white truncate">
@@ -1455,6 +1556,154 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               </div>
             </div>
 
+            <ImagePositionEditor
+              src={isValidImageUrl(tImageUrl) ? tImageUrl.trim() : LEGACY_IMAGES[tImageKey]}
+              alt={t('টুর্নামেন্ট কভার প্রিভিউ', 'Tournament cover preview')}
+              value={tImageTransform}
+              onChange={setTImageTransform}
+              aspectClass="aspect-[16/7]"
+              compact
+              badgeLabel={isValidImageUrl(tImageUrl) ? t('কাস্টম কভার', 'Custom Cover') : t('ডিফল্ট কভার', 'Default Cover')}
+            />
+
+            {/* Champion & Runner-up Animated Frame Photos */}
+            <div className="rounded-2xl border border-amber-400/25 bg-[#0B0714]/70 p-3.5 space-y-3">
+              <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                <Crown className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t('চ্যাম্পিয়ন (গোল্ডেন) ও রানার্স আপ (সিলভার) ছবি', 'Champion & Runner-up Photos')}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200">
+                    <Crown className="w-3 h-3 text-amber-300" />
+                    <span>{t('চ্যাম্পিয়ন ছবির URL', 'Champion Photo URL')}</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={tChampionPhotoUrl}
+                    onChange={(e) => setTChampionPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl bg-[#07050D] border border-amber-400/35 px-3 py-2 text-xs text-white"
+                  />
+                  {isValidImageUrl(tChampionPhotoUrl) && (
+                    <ImagePositionEditor
+                      src={tChampionPhotoUrl.trim()}
+                      alt={t('চ্যাম্পিয়ন ছবি', 'Champion photo')}
+                      value={tChampionPhotoTransform}
+                      onChange={setTChampionPhotoTransform}
+                      aspectClass="aspect-square"
+                      compact
+                      showPresets={false}
+                      badgeLabel="CHAMPION"
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-200">
+                    <Medal className="w-3 h-3 text-slate-300" />
+                    <span>{t('রানার্স আপ ছবির URL', 'Runner-up Photo URL')}</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={tRunnerUpPhotoUrl}
+                    onChange={(e) => setTRunnerUpPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full rounded-xl bg-[#07050D] border border-slate-400/35 px-3 py-2 text-xs text-white"
+                  />
+                  {isValidImageUrl(tRunnerUpPhotoUrl) && (
+                    <ImagePositionEditor
+                      src={tRunnerUpPhotoUrl.trim()}
+                      alt={t('রানার্স আপ ছবি', 'Runner-up photo')}
+                      value={tRunnerUpPhotoTransform}
+                      onChange={setTRunnerUpPhotoTransform}
+                      aspectClass="aspect-square"
+                      compact
+                      showPresets={false}
+                      badgeLabel="RUNNER-UP"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* MVP & Team Carry Player Honors Selection */}
+            <div className="rounded-2xl border border-emerald-400/25 bg-[#0B0714]/70 p-3.5 space-y-3">
+              <div className="text-xs font-bold text-emerald-200 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t('MVP ও টিম ক্যারি প্লেয়ার নির্বাচন', 'Select MVP & Team Carry')}</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200">
+                    <Sparkles className="w-3 h-3 text-amber-300" />
+                    <span>{t('MVP প্লেয়ার', 'MVP Player')}</span>
+                  </label>
+                  <select
+                    value={tMvpPlayerId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setTMvpPlayerId(id);
+                      const found = legacy.players.find((p) => p.id === id);
+                      if (found) setTMvpName(found.name);
+                    }}
+                    className="w-full rounded-xl bg-[#07050D] border border-amber-400/30 px-2.5 py-2 text-xs text-white"
+                  >
+                    <option value="">{t('প্লেয়ার নির্বাচন করুন...', 'Select player...')}</option>
+                    {legacy.players.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {formatPlayerIdCode(p.id)}
+                      </option>
+                    ))}
+                  </select>
+                  {!tMvpPlayerId && (
+                    <input
+                      type="text"
+                      value={tMvpName}
+                      onChange={(e) => setTMvpName(e.target.value)}
+                      placeholder={t('অথবা নাম লিখুন (ঐচ্ছিক)', 'Or type name (optional)')}
+                      className="w-full rounded-xl bg-[#07050D] border border-purple-500/25 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-200">
+                    <Shield className="w-3 h-3 text-emerald-300" />
+                    <span>{t('টিম ক্যারি প্লেয়ার', 'Team Carry')}</span>
+                  </label>
+                  <select
+                    value={tTeamCarryPlayerId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setTTeamCarryPlayerId(id);
+                      const found = legacy.players.find((p) => p.id === id);
+                      if (found) setTTeamCarryName(found.name);
+                    }}
+                    className="w-full rounded-xl bg-[#07050D] border border-emerald-400/30 px-2.5 py-2 text-xs text-white"
+                  >
+                    <option value="">{t('প্লেয়ার নির্বাচন করুন...', 'Select player...')}</option>
+                    {legacy.players.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {formatPlayerIdCode(p.id)}
+                      </option>
+                    ))}
+                  </select>
+                  {!tTeamCarryPlayerId && (
+                    <input
+                      type="text"
+                      value={tTeamCarryName}
+                      onChange={(e) => setTTeamCarryName(e.target.value)}
+                      placeholder={t('অথবা নাম লিখুন (ঐচ্ছিক)', 'Or type name (optional)')}
+                      className="w-full rounded-xl bg-[#07050D] border border-purple-500/25 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs text-purple-200 mb-1">
                 {t('অংশগ্রহণকারী (কমা দিয়ে)', 'Participants (comma separated)')}
@@ -1495,12 +1744,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 key={tour.id}
                 className="court-panel rounded-2xl p-4 flex items-center gap-4"
               >
-                <img
-                  src={isValidImageUrl(tour.imageUrl) ? tour.imageUrl!.trim() : LEGACY_IMAGES[tour.imageKey]}
-                  alt={tour.name}
-                  referrerPolicy="no-referrer"
-                  className="w-20 h-16 rounded-xl object-cover border border-purple-500/25 shrink-0"
-                />
+                <div className="w-20 h-16 rounded-xl overflow-hidden border border-purple-500/25 shrink-0 bg-[#0B0714]">
+                  <img
+                    src={isValidImageUrl(tour.imageUrl) ? tour.imageUrl!.trim() : LEGACY_IMAGES[tour.imageKey]}
+                    alt={tour.name}
+                    referrerPolicy="no-referrer"
+                    style={getImageTransformStyle(tour.imageTransform)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-purple-300/80">
                     {t(`সিজন ${num(tour.season)}`, `Season ${tour.season}`)} · {tour.year}
@@ -1773,19 +2025,18 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                 </p>
               )}
 
-              <div className="rounded-xl overflow-hidden border border-purple-500/25 aspect-[16/7] bg-[#07050D] relative">
-                <img
-                  src={previewSrc}
-                  alt={t('ক্লাবের ছবির প্রিভিউ', 'Club hero photo preview')}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-                <div className="photo-scrim-text absolute bottom-2 right-2.5 text-[11px] font-medium text-purple-100 bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-lg">
-                  {hasHeroUrl && heroUrlValid
+              <ImagePositionEditor
+                src={previewSrc}
+                alt={t('ক্লাবের ছবির প্রিভিউ', 'Club hero photo preview')}
+                value={normalizeImageTransform(clubDraft.heroImageTransform)}
+                onChange={(tf) => setClubDraft({ ...clubDraft, heroImageTransform: tf })}
+                aspectClass="aspect-[16/7]"
+                badgeLabel={
+                  hasHeroUrl && heroUrlValid
                     ? t('কাস্টম ছবি', 'Custom Photo')
-                    : t('ডিফল্ট ছবি', 'Default Photo')}
-                </div>
-              </div>
+                    : t('ডিফল্ট ছবি', 'Default Photo')
+                }
+              />
               <p className="text-[11px] text-purple-300/70">
                 {t(
                   'সেভ করলে হোমপেজ ও সাইন-ইন পেজের মূল ক্লাব ছবি সাথে সাথে আপডেট হবে।',

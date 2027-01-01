@@ -19,7 +19,9 @@ import {
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Group, Match, MatchFormat, Team, TournamentSettings } from '../types';
-import type { LegacyPlayer } from '../types/legacy';
+import type { LegacyPlayer, PredictionChoice } from '../types/legacy';
+import type { MatchPredictionSummary } from '../hooks/useMatchPredictions';
+import { toPredictionMatchKey } from '../utils/imageTransform';
 import {
   generateDayMatchesPoster,
   generateScoreboardPoster,
@@ -35,8 +37,15 @@ import {
 } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { MatchDetailModal } from './MatchDetailModal';
+import { MatchPredictionStrip } from './MatchPredictionStrip';
 import { PlayerNameLink } from './PlayerNameLink';
 import { ScoreModal } from './ScoreModal';
+
+interface MatchPredictionsProp {
+  busyKey: string | null;
+  getSummary: (matchId: string) => MatchPredictionSummary;
+  castVote: (matchId: string, choice: PredictionChoice) => Promise<{ ok: boolean; error?: string }>;
+}
 
 interface MatchesViewProps {
   isAdmin: boolean;
@@ -46,6 +55,9 @@ interface MatchesViewProps {
   matches: Match[];
   defaultDeuceRule: boolean;
   legacyPlayers?: LegacyPlayer[];
+  predictions?: MatchPredictionsProp;
+  isApprovedPlayer?: boolean;
+  onRequirePlayerAuth?: () => void;
   onSelectPlayer?: (player: LegacyPlayer) => void;
   onAddMatch: (input: Omit<Match, 'id' | 'matchNumber' | 'scoreA' | 'scoreB' | 'completed'>) => void;
   onUpdateMatchMeta?: (
@@ -79,6 +91,9 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
   matches,
   defaultDeuceRule,
   legacyPlayers = [],
+  predictions,
+  isApprovedPlayer = false,
+  onRequirePlayerAuth,
   onSelectPlayer,
   onAddMatch,
   onUpdateMatchMeta,
@@ -796,6 +811,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                         : Math.abs(match.scoreA - match.scoreB)
                       : 0;
 
+                  const showPrediction = Boolean(predictions && !match.completed);
                   const hasFooterStrip =
                     Boolean(match.timeLabel) ||
                     Boolean(setsSummary) ||
@@ -819,7 +835,7 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                             isAdmin ? setActiveMatchId(match.id) : setViewingMatchId(match.id)
                           }
                           className={`w-[78px] sm:w-[92px] shrink-0 px-2 py-3 bg-gradient-to-b from-[#581C87]/90 to-[#3B0764]/90 text-xs font-bold text-purple-50 flex flex-col items-center justify-center cursor-pointer ${
-                            isEditingMeta || hasFooterStrip ? 'rounded-tl-xl' : 'rounded-l-xl'
+                            isEditingMeta || hasFooterStrip || showPrediction ? 'rounded-tl-xl' : 'rounded-l-xl'
                           }`}
                         >
                           <span className="whitespace-nowrap">
@@ -1132,7 +1148,11 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
 
                       {/* Clean Metadata Sub-Strip (sets, margin, live status, time) — zero overlap */}
                       {!isEditingMeta && hasFooterStrip && (
-                        <div className="px-3 py-1.5 border-t border-purple-500/15 bg-[#0F0A1B]/70 rounded-b-xl flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
+                        <div
+                          className={`px-3 py-1.5 border-t border-purple-500/15 bg-[#0F0A1B]/70 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] ${
+                            showPrediction ? '' : 'rounded-b-xl'
+                          }`}
+                        >
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-tabular min-w-0">
                             {isInProgress && (
                               <span className="font-semibold text-amber-300">
@@ -1156,6 +1176,22 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                               {tx(match.timeLabel)}
                             </span>
                           )}
+                        </div>
+                      )}
+
+                      {!isEditingMeta && showPrediction && predictions && (
+                        <div className="px-2.5 pb-2.5 pt-2 border-t border-purple-500/15 bg-[#0D0817] rounded-b-xl">
+                          <MatchPredictionStrip
+                            matchId={match.id}
+                            teamAName={`${teamA.captainName} & ${teamA.playerName}`}
+                            teamBName={`${teamB.captainName} & ${teamB.playerName}`}
+                            summary={predictions.getSummary(match.id)}
+                            isApprovedPlayer={isApprovedPlayer}
+                            isBusy={predictions.busyKey === toPredictionMatchKey(match.id)}
+                            onVote={predictions.castVote}
+                            onRequirePlayerAuth={onRequirePlayerAuth}
+                            compact
+                          />
                         </div>
                       )}
 

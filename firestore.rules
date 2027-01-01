@@ -26,13 +26,26 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 120 && id.matches('^[a-zA-Z0-9_-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 180 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
     function isValidOptionalUrl(value) {
       return value is string
         && value.size() <= 1000
         && (value == '' || value.matches('^https?://.*'));
+    }
+
+    function isValidOptionalShortText(value, maxLen) {
+      return value is string && value.size() <= maxLen;
+    }
+
+    function isValidImageTransform(tf) {
+      return tf is map
+        && tf.keys().hasAll(['x', 'y', 'zoom'])
+        && tf.keys().hasOnly(['x', 'y', 'zoom'])
+        && (tf.x is int || tf.x is float) && tf.x >= 0 && tf.x <= 100
+        && (tf.y is int || tf.y is float) && tf.y >= 0 && tf.y <= 100
+        && (tf.zoom is int || tf.zoom is float) && tf.zoom >= 1 && tf.zoom <= 2.5;
     }
 
     function isValidImageKey(value) {
@@ -53,7 +66,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'brandName', 'foundedYear', 'currentSeason', 'heroTitle',
-          'heroSubtitle', 'introText', 'courtLocation', 'tagline', 'heroImageUrl', 'updatedAt'
+          'heroSubtitle', 'introText', 'courtLocation', 'tagline',
+          'heroImageUrl', 'heroImageTransform', 'updatedAt'
         ])
         && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100
         && data.foundedYear is int && data.foundedYear >= 1900 && data.foundedYear <= 2100
@@ -64,6 +78,7 @@ service cloud.firestore {
         && data.courtLocation is string && data.courtLocation.size() <= 200
         && data.tagline is string && data.tagline.size() <= 160
         && (!('heroImageUrl' in data) || isValidOptionalUrl(data.heroImageUrl))
+        && (!('heroImageTransform' in data) || isValidImageTransform(data.heroImageTransform))
         && isRecentTime(data.updatedAt);
     }
 
@@ -74,7 +89,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'year', 'season', 'dateLabel', 'title', 'summary', 'story',
-          'highlight', 'imageKey', 'imageUrl', 'createdAt', 'updatedAt'
+          'highlight', 'imageKey', 'imageUrl', 'imageTransform', 'createdAt', 'updatedAt'
         ])
         && data.year is int && data.year >= 1900 && data.year <= 2100
         && data.season is int && data.season >= 1 && data.season <= 200
@@ -85,6 +100,7 @@ service cloud.firestore {
         && data.highlight is string && data.highlight.size() <= 200
         && isValidImageKey(data.imageKey)
         && isValidOptionalUrl(data.imageUrl)
+        && (!('imageTransform' in data) || isValidImageTransform(data.imageTransform))
         && data.createdAt is timestamp
         && isRecentTime(data.updatedAt);
     }
@@ -96,7 +112,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'name', 'role', 'joinedSeason', 'seasonsPlayed', 'titles',
-          'runnersUp', 'favoriteShot', 'bio', 'photoUrl', 'badges', 'createdAt', 'updatedAt'
+          'runnersUp', 'favoriteShot', 'bio', 'photoUrl', 'photoTransform',
+          'badges', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.role is string && data.role.size() <= 140
@@ -107,6 +124,7 @@ service cloud.firestore {
         && data.favoriteShot is string && data.favoriteShot.size() <= 140
         && data.bio is string && data.bio.size() <= 2000
         && isValidOptionalUrl(data.photoUrl)
+        && (!('photoTransform' in data) || isValidImageTransform(data.photoTransform))
         && (!('badges' in data) || (data.badges is list && data.badges.size() <= 30))
         && data.createdAt is timestamp
         && isRecentTime(data.updatedAt);
@@ -129,7 +147,7 @@ service cloud.firestore {
         && playerId == 'acct_' + request.auth.uid
         && isValidLegacyPlayer(data)
         && data.createdAt == prev.createdAt
-        && data.diff(prev).affectedKeys().hasOnly(['name', 'photoUrl', 'favoriteShot', 'bio', 'updatedAt']);
+        && data.diff(prev).affectedKeys().hasOnly(['name', 'photoUrl', 'photoTransform', 'favoriteShot', 'bio', 'updatedAt']);
     }
 
     function isValidArchivedTournament(data) {
@@ -140,7 +158,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'name', 'year', 'season', 'dateRange', 'champion', 'runnerUp',
-          'finalScore', 'participants', 'notes', 'imageKey', 'imageUrl',
+          'finalScore', 'participants', 'notes', 'imageKey', 'imageUrl', 'imageTransform',
+          'championPhotoUrl', 'championPhotoTransform',
+          'runnerUpPhotoUrl', 'runnerUpPhotoTransform',
+          'mvpPlayerId', 'mvpName', 'teamCarryPlayerId', 'teamCarryName',
           'table', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
@@ -154,7 +175,27 @@ service cloud.firestore {
         && data.notes is string && data.notes.size() <= 2000
         && isValidImageKey(data.imageKey)
         && isValidOptionalUrl(data.imageUrl)
+        && (!('imageTransform' in data) || isValidImageTransform(data.imageTransform))
+        && (!('championPhotoUrl' in data) || isValidOptionalUrl(data.championPhotoUrl))
+        && (!('championPhotoTransform' in data) || isValidImageTransform(data.championPhotoTransform))
+        && (!('runnerUpPhotoUrl' in data) || isValidOptionalUrl(data.runnerUpPhotoUrl))
+        && (!('runnerUpPhotoTransform' in data) || isValidImageTransform(data.runnerUpPhotoTransform))
+        && (!('mvpPlayerId' in data) || isValidOptionalShortText(data.mvpPlayerId, 120))
+        && (!('mvpName' in data) || isValidOptionalShortText(data.mvpName, 120))
+        && (!('teamCarryPlayerId' in data) || isValidOptionalShortText(data.teamCarryPlayerId, 120))
+        && (!('teamCarryName' in data) || isValidOptionalShortText(data.teamCarryName, 120))
         && data.table is list && data.table.size() <= 100
+        && data.createdAt is timestamp
+        && isRecentTime(data.updatedAt);
+    }
+
+    function isValidMatchPrediction(data) {
+      return data.keys().hasAll(['matchKey', 'uid', 'choice', 'voterName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['matchKey', 'uid', 'choice', 'voterName', 'createdAt', 'updatedAt'])
+        && data.matchKey is string && data.matchKey.size() >= 1 && data.matchKey.size() <= 60 && data.matchKey.matches('^[a-zA-Z0-9_-]+$')
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() >= 1 && data.uid.size() <= 120
+        && data.choice in ['A', 'B']
+        && data.voterName is string && data.voterName.size() >= 1 && data.voterName.size() <= 120
         && data.createdAt is timestamp
         && isRecentTime(data.updatedAt);
     }
@@ -285,6 +326,20 @@ service cloud.firestore {
         && isValidArchivedTournament(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
+    }
+
+    match /matchPredictions/{voteId} {
+      allow read: if true;
+      allow create: if isApprovedPlayer() && isValidId(voteId)
+        && isValidMatchPrediction(request.resource.data)
+        && voteId == request.resource.data.matchKey + '__' + request.auth.uid
+        && isRecentTime(request.resource.data.createdAt);
+      allow update: if isApprovedPlayer() && isValidId(voteId)
+        && isValidMatchPrediction(request.resource.data)
+        && voteId == resource.data.matchKey + '__' + request.auth.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['choice', 'voterName', 'updatedAt']);
+      allow delete: if (isApprovedPlayer() && resource.data.uid == request.auth.uid) || isAdmin();
     }
 
     match /liveTournament/{docId} {

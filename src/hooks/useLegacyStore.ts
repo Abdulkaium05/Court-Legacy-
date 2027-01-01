@@ -21,6 +21,7 @@ import type {
   LegacyState,
 } from '../types/legacy';
 import { pickLang } from '../utils/lang';
+import { normalizeImageTransform } from '../utils/imageTransform';
 import { uid } from '../utils/tournament';
 
 const LEGACY_STORAGE_KEY = 'court_legacy_archive_v2';
@@ -82,6 +83,9 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
               courtLocation: String(data.courtLocation ?? prev.club.courtLocation),
               tagline: String(data.tagline ?? prev.club.tagline),
               heroImageUrl: typeof data.heroImageUrl === 'string' ? data.heroImageUrl : '',
+              heroImageTransform: data.heroImageTransform
+                ? normalizeImageTransform(data.heroImageTransform)
+                : undefined,
             },
           }));
         } else {
@@ -111,6 +115,9 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
               imageKey:
                 d.imageKey === 'smash' || d.imageKey === 'trophy' ? d.imageKey : 'hero',
               imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+              imageTransform: d.imageTransform
+                ? normalizeImageTransform(d.imageTransform)
+                : undefined,
             });
           });
           items.sort((a, b) => b.year - a.year || b.season - a.season);
@@ -141,6 +148,9 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
               favoriteShot: String(d.favoriteShot ?? ''),
               bio: String(d.bio ?? ''),
               photoUrl: typeof d.photoUrl === 'string' ? d.photoUrl : '',
+              photoTransform: d.photoTransform
+                ? normalizeImageTransform(d.photoTransform)
+                : undefined,
               badges: Array.isArray(d.badges) ? d.badges.map(String).slice(0, 30) : [],
             });
           });
@@ -173,6 +183,24 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
               imageKey:
                 d.imageKey === 'smash' || d.imageKey === 'hero' ? d.imageKey : 'trophy',
               imageUrl: typeof d.imageUrl === 'string' ? d.imageUrl : '',
+              imageTransform: d.imageTransform
+                ? normalizeImageTransform(d.imageTransform)
+                : undefined,
+              championPhotoUrl:
+                typeof d.championPhotoUrl === 'string' ? d.championPhotoUrl : '',
+              championPhotoTransform: d.championPhotoTransform
+                ? normalizeImageTransform(d.championPhotoTransform)
+                : undefined,
+              runnerUpPhotoUrl:
+                typeof d.runnerUpPhotoUrl === 'string' ? d.runnerUpPhotoUrl : '',
+              runnerUpPhotoTransform: d.runnerUpPhotoTransform
+                ? normalizeImageTransform(d.runnerUpPhotoTransform)
+                : undefined,
+              mvpPlayerId: typeof d.mvpPlayerId === 'string' ? d.mvpPlayerId : '',
+              mvpName: typeof d.mvpName === 'string' ? d.mvpName : '',
+              teamCarryPlayerId:
+                typeof d.teamCarryPlayerId === 'string' ? d.teamCarryPlayerId : '',
+              teamCarryName: typeof d.teamCarryName === 'string' ? d.teamCarryName : '',
               table: Array.isArray(d.table) ? d.table : [],
             });
           });
@@ -213,6 +241,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
           courtLocation: next.courtLocation.trim().slice(0, 200),
           tagline: next.tagline.trim().slice(0, 160),
           heroImageUrl: sanitizeImageUrl(next.heroImageUrl),
+          heroImageTransform: normalizeImageTransform(next.heroImageTransform),
           updatedAt: serverTimestamp(),
         });
         return { ok: true };
@@ -250,6 +279,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         favoriteShot: input.favoriteShot.trim().slice(0, 140),
         bio: input.bio.trim().slice(0, 2000),
         photoUrl: sanitizeImageUrl(input.photoUrl),
+        photoTransform: normalizeImageTransform(input.photoTransform),
         badges: Array.isArray(input.badges)
           ? Array.from(new Set(input.badges.map((b) => String(b).trim()).filter(Boolean))).slice(0, 30)
           : [],
@@ -302,6 +332,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         favoriteShot: merged.favoriteShot.trim().slice(0, 140),
         bio: merged.bio.trim().slice(0, 2000),
         photoUrl: sanitizeImageUrl(merged.photoUrl),
+        photoTransform: normalizeImageTransform(merged.photoTransform),
         badges: Array.isArray(merged.badges)
           ? Array.from(new Set(merged.badges.map((b) => String(b).trim()).filter(Boolean))).slice(0, 30)
           : [],
@@ -383,6 +414,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         highlight: input.highlight.trim().slice(0, 200),
         imageKey: input.imageKey,
         imageUrl: sanitizeImageUrl(input.imageUrl),
+        imageTransform: normalizeImageTransform(input.imageTransform),
       };
       setLegacy((prev) => ({
         ...prev,
@@ -429,6 +461,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         highlight: merged.highlight.trim().slice(0, 200),
         imageKey: merged.imageKey,
         imageUrl: sanitizeImageUrl(merged.imageUrl),
+        imageTransform: normalizeImageTransform(merged.imageTransform),
       };
       setLegacy((prev) => ({
         ...prev,
@@ -505,6 +538,15 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         notes: input.notes.trim().slice(0, 2000),
         imageKey: input.imageKey,
         imageUrl: sanitizeImageUrl(input.imageUrl),
+        imageTransform: normalizeImageTransform(input.imageTransform),
+        championPhotoUrl: sanitizeImageUrl(input.championPhotoUrl),
+        championPhotoTransform: normalizeImageTransform(input.championPhotoTransform),
+        runnerUpPhotoUrl: sanitizeImageUrl(input.runnerUpPhotoUrl),
+        runnerUpPhotoTransform: normalizeImageTransform(input.runnerUpPhotoTransform),
+        mvpPlayerId: String(input.mvpPlayerId ?? '').trim().slice(0, 120),
+        mvpName: String(input.mvpName ?? '').trim().slice(0, 120),
+        teamCarryPlayerId: String(input.teamCarryPlayerId ?? '').trim().slice(0, 120),
+        teamCarryName: String(input.teamCarryName ?? '').trim().slice(0, 120),
         table: input.table.slice(0, 100),
       };
       setLegacy((prev) => ({
@@ -563,6 +605,15 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         notes: merged.notes.trim().slice(0, 2000),
         imageKey: merged.imageKey,
         imageUrl: sanitizeImageUrl(merged.imageUrl),
+        imageTransform: normalizeImageTransform(merged.imageTransform),
+        championPhotoUrl: sanitizeImageUrl(merged.championPhotoUrl),
+        championPhotoTransform: normalizeImageTransform(merged.championPhotoTransform),
+        runnerUpPhotoUrl: sanitizeImageUrl(merged.runnerUpPhotoUrl),
+        runnerUpPhotoTransform: normalizeImageTransform(merged.runnerUpPhotoTransform),
+        mvpPlayerId: String(merged.mvpPlayerId ?? '').trim().slice(0, 120),
+        mvpName: String(merged.mvpName ?? '').trim().slice(0, 120),
+        teamCarryPlayerId: String(merged.teamCarryPlayerId ?? '').trim().slice(0, 120),
+        teamCarryName: String(merged.teamCarryName ?? '').trim().slice(0, 120),
         table: merged.table.slice(0, 100),
       };
       setLegacy((prev) => ({
@@ -618,6 +669,15 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         notes: input.notes.trim().slice(0, 2000),
         imageKey: input.imageKey,
         imageUrl: sanitizeImageUrl(input.imageUrl),
+        imageTransform: normalizeImageTransform(input.imageTransform),
+        championPhotoUrl: sanitizeImageUrl(input.championPhotoUrl),
+        championPhotoTransform: normalizeImageTransform(input.championPhotoTransform),
+        runnerUpPhotoUrl: sanitizeImageUrl(input.runnerUpPhotoUrl),
+        runnerUpPhotoTransform: normalizeImageTransform(input.runnerUpPhotoTransform),
+        mvpPlayerId: String(input.mvpPlayerId ?? '').trim().slice(0, 120),
+        mvpName: String(input.mvpName ?? '').trim().slice(0, 120),
+        teamCarryPlayerId: String(input.teamCarryPlayerId ?? '').trim().slice(0, 120),
+        teamCarryName: String(input.teamCarryName ?? '').trim().slice(0, 120),
         table: input.table.slice(0, 100),
       };
       setLegacy((prev) => {

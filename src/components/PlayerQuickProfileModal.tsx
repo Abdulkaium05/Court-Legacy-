@@ -66,6 +66,7 @@ export const PlayerQuickProfileModal: React.FC<PlayerQuickProfileModalProps> = (
               alt={player.name}
               sizeClass="w-16 h-16 sm:w-18 sm:h-18"
               textClass="text-2xl"
+              transform={player.photoTransform}
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

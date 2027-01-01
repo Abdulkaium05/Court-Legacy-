@@ -1,5 +1,16 @@
 {
   "entities": {
+    "ImageTransform": {
+      "title": "ImageTransform",
+      "description": "Focal point and zoom settings for repositioning and resizing external photo URLs.",
+      "type": "object",
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 100 },
+        "y": { "type": "number", "minimum": 0, "maximum": 100 },
+        "zoom": { "type": "number", "minimum": 1, "maximum": 2.5 }
+      },
+      "required": ["x", "y", "zoom"]
+    },
     "ClubInfo": {
       "title": "ClubInfo",
       "description": "Public club chronicle metadata and hero copy for Court Legacy.",
@@ -14,6 +25,7 @@
         "courtLocation": { "type": "string", "maxLength": 200 },
         "tagline": { "type": "string", "maxLength": 160 },
         "heroImageUrl": { "type": "string", "maxLength": 1000 },
+        "heroImageTransform": { "$ref": "#/entities/ImageTransform" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -42,6 +54,7 @@
         "highlight": { "type": "string", "maxLength": 200 },
         "imageKey": { "type": "string", "enum": ["hero", "smash", "trophy"] },
         "imageUrl": { "type": "string", "maxLength": 1000 },
+        "imageTransform": { "$ref": "#/entities/ImageTransform" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -73,6 +86,7 @@
         "favoriteShot": { "type": "string", "maxLength": 140 },
         "bio": { "type": "string", "maxLength": 2000 },
         "photoUrl": { "type": "string", "maxLength": 1000 },
+        "photoTransform": { "$ref": "#/entities/ImageTransform" },
         "badges": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -93,7 +107,7 @@
     },
     "ArchivedTournament": {
       "title": "ArchivedTournament",
-      "description": "Past tournament record with winner, runner-up, participants, and standings snapshot.",
+      "description": "Past tournament record with winner, runner-up photos, MVP, Team Carry, participants, and standings snapshot.",
       "type": "object",
       "properties": {
         "name": { "type": "string", "maxLength": 200 },
@@ -107,6 +121,15 @@
         "notes": { "type": "string", "maxLength": 2000 },
         "imageKey": { "type": "string", "enum": ["hero", "smash", "trophy"] },
         "imageUrl": { "type": "string", "maxLength": 1000 },
+        "imageTransform": { "$ref": "#/entities/ImageTransform" },
+        "championPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "championPhotoTransform": { "$ref": "#/entities/ImageTransform" },
+        "runnerUpPhotoUrl": { "type": "string", "maxLength": 1000 },
+        "runnerUpPhotoTransform": { "$ref": "#/entities/ImageTransform" },
+        "mvpPlayerId": { "type": "string", "maxLength": 120 },
+        "mvpName": { "type": "string", "maxLength": 120 },
+        "teamCarryPlayerId": { "type": "string", "maxLength": 120 },
+        "teamCarryName": { "type": "string", "maxLength": 120 },
         "table": { "type": "array", "items": { "type": "object" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -127,6 +150,20 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MatchPrediction": {
+      "title": "MatchPrediction",
+      "description": "Single player prediction vote for an upcoming tournament match. Zero PII stored.",
+      "type": "object",
+      "properties": {
+        "matchKey": { "type": "string", "maxLength": 60, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "uid": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "choice": { "type": "string", "enum": ["A", "B"] },
+        "voterName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchKey", "uid", "choice", "voterName", "createdAt", "updatedAt"]
     },
     "LiveTournament": {
       "title": "LiveTournament",
@@ -208,6 +245,10 @@
     "/tournamentsHistory/{tourId}": {
       "schema": { "$ref": "#/entities/ArchivedTournament" },
       "description": "Public archived tournament history records. Admin-only write."
+    },
+    "/matchPredictions/{voteId}": {
+      "schema": { "$ref": "#/entities/MatchPrediction" },
+      "description": "Public match prediction votes (id: matchKey__uid). Approved-player-only voting."
     },
     "/liveTournament/{docId}": {
       "schema": { "$ref": "#/entities/LiveTournament" },

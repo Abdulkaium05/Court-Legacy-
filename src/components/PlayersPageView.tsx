@@ -194,6 +194,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                     alt={player.name}
                     sizeClass="w-14 h-14"
                     textClass="text-xl"
+                    transform={player.photoTransform}
                   />
                   <div className="min-w-0 flex-1">
                     <h2 className="text-base sm:text-lg font-bold text-white truncate group-hover:text-purple-200 transition-colors flex items-center gap-1.5">
@@ -269,6 +270,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                   alt={activePlayer.name}
                   sizeClass="w-18 h-18"
                   textClass="text-2xl"
+                  transform={activePlayer.photoTransform}
                 />
                 <div>
                   <h3 className="text-xl sm:text-2xl font-bold text-white">{tx(activePlayer.name)}</h3>

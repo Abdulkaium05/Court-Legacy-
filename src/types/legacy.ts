@@ -1,3 +1,12 @@
+export interface ImageTransform {
+  /** Horizontal focal point percentage (0-100, default 50) */
+  x: number;
+  /** Vertical focal point percentage (0-100, default 50) */
+  y: number;
+  /** Zoom multiplier (1.0-2.5, default 1) */
+  zoom: number;
+}
+
 export interface LegacyClubInfo {
   brandName: string;
   foundedYear: number;
@@ -8,6 +17,7 @@ export interface LegacyClubInfo {
   courtLocation: string;
   tagline: string;
   heroImageUrl?: string; // Optional custom club hero photo URL
+  heroImageTransform?: ImageTransform;
   adminPassword?: string; // Deprecated local mock field, kept optional for legacy migration
 }
 
@@ -22,6 +32,7 @@ export interface LegacyPlayer {
   favoriteShot: string;
   bio: string;
   photoUrl?: string; // Real photo via external image URL
+  photoTransform?: ImageTransform;
   badges?: string[]; // Optional admin-assigned special achievement badge IDs
 }
 
@@ -38,6 +49,7 @@ export interface LegacyMemory {
   highlight: string;
   imageKey: MemoryImageKey;
   imageUrl?: string; // Optional custom cover image URL
+  imageTransform?: ImageTransform;
 }
 
 export interface ArchivedTableRow {
@@ -64,7 +76,28 @@ export interface ArchivedTournament {
   notes: string;
   imageKey: MemoryImageKey;
   imageUrl?: string; // Optional custom cover image URL
+  imageTransform?: ImageTransform;
+  championPhotoUrl?: string;
+  championPhotoTransform?: ImageTransform;
+  runnerUpPhotoUrl?: string;
+  runnerUpPhotoTransform?: ImageTransform;
+  mvpPlayerId?: string;
+  mvpName?: string;
+  teamCarryPlayerId?: string;
+  teamCarryName?: string;
   table: ArchivedTableRow[];
+}
+
+export type PredictionChoice = 'A' | 'B';
+
+export interface MatchPredictionVote {
+  id: string; // `${matchKey}__${uid}`
+  matchKey: string;
+  uid: string;
+  choice: PredictionChoice;
+  voterName: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export type PlayerAccountStatus = 'pending' | 'approved' | 'rejected';

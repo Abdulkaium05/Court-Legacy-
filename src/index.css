@@ -1452,6 +1452,142 @@ html[data-theme="sky"] .emblem-premium {
   }
 }
 
+/* =========================================================
+   TOURNAMENT HISTORY: CHAMPION (GOLD) & RUNNER-UP (SILVER)
+   Professional animated photo frames with theme-matched ribbon
+   ========================================================= */
+@keyframes champion-gold-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes champion-gold-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  55%, 100% {
+    transform: translateX(310%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes champion-glow-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.985);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes silver-frame-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-22deg);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.65;
+  }
+  55%, 100% {
+    transform: translateX(310%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.champion-frame-aura {
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.55) 0%, rgba(245, 158, 11, 0.18) 48%, transparent 72%);
+  animation: champion-glow-breathe 3.4s ease-in-out infinite;
+}
+
+.champion-frame-ring {
+  position: relative;
+  padding: 3.5px;
+  background: linear-gradient(135deg, #fef9c3 0%, #f59e0b 26%, #92400e 50%, #fde047 76%, #d97706 100%);
+  box-shadow:
+    0 0 0 1px rgba(254, 240, 138, 0.55),
+    0 14px 36px -10px rgba(245, 158, 11, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.champion-frame-orbit {
+  background: conic-gradient(
+    from 0deg,
+    rgba(254, 249, 195, 0.95) 0deg,
+    rgba(245, 158, 11, 0.25) 65deg,
+    rgba(120, 53, 15, 0.15) 140deg,
+    rgba(253, 224, 71, 0.98) 210deg,
+    rgba(217, 119, 6, 0.3) 295deg,
+    rgba(254, 249, 195, 0.95) 360deg
+  );
+  animation: champion-gold-spin 7.5s linear infinite;
+}
+
+.champion-frame-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: -35% auto -35% 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(254, 249, 195, 0.24) 30%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(253, 224, 71, 0.24) 70%,
+    transparent 100%
+  );
+  animation: champion-gold-sweep 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.champion-theme-ribbon {
+  background: linear-gradient(90deg, var(--color-court-accent) 0%, #d97706 48%, #f59e0b 100%);
+  border: 1px solid rgba(254, 240, 138, 0.7);
+  box-shadow: 0 6px 18px -6px rgba(245, 158, 11, 0.65);
+  color: #ffffff;
+}
+
+.runnerup-frame-ring {
+  position: relative;
+  padding: 3px;
+  background: linear-gradient(135deg, #f8fafc 0%, #94a3b8 28%, #475569 52%, #e2e8f0 78%, #64748b 100%);
+  box-shadow:
+    0 0 0 1px rgba(226, 232, 240, 0.5),
+    0 12px 28px -12px rgba(148, 163, 184, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.runnerup-frame-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: -35% auto -35% 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(241, 245, 249, 0.22) 32%,
+    rgba(255, 255, 255, 0.46) 50%,
+    rgba(203, 213, 225, 0.2) 72%,
+    transparent 100%
+  );
+  animation: silver-frame-sweep 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.runnerup-theme-ribbon {
+  background: linear-gradient(90deg, #334155 0%, #64748b 55%, #475569 100%);
+  border: 1px solid rgba(226, 232, 240, 0.6);
+  box-shadow: 0 5px 14px -6px rgba(100, 116, 139, 0.55);
+  color: #f8fafc;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-shuttle-spin,
   .animate-slot-pop,
@@ -1474,9 +1610,15 @@ html[data-theme="sky"] .emblem-premium {
   .emblem-aura-ring-soft,
   .emblem-crest-orbit,
   .emblem-sparkle-dot,
-  .admin-scan-bar {
+  .admin-scan-bar,
+  .champion-frame-aura,
+  .champion-frame-orbit {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+  .champion-frame-sheen,
+  .runnerup-frame-sheen {
+    display: none !important;
   }
 }

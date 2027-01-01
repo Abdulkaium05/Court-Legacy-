@@ -18,9 +18,18 @@ import { getEmblemBySeason, getEmblemByYear } from '../data/badges';
 import { LEGACY_IMAGES } from '../data/legacyMock';
 import { isValidImageUrl } from '../firebase';
 import type { Group, KnockoutState, Match, Team } from '../types';
-import type { LegacyMemory, LegacyState } from '../types/legacy';
+import type { LegacyMemory, LegacyState, PredictionChoice } from '../types/legacy';
+import type { MatchPredictionSummary } from '../hooks/useMatchPredictions';
+import { getImageTransformStyle, toPredictionMatchKey } from '../utils/imageTransform';
 import { formatCountdownParts, getTodayUpcomingMatches } from '../utils/matchTimer';
 import { SeasonEmblemBar } from './BadgeEmblem';
+import { MatchPredictionStrip } from './MatchPredictionStrip';
+
+interface LegacyHomePredictionsProps {
+  busyKey: string | null;
+  getSummary: (matchId: string) => MatchPredictionSummary;
+  castVote: (matchId: string, choice: PredictionChoice) => Promise<{ ok: boolean; error?: string }>;
+}
 
 interface LegacyHomeViewProps {
   legacy: LegacyState;
@@ -29,9 +38,13 @@ interface LegacyHomeViewProps {
   groups?: Group[];
   knockout?: KnockoutState;
   defaultMatchTime?: string;
+  predictions?: LegacyHomePredictionsProps;
+  isApprovedPlayer?: boolean;
+  onRequirePlayerAuth?: () => void;
   onEnterTournament: () => void;
   onOpenHost?: () => void;
   onOpenMatches?: () => void;
+  onOpenKnockout?: () => void;
   onOpenPlayers: () => void;
   onOpenHistory: () => void;
 }
@@ -48,9 +61,13 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
   groups = [],
   knockout,
   defaultMatchTime = '21:00',
+  predictions,
+  isApprovedPlayer = false,
+  onRequirePlayerAuth,
   onEnterTournament,
   onOpenHost,
   onOpenMatches,
+  onOpenKnockout,
   onOpenPlayers,
   onOpenHistory,
 }) => {
@@ -125,7 +142,11 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                 <span aria-hidden="true" className="text-purple-500/60">•</span>
                 <span>{lang === 'en' ? primaryTodayMatch.titleEn : primaryTodayMatch.titleBn}</span>
                 <span aria-hidden="true" className="text-purple-500/60">•</span>
-                <span className="text-purple-200/80">{tx(primaryTodayMatch.groupLabel)}</span>
+                <span className="text-purple-200/80">
+                  {lang === 'en'
+                    ? tx(primaryTodayMatch.groupLabel)
+                    : primaryTodayMatch.groupLabelBn ?? tx(primaryTodayMatch.groupLabel)}
+                </span>
                 <span aria-hidden="true" className="text-purple-500/60">•</span>
                 <span className="font-mono-tabular text-purple-100">
                   {lang === 'en'
@@ -133,7 +154,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                     : primaryTodayMatch.timeDisplayBn}
                 </span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
+              <h2 className="text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug break-words">
                 {tx(primaryTodayMatch.teamAName)}
                 <span className="mx-2 text-sm font-semibold text-purple-400 uppercase">vs</span>
                 {tx(primaryTodayMatch.teamBName)}
@@ -180,7 +201,11 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
 
               <button
                 type="button"
-                onClick={onOpenMatches ?? onEnterTournament}
+                onClick={
+                  primaryTodayMatch.isKnockout
+                    ? onOpenKnockout ?? onOpenMatches ?? onEnterTournament
+                    : onOpenMatches ?? onEnterTournament
+                }
                 className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white cursor-pointer whitespace-nowrap min-h-[42px] transition-colors"
               >
                 {t('ম্যাচ দেখুন', 'View Matches')}
@@ -188,6 +213,22 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
               </button>
             </div>
           </div>
+
+          {predictions && (
+            <div className="relative z-10 mt-4 pt-4 border-t border-purple-500/20">
+              <MatchPredictionStrip
+                matchId={primaryTodayMatch.id}
+                teamAName={primaryTodayMatch.teamAName}
+                teamBName={primaryTodayMatch.teamBName}
+                summary={predictions.getSummary(primaryTodayMatch.id)}
+                isApprovedPlayer={isApprovedPlayer}
+                isBusy={predictions.busyKey === toPredictionMatchKey(primaryTodayMatch.id)}
+                onVote={predictions.castVote}
+                onRequirePlayerAuth={onRequirePlayerAuth}
+                compact
+              />
+            </div>
+          )}
         </section>
       )}
 
@@ -261,6 +302,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                   src={clubHeroImage}
                   alt={t('Court Legacy ব্যাডমিন্টন কোর্ট', 'Court Legacy badminton court')}
                   referrerPolicy="no-referrer"
+                  style={getImageTransformStyle(club.heroImageTransform)}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#07050D]/90 via-[#07050D]/20 to-transparent" />
@@ -428,6 +470,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                     src={resolveMemoryImage(featuredMemory)}
                     alt={featuredMemory.title}
                     referrerPolicy="no-referrer"
+                    style={getImageTransformStyle(featuredMemory.imageTransform)}
                     className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#07050D]/70 via-transparent to-transparent" />
@@ -485,6 +528,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                       src={resolveMemoryImage(mem)}
                       alt={mem.title}
                       referrerPolicy="no-referrer"
+                      style={getImageTransformStyle(mem.imageTransform)}
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#07050D]/70 via-transparent to-transparent" />
@@ -547,6 +591,7 @@ export const LegacyHomeView: React.FC<LegacyHomeViewProps> = ({
                 src={resolveMemoryImage(activeMemory)}
                 alt={activeMemory.title}
                 referrerPolicy="no-referrer"
+                style={getImageTransformStyle(activeMemory.imageTransform)}
                 className="w-full h-full object-cover"
               />
               <button

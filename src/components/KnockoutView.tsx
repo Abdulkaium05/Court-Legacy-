@@ -13,7 +13,9 @@ import type {
   Team,
   TournamentSettings,
 } from '../types';
-import type { LegacyPlayer } from '../types/legacy';
+import type { LegacyPlayer, PredictionChoice } from '../types/legacy';
+import type { MatchPredictionSummary } from '../hooks/useMatchPredictions';
+import { toPredictionMatchKey } from '../utils/imageTransform';
 import {
   generateChampionJourneyPoster,
   generateDayMatchesPoster,
@@ -34,8 +36,15 @@ import {
 } from '../utils/tournament';
 import { VsShield } from './BadmintonArt';
 import { MatchDetailModal } from './MatchDetailModal';
+import { MatchPredictionStrip } from './MatchPredictionStrip';
 import { PlayerNameLink } from './PlayerNameLink';
 import { ScoreModal } from './ScoreModal';
+
+interface KnockoutPredictionsProp {
+  busyKey: string | null;
+  getSummary: (matchId: string) => MatchPredictionSummary;
+  castVote: (matchId: string, choice: PredictionChoice) => Promise<{ ok: boolean; error?: string }>;
+}
 
 interface KnockoutViewProps {
   isAdmin: boolean;
@@ -45,6 +54,9 @@ interface KnockoutViewProps {
   matches: Match[];
   knockout: KnockoutState;
   legacyPlayers?: LegacyPlayer[];
+  predictions?: KnockoutPredictionsProp;
+  isApprovedPlayer?: boolean;
+  onRequirePlayerAuth?: () => void;
   onSelectPlayer?: (player: LegacyPlayer) => void;
   onOpenLinkIds?: () => void;
   autoSavedNotice?: string | null;
@@ -104,6 +116,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   matches,
   knockout,
   legacyPlayers = [],
+  predictions,
+  isApprovedPlayer = false,
+  onRequirePlayerAuth,
   onSelectPlayer,
   onOpenLinkIds,
   autoSavedNotice,
@@ -969,6 +984,20 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             {t('ফলাফল:', 'Result:')} {tx(teamA?.captainName) || '—'} {data.scoreA} – {data.scoreB}{' '}
             {tx(teamB?.captainName) || '—'}
           </div>
+        )}
+
+        {predictions && !data.completed && ready && teamA && teamB && (
+          <MatchPredictionStrip
+            matchId={`ko-${slot}`}
+            teamAName={`${teamA.captainName} & ${teamA.playerName}`}
+            teamBName={`${teamB.captainName} & ${teamB.playerName}`}
+            summary={predictions.getSummary(`ko-${slot}`)}
+            isApprovedPlayer={isApprovedPlayer}
+            isBusy={predictions.busyKey === toPredictionMatchKey(`ko-${slot}`)}
+            onVote={predictions.castVote}
+            onRequirePlayerAuth={onRequirePlayerAuth}
+            compact
+          />
         )}
       </div>
     );

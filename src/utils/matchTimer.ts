@@ -1,4 +1,5 @@
-import type { Group, KnockoutState, Match, Team } from '../types';
+import type { Group, KnockoutMatch, KnockoutSlotKey, KnockoutState, Match, Team } from '../types';
+import { computeGroupStandings } from './tournament';
 
 export interface UpcomingTodayMatch {
   id: string;
@@ -7,6 +8,7 @@ export interface UpcomingTodayMatch {
   teamAName: string;
   teamBName: string;
   groupLabel: string;
+  groupLabelBn?: string;
   targetDate: Date;
   timeDisplayBn: string;
   timeDisplayEn: string;
@@ -202,18 +204,156 @@ export function getTodayUpcomingMatches(
     });
   }
 
+  // Resolve actual knockout teams using group standings and completed semifinal results
+  const sortedGroups = [...groups].sort((a, b) => a.order - b.order);
+  const g1 = sortedGroups.find((g) => g.id === knockout.group1Id) ?? sortedGroups[0] ?? null;
+  const g2 =
+    sortedGroups.find((g) => g.id === knockout.group2Id && g.id !== g1?.id) ??
+    sortedGroups.find((g) => g.id !== g1?.id) ??
+    null;
+
+  const isGroupComplete = (groupId: string | null): boolean => {
+    if (!groupId) return false;
+    const gm = matches.filter((m) => m.groupId === groupId);
+    return gm.length > 0 && gm.every((m) => m.completed);
+  };
+
+  const g1Done = isGroupComplete(g1?.id ?? null);
+  const g2Done = isGroupComplete(g2?.id ?? null);
+  const g1Standings = g1 ? computeGroupStandings(g1, teams, matches) : [];
+  const g2Standings = g2 ? computeGroupStandings(g2, teams, matches) : [];
+
+  const g1Champ = g1Done ? g1Standings[0]?.team ?? null : null;
+  const g1Runner = g1Done ? g1Standings[1]?.team ?? null : null;
+  const g2Champ = g2Done ? g2Standings[0]?.team ?? null : null;
+  const g2Runner = g2Done ? g2Standings[1]?.team ?? null : null;
+
+  const resolveSf = (slot: 'sf1' | 'sf2'): { a: Team | null; b: Team | null } => {
+    const data = knockout[slot];
+    if (knockout.format === 'custom') {
+      return {
+        a: data.customTeamAId ? teamMap.get(data.customTeamAId) ?? null : null,
+        b: data.customTeamBId ? teamMap.get(data.customTeamBId) ?? null : null,
+      };
+    }
+    if (knockout.format === 'cross') {
+      return slot === 'sf1' ? { a: g1Champ, b: g2Runner } : { a: g2Champ, b: g1Runner };
+    }
+    return slot === 'sf1' ? { a: g1Champ, b: g2Champ } : { a: g1Runner, b: g2Runner };
+  };
+
+  const getWinner = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return a;
+    if (slotData.scoreB > slotData.scoreA) return b;
+    return null;
+  };
+
+  const getLoser = (slotData: KnockoutMatch, a: Team | null, b: Team | null): Team | null => {
+    if (!slotData.completed || slotData.scoreA === null || slotData.scoreB === null) return null;
+    if (slotData.scoreA > slotData.scoreB) return b;
+    if (slotData.scoreB > slotData.scoreA) return a;
+    return null;
+  };
+
+  const sf1Res = resolveSf('sf1');
+  const sf2Res = resolveSf('sf2');
+  const sf1Win = getWinner(knockout.sf1, sf1Res.a, sf1Res.b);
+  const sf2Win = getWinner(knockout.sf2, sf2Res.a, sf2Res.b);
+  const sf1Loser = getLoser(knockout.sf1, sf1Res.a, sf1Res.b);
+  const sf2Loser = getLoser(knockout.sf2, sf2Res.a, sf2Res.b);
+
+  const thirdData = knockout.thirdPlace;
+  const thirdRes = {
+    a:
+      knockout.format === 'custom' && thirdData?.customTeamAId
+        ? teamMap.get(thirdData.customTeamAId) ?? sf1Loser
+        : sf1Loser,
+    b:
+      knockout.format === 'custom' && thirdData?.customTeamBId
+        ? teamMap.get(thirdData.customTeamBId) ?? sf2Loser
+        : sf2Loser,
+  };
+
+  const finalRes = {
+    a:
+      knockout.format === 'custom' && knockout.final.customTeamAId
+        ? teamMap.get(knockout.final.customTeamAId) ?? sf1Win
+        : sf1Win,
+    b:
+      knockout.format === 'custom' && knockout.final.customTeamBId
+        ? teamMap.get(knockout.final.customTeamBId) ?? sf2Win
+        : sf2Win,
+  };
+
+  const formatTeamDisplay = (team: Team | null | undefined): string | null => {
+    if (!team) return null;
+    const cleaned = team.name?.trim();
+    if (cleaned) return cleaned;
+    const cap = team.captainName?.trim();
+    const plr = team.playerName?.trim();
+    if (cap && plr) return `${cap} & ${plr}`;
+    return cap || plr || null;
+  };
+
   const koSlots: Array<{
-    key: 'sf1' | 'sf2' | 'final';
+    key: KnockoutSlotKey;
+    data: KnockoutMatch | undefined;
+    teamA: Team | null;
+    teamB: Team | null;
+    fallbackA: string;
+    fallbackB: string;
     labelBn: string;
     labelEn: string;
   }> = [
-    { key: 'sf1', labelBn: 'সেমি-ফাইনাল ১', labelEn: 'Semifinal 1' },
-    { key: 'sf2', labelBn: 'সেমি-ফাইনাল ২', labelEn: 'Semifinal 2' },
-    { key: 'final', labelBn: 'গ্র্যান্ড ফাইনাল', labelEn: 'Grand Final' },
+    {
+      key: 'sf1',
+      data: knockout.sf1,
+      teamA: sf1Res.a,
+      teamB: sf1Res.b,
+      fallbackA: 'TBD',
+      fallbackB: 'TBD',
+      labelBn: 'সেমি-ফাইনাল ১',
+      labelEn: 'Semifinal 1',
+    },
+    {
+      key: 'sf2',
+      data: knockout.sf2,
+      teamA: sf2Res.a,
+      teamB: sf2Res.b,
+      fallbackA: 'TBD',
+      fallbackB: 'TBD',
+      labelBn: 'সেমি-ফাইনাল ২',
+      labelEn: 'Semifinal 2',
+    },
+    ...(knockout.enableThirdPlace !== false && thirdData
+      ? [
+          {
+            key: 'thirdPlace' as KnockoutSlotKey,
+            data: thirdData,
+            teamA: thirdRes.a,
+            teamB: thirdRes.b,
+            fallbackA: 'SF1 Loser',
+            fallbackB: 'SF2 Loser',
+            labelBn: '৩য় স্থান নির্ধারণী',
+            labelEn: '3rd Place Match',
+          },
+        ]
+      : []),
+    {
+      key: 'final',
+      data: knockout.final,
+      teamA: finalRes.a,
+      teamB: finalRes.b,
+      fallbackA: 'SF1 Winner',
+      fallbackB: 'SF2 Winner',
+      labelBn: 'গ্র্যান্ড ফাইনাল',
+      labelEn: 'Grand Final',
+    },
   ];
 
   for (const slot of koSlots) {
-    const km = knockout[slot.key];
+    const km = slot.data;
     if (!km || km.completed) continue;
     if (!isMatchToday(km.dateLabel, now)) continue;
     const { hours, minutes } = parseMatchStartTime(km.timeLabel, defaultMatchTime);
@@ -227,15 +367,14 @@ export function getTodayUpcomingMatches(
       0
     );
     const labels = formatTimeLabels(hours, minutes);
-    const teamA = km.customTeamAId ? teamMap.get(km.customTeamAId)?.name : undefined;
-    const teamB = km.customTeamBId ? teamMap.get(km.customTeamBId)?.name : undefined;
     list.push({
       id: `ko-${slot.key}`,
       titleBn: slot.labelBn,
       titleEn: slot.labelEn,
-      teamAName: teamA ?? (slot.key === 'final' ? 'SF1 Winner' : 'TBD'),
-      teamBName: teamB ?? (slot.key === 'final' ? 'SF2 Winner' : 'TBD'),
-      groupLabel: slot.labelEn,
+      teamAName: formatTeamDisplay(slot.teamA) ?? slot.fallbackA,
+      teamBName: formatTeamDisplay(slot.teamB) ?? slot.fallbackB,
+      groupLabel: 'Knockout Stage',
+      groupLabelBn: 'নকআউট পর্ব',
       targetDate,
       timeDisplayBn: labels.bn,
       timeDisplayEn: labels.en,

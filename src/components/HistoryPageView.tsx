@@ -8,6 +8,7 @@ import {
   History,
   IdCard,
   Medal,
+  Shield,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -17,7 +18,9 @@ import { getEmblemBySeason, getEmblemByYear } from '../data/badges';
 import { LEGACY_IMAGES } from '../data/legacyMock';
 import { isValidImageUrl } from '../firebase';
 import type { ArchivedTournament, LegacyPlayer } from '../types/legacy';
+import { getImageTransformStyle } from '../utils/imageTransform';
 import { formatPlayerIdCode, getSignedInPlayersList, resolveSignedInPlayer } from '../utils/playerIdentity';
+import { AvatarImage } from './AvatarImage';
 import { SeasonEmblemBar } from './BadgeEmblem';
 import { PlayerNameLink } from './PlayerNameLink';
 
@@ -60,6 +63,10 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
   const playerById = useMemo(
     () => new Map(signedInPlayers.map((p) => [p.id, p])),
     [signedInPlayers]
+  );
+  const allPlayerById = useMemo(
+    () => new Map(legacyPlayers.map((p) => [p.id, p])),
+    [legacyPlayers]
   );
 
   const openHistoryReplace = (tour: ArchivedTournament) => {
@@ -189,12 +196,15 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
               <div key={tour.id} className="court-panel rounded-2xl overflow-hidden">
                 <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
-                    <img
-                      src={resolveTourImage(tour)}
-                      alt={tour.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full sm:w-28 h-24 sm:h-20 rounded-xl object-cover border border-purple-500/20 shrink-0"
-                    />
+                    <div className="w-full sm:w-28 h-24 sm:h-20 rounded-xl overflow-hidden border border-purple-500/20 shrink-0 bg-[#0B0714]">
+                      <img
+                        src={resolveTourImage(tour)}
+                        alt={tour.name}
+                        referrerPolicy="no-referrer"
+                        style={getImageTransformStyle(tour.imageTransform)}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                     <div className="min-w-0 space-y-1">
                       {(() => {
                         const emb = getEmblemBySeason(tour.season) ?? getEmblemByYear(tour.year);
@@ -251,10 +261,207 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-purple-500/20 bg-[#0A0614] p-4 sm:p-5 space-y-4">
+                  <div className="border-t border-purple-500/20 bg-[#0A0614] p-4 sm:p-5 space-y-5">
                     {tour.notes && (
                       <p className="text-sm text-purple-100/80 leading-relaxed">{tx(tour.notes)}</p>
                     )}
+
+                    {/* Champions & Runner-Up Animated Photo Frames + MVP / Team Carry Honors */}
+                    {(() => {
+                      const hasChampPhoto = isValidImageUrl(tour.championPhotoUrl);
+                      const hasRunnerPhoto = isValidImageUrl(tour.runnerUpPhotoUrl);
+                      const mvpPlayer = tour.mvpPlayerId ? allPlayerById.get(tour.mvpPlayerId) : undefined;
+                      const mvpDisplayName = mvpPlayer?.name || tour.mvpName?.trim() || '';
+                      const carryPlayer = tour.teamCarryPlayerId
+                        ? allPlayerById.get(tour.teamCarryPlayerId)
+                        : undefined;
+                      const carryDisplayName = carryPlayer?.name || tour.teamCarryName?.trim() || '';
+                      const hasHonors = Boolean(mvpDisplayName || carryDisplayName);
+
+                      return (
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+                            {/* Champion Card — Animated Golden Frame + Theme-Matched Ribbon */}
+                            <div className="relative rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#120B1E] to-[#0A0612] p-4 sm:p-5 flex flex-col items-center text-center gap-3.5 overflow-hidden">
+                              <div
+                                aria-hidden="true"
+                                className="champion-frame-aura pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-2xl"
+                              />
+                              <div className="relative z-10 w-full max-w-[196px]">
+                                <div className="champion-frame-ring rounded-[22px] overflow-hidden relative">
+                                  <div
+                                    aria-hidden="true"
+                                    className="champion-frame-orbit pointer-events-none absolute -inset-[45%]"
+                                  />
+                                  <div className="relative z-10 aspect-square w-full rounded-[19px] overflow-hidden bg-[#120B1C]">
+                                    {hasChampPhoto ? (
+                                      <img
+                                        src={tour.championPhotoUrl!.trim()}
+                                        alt={tour.champion}
+                                        referrerPolicy="no-referrer"
+                                        style={getImageTransformStyle(tour.championPhotoTransform)}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-amber-500/20 via-[#181020] to-amber-900/30">
+                                        <Crown className="w-12 h-12 text-amber-300 drop-shadow-[0_4px_16px_rgba(251,191,36,0.5)]" />
+                                        <span className="text-[10px] font-bold tracking-widest uppercase text-amber-200/80">
+                                          {t('সোনালী মুকুট', 'Gold Crest')}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div aria-hidden="true" className="champion-frame-sheen" />
+                                  </div>
+                                </div>
+
+                                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 text-slate-950 shadow-[0_6px_16px_rgba(245,158,11,0.65)] ring-2 ring-[#0A0612]">
+                                  <Crown className="w-4 h-4 fill-slate-950/20" />
+                                </div>
+
+                                <div className="champion-theme-ribbon relative z-20 -mt-3.5 mx-auto w-fit px-4 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tracking-[0.2em] uppercase whitespace-nowrap">
+                                  Champion
+                                </div>
+                              </div>
+
+                              <div className="relative z-10 space-y-0.5 min-w-0 w-full">
+                                <div className="text-base sm:text-lg font-extrabold text-amber-200 break-words leading-snug">
+                                  {tx(tour.champion)}
+                                </div>
+                                <div className="text-[11px] font-mono-tabular text-amber-300/75">
+                                  {t(`সিজন ${num(tour.season)} · ${num(tour.year)}`, `Season ${tour.season} · ${tour.year}`)}
+                                  {tour.finalScore && tour.finalScore !== '-' ? ` · ${tx(tour.finalScore)}` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Runner-Up Card — Silver Metallic Frame */}
+                            <div className="relative rounded-2xl border border-slate-300/25 bg-gradient-to-b from-slate-300/8 via-[#100B1B] to-[#0A0612] p-4 sm:p-5 flex flex-col items-center text-center gap-3.5 overflow-hidden">
+                              <div className="relative z-10 w-full max-w-[196px]">
+                                <div className="runnerup-frame-ring rounded-[22px] overflow-hidden relative">
+                                  <div className="relative z-10 aspect-square w-full rounded-[19px] overflow-hidden bg-[#0E131D]">
+                                    {hasRunnerPhoto ? (
+                                      <img
+                                        src={tour.runnerUpPhotoUrl!.trim()}
+                                        alt={tour.runnerUp}
+                                        referrerPolicy="no-referrer"
+                                        style={getImageTransformStyle(tour.runnerUpPhotoTransform)}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-400/20 via-[#121622] to-slate-700/30">
+                                        <Medal className="w-12 h-12 text-slate-200 drop-shadow-[0_4px_14px_rgba(203,213,225,0.45)]" />
+                                        <span className="text-[10px] font-bold tracking-widest uppercase text-slate-300/80">
+                                          {t('রৌপ্য পদক', 'Silver Crest')}
+                                        </span>
+                                      </div>
+                                    )}
+                                    <div aria-hidden="true" className="runnerup-frame-sheen" />
+                                  </div>
+                                </div>
+
+                                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-white via-slate-200 to-slate-500 text-slate-950 shadow-[0_6px_14px_rgba(148,163,184,0.5)] ring-2 ring-[#0A0612]">
+                                  <Medal className="w-4 h-4" />
+                                </div>
+
+                                <div className="runnerup-theme-ribbon relative z-20 -mt-3.5 mx-auto w-fit px-4 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold tracking-[0.18em] uppercase whitespace-nowrap">
+                                  Runner-Up
+                                </div>
+                              </div>
+
+                              <div className="relative z-10 space-y-0.5 min-w-0 w-full">
+                                <div className="text-base sm:text-lg font-bold text-slate-100 break-words leading-snug">
+                                  {tx(tour.runnerUp)}
+                                </div>
+                                <div className="text-[11px] text-slate-300/70">
+                                  {t('ফাইনালিস্ট · রানার্স আপ', 'Finalist · Runner-Up')}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* MVP & Team Carry Honors Strip */}
+                          {hasHonors && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {mvpDisplayName && (
+                                <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-3 flex items-center gap-3 min-w-0">
+                                  <AvatarImage
+                                    src={mvpPlayer?.photoUrl}
+                                    alt={mvpDisplayName}
+                                    sizeClass="w-11 h-11"
+                                    textClass="text-base"
+                                    transform={mvpPlayer?.photoTransform}
+                                    className="ring-2 ring-amber-400/60"
+                                  />
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                                      <Sparkles className="w-3 h-3 shrink-0" />
+                                      <span>{t('টুর্নামেন্ট MVP', 'Tournament MVP')}</span>
+                                    </div>
+                                    <div className="text-sm font-bold text-white truncate">
+                                      {mvpPlayer && onSelectPlayer ? (
+                                        <PlayerNameLink
+                                          name={mvpPlayer.name}
+                                          accountId={mvpPlayer.id.startsWith('acct_') ? mvpPlayer.id.slice(5) : undefined}
+                                          legacyPlayers={legacyPlayers}
+                                          onSelectPlayer={onSelectPlayer}
+                                          showIdTag={false}
+                                        />
+                                      ) : (
+                                        tx(mvpDisplayName)
+                                      )}
+                                    </div>
+                                    {mvpPlayer && (
+                                      <div className="inline-flex items-center gap-1 text-[10px] font-mono-tabular font-semibold text-amber-200/85">
+                                        <IdCard className="w-3 h-3 shrink-0" />
+                                        <span>{formatPlayerIdCode(mvpPlayer.id)}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {carryDisplayName && (
+                                <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-3 flex items-center gap-3 min-w-0">
+                                  <AvatarImage
+                                    src={carryPlayer?.photoUrl}
+                                    alt={carryDisplayName}
+                                    sizeClass="w-11 h-11"
+                                    textClass="text-base"
+                                    transform={carryPlayer?.photoTransform}
+                                    className="ring-2 ring-emerald-400/60"
+                                  />
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                                      <Shield className="w-3 h-3 shrink-0" />
+                                      <span>{t('টিম ক্যারি (Team Carry)', 'Team Carry')}</span>
+                                    </div>
+                                    <div className="text-sm font-bold text-white truncate">
+                                      {carryPlayer && onSelectPlayer ? (
+                                        <PlayerNameLink
+                                          name={carryPlayer.name}
+                                          accountId={carryPlayer.id.startsWith('acct_') ? carryPlayer.id.slice(5) : undefined}
+                                          legacyPlayers={legacyPlayers}
+                                          onSelectPlayer={onSelectPlayer}
+                                          showIdTag={false}
+                                        />
+                                      ) : (
+                                        tx(carryDisplayName)
+                                      )}
+                                    </div>
+                                    {carryPlayer && (
+                                      <div className="inline-flex items-center gap-1 text-[10px] font-mono-tabular font-semibold text-emerald-200/85">
+                                        <IdCard className="w-3 h-3 shrink-0" />
+                                        <span>{formatPlayerIdCode(carryPlayer.id)}</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
