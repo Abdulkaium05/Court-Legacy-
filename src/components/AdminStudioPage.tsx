@@ -171,6 +171,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   const [tMvpName, setTMvpName] = useState('');
   const [tTeamCarryPlayerId, setTTeamCarryPlayerId] = useState('');
   const [tTeamCarryName, setTTeamCarryName] = useState('');
+  const [tThirdPlaceStatus, setTThirdPlaceStatus] = useState<'none' | 'played' | 'cancelled'>('none');
+  const [tThirdPlaceWinner, setTThirdPlaceWinner] = useState('');
+  const [tThirdPlaceScore, setTThirdPlaceScore] = useState('');
 
   // Club settings form state
   const [clubDraft, setClubDraft] = useState<LegacyClubInfo>(legacy.club);
@@ -464,6 +467,9 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setTMvpName('');
     setTTeamCarryPlayerId('');
     setTTeamCarryName('');
+    setTThirdPlaceStatus('none');
+    setTThirdPlaceWinner('');
+    setTThirdPlaceScore('');
   };
 
   const startEditTour = (tour: ArchivedTournament) => {
@@ -488,6 +494,15 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setTMvpName(tour.mvpName || '');
     setTTeamCarryPlayerId(tour.teamCarryPlayerId || '');
     setTTeamCarryName(tour.teamCarryName || '');
+    setTThirdPlaceStatus(
+      tour.thirdPlaceStatus === 'played' || tour.thirdPlaceStatus === 'cancelled'
+        ? tour.thirdPlaceStatus
+        : tour.hasThirdPlace
+        ? 'played'
+        : 'none'
+    );
+    setTThirdPlaceWinner(tour.thirdPlaceWinner || '');
+    setTThirdPlaceScore(tour.thirdPlaceScore || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -541,6 +556,10 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       mvpName: mvpPlayer ? mvpPlayer.name : tMvpName.trim(),
       teamCarryPlayerId: carryPlayer ? carryPlayer.id : '',
       teamCarryName: carryPlayer ? carryPlayer.name : tTeamCarryName.trim(),
+      hasThirdPlace: tThirdPlaceStatus !== 'none',
+      thirdPlaceStatus: tThirdPlaceStatus,
+      thirdPlaceWinner: tThirdPlaceStatus === 'played' ? tThirdPlaceWinner.trim() : '',
+      thirdPlaceScore: tThirdPlaceStatus === 'played' ? tThirdPlaceScore.trim() : '',
       table: existingTour?.table ?? [],
     };
 
@@ -1566,14 +1585,14 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               badgeLabel={isValidImageUrl(tImageUrl) ? t('কাস্টম কভার', 'Custom Cover') : t('ডিফল্ট কভার', 'Default Cover')}
             />
 
-            {/* Champion & Runner-up Animated Frame Photos */}
+            {/* Champion & Runner-up Animated 16:9 Horizontal Trophy Frame Photos */}
             <div className="rounded-2xl border border-amber-400/25 bg-[#0B0714]/70 p-3.5 space-y-3">
               <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
                 <Crown className="w-3.5 h-3.5 text-amber-300" />
-                <span>{t('চ্যাম্পিয়ন (গোল্ডেন) ও রানার্স আপ (সিলভার) ছবি', 'Champion & Runner-up Photos')}</span>
+                <span>{t('চ্যাম্পিয়ন (গোল্ডেন) ও রানার্স আপ (সিলভার) ছবি — ১৬:৯ হরাইজন্টাল', 'Champion & Runner-up Photos (16:9 Horizontal)')}</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3.5">
                 <div className="space-y-2">
                   <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-200">
                     <Crown className="w-3 h-3 text-amber-300" />
@@ -1592,10 +1611,10 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                       alt={t('চ্যাম্পিয়ন ছবি', 'Champion photo')}
                       value={tChampionPhotoTransform}
                       onChange={setTChampionPhotoTransform}
-                      aspectClass="aspect-square"
+                      aspectClass="aspect-[16/9]"
                       compact
                       showPresets={false}
-                      badgeLabel="CHAMPION"
+                      badgeLabel="CHAMPION · 16:9"
                     />
                   )}
                 </div>
@@ -1618,14 +1637,77 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
                       alt={t('রানার্স আপ ছবি', 'Runner-up photo')}
                       value={tRunnerUpPhotoTransform}
                       onChange={setTRunnerUpPhotoTransform}
-                      aspectClass="aspect-square"
+                      aspectClass="aspect-[16/9]"
                       compact
                       showPresets={false}
-                      badgeLabel="RUNNER-UP"
+                      badgeLabel="RUNNER-UP · 16:9"
                     />
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* 3rd Place Match Option for Tournament History */}
+            <div className="rounded-2xl border border-orange-400/25 bg-[#0B0714]/70 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-200">
+                  <Medal className="w-3.5 h-3.5 text-orange-300" />
+                  <span>{t('৩য় স্থান নির্ধারণী ম্যাচ', '3rd Place Match')}</span>
+                </span>
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#07050D] border border-orange-400/25">
+                  {([
+                    { id: 'none', bn: 'নেই', en: 'None' },
+                    { id: 'played', bn: 'হয়েছে', en: 'Played' },
+                    { id: 'cancelled', bn: 'ক্যান্সেল', en: 'Cancelled' },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTThirdPlaceStatus(opt.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                        tThirdPlaceStatus === opt.id
+                          ? opt.id === 'cancelled'
+                            ? 'bg-rose-600 text-white'
+                            : opt.id === 'played'
+                            ? 'bg-orange-600 text-white'
+                            : 'bg-slate-600 text-white'
+                          : 'text-purple-200/75 hover:text-white'
+                      }`}
+                    >
+                      {t(opt.bn, opt.en)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {tThirdPlaceStatus === 'played' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-orange-200/90 mb-1">
+                      {t('৩য় স্থান বিজয়ী দল', '3rd Place Winner')}
+                    </label>
+                    <input
+                      type="text"
+                      value={tThirdPlaceWinner}
+                      onChange={(e) => setTThirdPlaceWinner(e.target.value)}
+                      placeholder={t('দলের নাম', 'Team name')}
+                      className="w-full rounded-xl bg-[#07050D] border border-orange-400/30 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-orange-200/90 mb-1">
+                      {t('৩য় স্থান ম্যাচ স্কোর', '3rd Place Score')}
+                    </label>
+                    <input
+                      type="text"
+                      value={tThirdPlaceScore}
+                      onChange={(e) => setTThirdPlaceScore(e.target.value)}
+                      placeholder="21–17"
+                      className="w-full rounded-xl bg-[#07050D] border border-orange-400/30 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* MVP & Team Carry Player Honors Selection */}

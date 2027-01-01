@@ -22,10 +22,12 @@ export function getRawPlayerAccountUid(playerId: string): string {
 }
 
 /**
- * Resolve the linked signed-in LegacyPlayer for a participant in a tournament.
+ * Resolve the linked LegacyPlayer (signed-in account OR admin-added player profile)
+ * for a participant in a tournament.
  * Priority:
  *  1) Explicit `linkedAccountId` saved by Admin/Host on the team
  *  2) Exact (case-insensitive) name match with a signed-in account (`acct_...`)
+ *  3) Exact (case-insensitive) name match with an admin-added player profile (`lp_...`)
  */
 export function resolveSignedInPlayer(
   name: string,
@@ -42,6 +44,10 @@ export function resolveSignedInPlayer(
     (p) => isSignedInAccountPlayer(p) && p.name.trim().toLowerCase() === normalized
   );
   if (signedInMatches.length > 0) return signedInMatches[0];
+  const adminMatches = legacyPlayers.filter(
+    (p) => !isSignedInAccountPlayer(p) && p.name.trim().toLowerCase() === normalized
+  );
+  if (adminMatches.length > 0) return adminMatches[0];
   return null;
 }
 
@@ -50,4 +56,14 @@ export function getSignedInPlayersList(legacyPlayers: LegacyPlayer[]): LegacyPla
   return [...legacyPlayers]
     .filter(isSignedInAccountPlayer)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Return both signed-in accounts and admin-added players sorted (signed-in first) */
+export function getLinkablePlayersList(legacyPlayers: LegacyPlayer[]): LegacyPlayer[] {
+  return [...legacyPlayers].sort((a, b) => {
+    const aSigned = isSignedInAccountPlayer(a) ? 0 : 1;
+    const bSigned = isSignedInAccountPlayer(b) ? 0 : 1;
+    if (aSigned !== bSigned) return aSigned - bSigned;
+    return a.name.localeCompare(b.name);
+  });
 }

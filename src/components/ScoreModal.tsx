@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Image as ImageIcon, Minus, Plus, RotateCcw, Trophy, X } from 'lucide-react';
+import { Ban, CheckCircle2, Image as ImageIcon, Minus, Plus, RotateCcw, Trophy, X } from 'lucide-react';
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { GameSetScore, Match, MatchFormat, Team, TournamentSettings } from '../types';
@@ -28,6 +28,9 @@ interface ScoreModalProps {
   onClear: (matchId: string) => void;
   onPreviewPoster: (poster: GeneratedPoster) => void;
   onClose: () => void;
+  isCancelled?: boolean;
+  onCancelMatch?: () => void;
+  onRestoreMatch?: () => void;
 }
 
 export const ScoreModal: React.FC<ScoreModalProps> = ({
@@ -41,6 +44,9 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
   onClear,
   onPreviewPoster,
   onClose,
+  isCancelled = false,
+  onCancelMatch,
+  onRestoreMatch,
 }) => {
   const { lang, t, num } = useLanguage();
   const { tx } = useAutoTranslate();
@@ -364,6 +370,60 @@ export const ScoreModal: React.FC<ScoreModalProps> = ({
               />
             </button>
           </div>
+
+          {(onCancelMatch || onRestoreMatch) && (
+            <div
+              className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${
+                isCancelled
+                  ? 'border-rose-400/40 bg-rose-500/12 text-rose-100'
+                  : 'border-orange-400/30 bg-orange-500/8 text-orange-100'
+              }`}
+            >
+              <div className="inline-flex items-center gap-2 min-w-0">
+                <Ban className={`w-4 h-4 shrink-0 ${isCancelled ? 'text-rose-300' : 'text-orange-300'}`} />
+                <span>
+                  {isCancelled
+                    ? t(
+                        'এই ম্যাচটি ক্যান্সেল করা হয়েছে। চাইলে আবার চালু করুন বা নতুন স্কোর সেভ করুন।',
+                        'This match is cancelled. Restore it or enter a score to reactivate.'
+                      )
+                    : t(
+                        'এই ম্যাচটি না হলে এখান থেকে ক্যান্সেল করতে পারবেন।',
+                        'If this match will not be played, cancel it here.'
+                      )}
+                </span>
+              </div>
+              {isCancelled ? (
+                onRestoreMatch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRestoreMatch();
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/45 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-200 whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {t('আবার চালু করুন', 'Restore Match')}
+                  </button>
+                )
+              ) : (
+                onCancelMatch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCancelMatch();
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-400/45 bg-rose-500/15 hover:bg-rose-500/25 px-3 py-1.5 text-xs font-semibold text-rose-200 whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    {t('ম্যাচ ক্যান্সেল করুন', 'Cancel Match')}
+                  </button>
+                )
+              )}
+            </div>
+          )}
 
           {isTriple ? (
             <div className="space-y-3">

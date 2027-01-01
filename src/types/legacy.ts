@@ -85,8 +85,14 @@ export interface ArchivedTournament {
   mvpName?: string;
   teamCarryPlayerId?: string;
   teamCarryName?: string;
+  hasThirdPlace?: boolean;
+  thirdPlaceStatus?: ThirdPlaceStatus;
+  thirdPlaceWinner?: string;
+  thirdPlaceScore?: string;
   table: ArchivedTableRow[];
 }
+
+export type ThirdPlaceStatus = 'none' | 'played' | 'cancelled';
 
 export type PredictionChoice = 'A' | 'B';
 

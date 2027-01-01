@@ -815,24 +815,39 @@ export function buildArchivedTournamentInput(
   const sf2Loser = getLoser(state.knockout.sf2, sf2Res.a, sf2Res.b);
 
   let thirdPlaceNote = '';
-  if (state.knockout.enableThirdPlace !== false && state.knockout.thirdPlace?.completed) {
+  let hasThirdPlace = false;
+  let thirdPlaceStatus: 'none' | 'played' | 'cancelled' = 'none';
+  let thirdPlaceWinnerName = '';
+  let thirdPlaceScoreText = '';
+  if (state.knockout.enableThirdPlace !== false && state.knockout.thirdPlace) {
     const tp = state.knockout.thirdPlace;
-    const thirdA =
-      state.knockout.format === 'custom' && tp.customTeamAId
-        ? teamMap.get(tp.customTeamAId) ?? sf1Loser
-        : sf1Loser;
-    const thirdB =
-      state.knockout.format === 'custom' && tp.customTeamBId
-        ? teamMap.get(tp.customTeamBId) ?? sf2Loser
-        : sf2Loser;
-    const thirdWinner = getWinner(tp, thirdA, thirdB);
-    if (thirdWinner && tp.scoreA !== null && tp.scoreB !== null) {
-      const setsText = formatSetsSummary(tp.sets);
-      const scoreText = setsText ? `${tp.scoreA}–${tp.scoreB} (${setsText})` : `${tp.scoreA}–${tp.scoreB}`;
-      thirdPlaceNote = pickLang(
-        `৩য় স্থান: ${thirdWinner.name} (${scoreText})`,
-        `3rd Place: ${thirdWinner.name} (${scoreText})`
-      );
+    if (tp.cancelled) {
+      hasThirdPlace = true;
+      thirdPlaceStatus = 'cancelled';
+      thirdPlaceNote = pickLang('৩য় স্থান ম্যাচ: ক্যান্সেল করা হয়েছে', '3rd Place Match: Cancelled');
+    } else if (tp.completed) {
+      hasThirdPlace = true;
+      thirdPlaceStatus = 'played';
+      const thirdA =
+        state.knockout.format === 'custom' && tp.customTeamAId
+          ? teamMap.get(tp.customTeamAId) ?? sf1Loser
+          : sf1Loser;
+      const thirdB =
+        state.knockout.format === 'custom' && tp.customTeamBId
+          ? teamMap.get(tp.customTeamBId) ?? sf2Loser
+          : sf2Loser;
+      const thirdWinner = getWinner(tp, thirdA, thirdB);
+      if (thirdWinner && tp.scoreA !== null && tp.scoreB !== null) {
+        const setsText = formatSetsSummary(tp.sets);
+        thirdPlaceWinnerName = thirdWinner.name;
+        thirdPlaceScoreText = setsText
+          ? `${tp.scoreA}–${tp.scoreB} (${setsText})`
+          : `${tp.scoreA}–${tp.scoreB}`;
+        thirdPlaceNote = pickLang(
+          `৩য় স্থান: ${thirdWinner.name} (${thirdPlaceScoreText})`,
+          `3rd Place: ${thirdWinner.name} (${thirdPlaceScoreText})`
+        );
+      }
     }
   }
 
@@ -895,6 +910,10 @@ export function buildArchivedTournamentInput(
     notes: combinedNotes.slice(0, 2000),
     imageKey: 'trophy',
     imageUrl: '',
+    hasThirdPlace,
+    thirdPlaceStatus,
+    thirdPlaceWinner: thirdPlaceWinnerName,
+    thirdPlaceScore: thirdPlaceScoreText,
     table: allStandings.map((row) => ({
       rank: row.rank,
       teamName: row.team.name,

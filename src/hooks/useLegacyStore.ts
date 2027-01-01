@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   query,
@@ -19,6 +20,7 @@ import type {
   LegacyMemory,
   LegacyPlayer,
   LegacyState,
+  ThirdPlaceStatus,
 } from '../types/legacy';
 import { pickLang } from '../utils/lang';
 import { normalizeImageTransform } from '../utils/imageTransform';
@@ -201,6 +203,13 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
               teamCarryPlayerId:
                 typeof d.teamCarryPlayerId === 'string' ? d.teamCarryPlayerId : '',
               teamCarryName: typeof d.teamCarryName === 'string' ? d.teamCarryName : '',
+              hasThirdPlace: typeof d.hasThirdPlace === 'boolean' ? d.hasThirdPlace : undefined,
+              thirdPlaceStatus:
+                d.thirdPlaceStatus === 'played' || d.thirdPlaceStatus === 'cancelled' || d.thirdPlaceStatus === 'none'
+                  ? d.thirdPlaceStatus
+                  : undefined,
+              thirdPlaceWinner: typeof d.thirdPlaceWinner === 'string' ? d.thirdPlaceWinner : '',
+              thirdPlaceScore: typeof d.thirdPlaceScore === 'string' ? d.thirdPlaceScore : '',
               table: Array.isArray(d.table) ? d.table : [],
             });
           });
@@ -547,6 +556,16 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         mvpName: String(input.mvpName ?? '').trim().slice(0, 120),
         teamCarryPlayerId: String(input.teamCarryPlayerId ?? '').trim().slice(0, 120),
         teamCarryName: String(input.teamCarryName ?? '').trim().slice(0, 120),
+        hasThirdPlace:
+          typeof input.hasThirdPlace === 'boolean'
+            ? input.hasThirdPlace
+            : input.thirdPlaceStatus === 'played',
+        thirdPlaceStatus: (input.thirdPlaceStatus === 'played' ||
+        input.thirdPlaceStatus === 'cancelled'
+          ? input.thirdPlaceStatus
+          : 'none') as ThirdPlaceStatus,
+        thirdPlaceWinner: String(input.thirdPlaceWinner ?? '').trim().slice(0, 200),
+        thirdPlaceScore: String(input.thirdPlaceScore ?? '').trim().slice(0, 80),
         table: input.table.slice(0, 100),
       };
       setLegacy((prev) => ({
@@ -614,6 +633,16 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         mvpName: String(merged.mvpName ?? '').trim().slice(0, 120),
         teamCarryPlayerId: String(merged.teamCarryPlayerId ?? '').trim().slice(0, 120),
         teamCarryName: String(merged.teamCarryName ?? '').trim().slice(0, 120),
+        hasThirdPlace:
+          typeof merged.hasThirdPlace === 'boolean'
+            ? merged.hasThirdPlace
+            : merged.thirdPlaceStatus === 'played',
+        thirdPlaceStatus: (merged.thirdPlaceStatus === 'played' ||
+        merged.thirdPlaceStatus === 'cancelled'
+          ? merged.thirdPlaceStatus
+          : 'none') as ThirdPlaceStatus,
+        thirdPlaceWinner: String(merged.thirdPlaceWinner ?? '').trim().slice(0, 200),
+        thirdPlaceScore: String(merged.thirdPlaceScore ?? '').trim().slice(0, 80),
         table: merged.table.slice(0, 100),
       };
       setLegacy((prev) => ({
@@ -626,21 +655,29 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
           updatedAt: serverTimestamp(),
         });
         return { ok: true };
-      } catch {
-        try {
-          await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
-            ...payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          return { ok: true };
-        } catch (err2) {
-          handleFirestoreError(err2, OperationType.UPDATE, `tournamentsHistory/${id}`);
-          return {
-            ok: false,
-            error: pickLang('টুর্নামেন্ট আপডেট করা যায়নি।', 'Failed to update tournament.'),
-          };
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === 'not-found') {
+          try {
+            await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
+              ...payload,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            return { ok: true };
+          } catch (err2) {
+            handleFirestoreError(err2, OperationType.CREATE, `tournamentsHistory/${id}`);
+            return {
+              ok: false,
+              error: pickLang('টুর্নামেন্ট আপডেট করা যায়নি।', 'Failed to update tournament.'),
+            };
+          }
         }
+        handleFirestoreError(err, OperationType.UPDATE, `tournamentsHistory/${id}`);
+        return {
+          ok: false,
+          error: pickLang('টুর্নামেন্ট আপডেট করা যায়নি।', 'Failed to update tournament.'),
+        };
       }
     },
     [isAdmin, legacy.tournaments]
@@ -657,8 +694,50 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
           error: pickLang('শুধু অ্যাডমিন পরিবর্তন করতে পারবেন।', 'Only admin can make changes.'),
         };
       }
+      const docRef = doc(getActiveDb(), 'tournamentsHistory', id);
+      const localExisting = legacy.tournaments.find((t) => t.id === id);
+      let remoteExisting: Record<string, unknown> | undefined;
+      let existsRemotely = false;
+      try {
+        const snap = await getDoc(docRef);
+        existsRemotely = snap.exists();
+        remoteExisting = snap.exists() ? (snap.data() as Record<string, unknown>) : undefined;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, `tournamentsHistory/${id}`);
+        return {
+          ok: false,
+          error: pickLang(
+            'টুর্নামেন্ট অটো-আর্কাইভ করা যায়নি।',
+            'Failed to auto-archive tournament.'
+          ),
+        };
+      }
+      const prevImageKey =
+        localExisting?.imageKey ??
+        (remoteExisting?.imageKey === 'smash' || remoteExisting?.imageKey === 'hero'
+          ? remoteExisting.imageKey
+          : undefined);
+      const prevString = (
+        key:
+          | 'imageUrl'
+          | 'championPhotoUrl'
+          | 'runnerUpPhotoUrl'
+          | 'mvpPlayerId'
+          | 'mvpName'
+          | 'teamCarryPlayerId'
+          | 'teamCarryName'
+      ): string => {
+        const lv = localExisting?.[key];
+        if (typeof lv === 'string' && lv) return lv;
+        const rv = remoteExisting?.[key];
+        return typeof rv === 'string' ? rv : '';
+      };
+      const prevTransform = (
+        key: 'imageTransform' | 'championPhotoTransform' | 'runnerUpPhotoTransform'
+      ) => localExisting?.[key] ?? remoteExisting?.[key];
+
       const payload = {
-        name: input.name.trim().slice(0, 200),
+        name: input.name.trim().slice(0, 200) || 'Tournament',
         year: Math.max(1900, Math.min(2100, Math.round(input.year || new Date().getFullYear()))),
         season: Math.max(1, Math.min(200, Math.round(input.season || 1))),
         dateRange: input.dateRange.trim().slice(0, 160),
@@ -667,37 +746,72 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         finalScore: input.finalScore.trim().slice(0, 80),
         participants: input.participants.slice(0, 100),
         notes: input.notes.trim().slice(0, 2000),
-        imageKey: input.imageKey,
-        imageUrl: sanitizeImageUrl(input.imageUrl),
-        imageTransform: normalizeImageTransform(input.imageTransform),
-        championPhotoUrl: sanitizeImageUrl(input.championPhotoUrl),
-        championPhotoTransform: normalizeImageTransform(input.championPhotoTransform),
-        runnerUpPhotoUrl: sanitizeImageUrl(input.runnerUpPhotoUrl),
-        runnerUpPhotoTransform: normalizeImageTransform(input.runnerUpPhotoTransform),
-        mvpPlayerId: String(input.mvpPlayerId ?? '').trim().slice(0, 120),
-        mvpName: String(input.mvpName ?? '').trim().slice(0, 120),
-        teamCarryPlayerId: String(input.teamCarryPlayerId ?? '').trim().slice(0, 120),
-        teamCarryName: String(input.teamCarryName ?? '').trim().slice(0, 120),
+        imageKey: prevImageKey ?? input.imageKey,
+        imageUrl: sanitizeImageUrl(input.imageUrl || prevString('imageUrl')),
+        imageTransform: normalizeImageTransform(
+          input.imageTransform ?? prevTransform('imageTransform')
+        ),
+        championPhotoUrl: sanitizeImageUrl(
+          input.championPhotoUrl || prevString('championPhotoUrl')
+        ),
+        championPhotoTransform: normalizeImageTransform(
+          input.championPhotoTransform ?? prevTransform('championPhotoTransform')
+        ),
+        runnerUpPhotoUrl: sanitizeImageUrl(
+          input.runnerUpPhotoUrl || prevString('runnerUpPhotoUrl')
+        ),
+        runnerUpPhotoTransform: normalizeImageTransform(
+          input.runnerUpPhotoTransform ?? prevTransform('runnerUpPhotoTransform')
+        ),
+        mvpPlayerId: String(input.mvpPlayerId || prevString('mvpPlayerId')).trim().slice(0, 120),
+        mvpName: String(input.mvpName || prevString('mvpName')).trim().slice(0, 120),
+        teamCarryPlayerId: String(input.teamCarryPlayerId || prevString('teamCarryPlayerId'))
+          .trim()
+          .slice(0, 120),
+        teamCarryName: String(input.teamCarryName || prevString('teamCarryName'))
+          .trim()
+          .slice(0, 120),
+        hasThirdPlace:
+          typeof input.hasThirdPlace === 'boolean'
+            ? input.hasThirdPlace
+            : input.thirdPlaceStatus === 'played',
+        thirdPlaceStatus: (input.thirdPlaceStatus === 'played' ||
+        input.thirdPlaceStatus === 'cancelled'
+          ? input.thirdPlaceStatus
+          : 'none') as ThirdPlaceStatus,
+        thirdPlaceWinner: String(input.thirdPlaceWinner ?? '').trim().slice(0, 200),
+        thirdPlaceScore: String(input.thirdPlaceScore ?? '').trim().slice(0, 80),
         table: input.table.slice(0, 100),
       };
-      setLegacy((prev) => {
-        const exists = prev.tournaments.some((t) => t.id === id);
-        return {
-          ...prev,
-          tournaments: exists
-            ? prev.tournaments.map((t) => (t.id === id ? { id, ...payload } : t))
-            : [{ id, ...payload }, ...prev.tournaments],
-        };
-      });
       try {
-        await setDoc(doc(getActiveDb(), 'tournamentsHistory', id), {
-          ...payload,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        if (existsRemotely) {
+          await updateDoc(docRef, {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(docRef, {
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        setLegacy((prev) => {
+          const exists = prev.tournaments.some((t) => t.id === id);
+          return {
+            ...prev,
+            tournaments: exists
+              ? prev.tournaments.map((t) => (t.id === id ? { id, ...payload } : t))
+              : [{ id, ...payload }, ...prev.tournaments],
+          };
         });
         return { ok: true };
       } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `tournamentsHistory/${id}`);
+        handleFirestoreError(
+          err,
+          existsRemotely ? OperationType.UPDATE : OperationType.CREATE,
+          `tournamentsHistory/${id}`
+        );
         return {
           ok: false,
           error: pickLang(
@@ -707,7 +821,7 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         };
       }
     },
-    [isAdmin]
+    [isAdmin, legacy.tournaments]
   );
 
   const deleteTournament = useCallback(

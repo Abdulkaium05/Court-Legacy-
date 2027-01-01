@@ -552,7 +552,13 @@ export function useLocalTournamentStore() {
 
   // Knockout
   const resetKoSlot = (slot: KnockoutMatch): KnockoutMatch => {
-    const next: KnockoutMatch = { ...slot, scoreA: null, scoreB: null, completed: false };
+    const next: KnockoutMatch = {
+      ...slot,
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      cancelled: false,
+    };
     delete next.sets;
     return next;
   };
@@ -614,6 +620,32 @@ export function useLocalTournamentStore() {
     [updateState]
   );
 
+  const setThirdPlaceCancelled = useCallback(
+    (cancelled: boolean) => {
+      updateState((prev) => {
+        const current = prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!;
+        const nextSlot: KnockoutMatch = {
+          ...current,
+          cancelled,
+          completed: cancelled ? false : current.completed,
+          scoreA: cancelled ? null : current.scoreA,
+          scoreB: cancelled ? null : current.scoreB,
+        };
+        if (cancelled) {
+          delete nextSlot.sets;
+        }
+        return {
+          ...prev,
+          knockout: {
+            ...prev.knockout,
+            thirdPlace: nextSlot,
+          },
+        };
+      });
+    },
+    [updateState]
+  );
+
   const updateKnockoutMatch = useCallback(
     (slot: KnockoutSlotKey, patch: Partial<KnockoutMatch>) => {
       updateState((prev) => {
@@ -656,6 +688,7 @@ export function useLocalTournamentStore() {
           scoreB,
           deuceRule,
           completed,
+          cancelled: false,
         };
         if (Array.isArray(sets) && sets.length >= 1) {
           updatedSlot.sets = sets.map((s) => ({ a: s.a, b: s.b }));
@@ -802,6 +835,7 @@ export function useLocalTournamentStore() {
     setKnockoutFormat,
     setKnockoutGroups,
     setThirdPlaceEnabled,
+    setThirdPlaceCancelled,
     updateKnockoutMatch,
     saveKnockoutScore,
     clearKnockoutScore,

@@ -118,6 +118,8 @@ export default function App() {
   const [selectedQuickPlayer, setSelectedQuickPlayer] = useState<LegacyPlayer | null>(null);
   const [showLinkIdsModal, setShowLinkIdsModal] = useState(false);
   const [autoSavedNotice, setAutoSavedNotice] = useState<string | null>(null);
+  const [archivingLive, setArchivingLive] = useState(false);
+  const [lastArchivedBanner, setLastArchivedBanner] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [theme, setTheme] = useState<AppTheme>(() => {
@@ -256,6 +258,71 @@ export default function App() {
   const activeState = activeStore.state;
   const canEditTournament = isHostMode ? true : isAdmin;
 
+  const finalizeLiveTournament = useCallback(
+    async (
+      nextState: typeof state,
+      options?: { forceClear?: boolean }
+    ) => {
+      if (isHostMode || !isAdmin) return;
+      setArchivingLive(true);
+      try {
+        const archiveId = getAutoArchiveId(nextState, legacy.club.currentSeason);
+        const input = buildArchivedTournamentInput(nextState, legacy.club.currentSeason);
+        const res = await legacyStore.upsertTournament(archiveId, input);
+        if (!res.ok) {
+          setAutoSavedNotice(
+            res.error ||
+              t(
+                'হিস্টরিতে সংরক্ষণ করা যায়নি, তাই লাইভ টুর্নামেন্ট মুছে ফেলা হয়নি।',
+                'Could not save to History, so Live Tournament was kept safe.'
+              )
+          );
+          return;
+        }
+
+        const tp = nextState.knockout.thirdPlace;
+        const isThirdPlacePending =
+          !options?.forceClear &&
+          nextState.knockout.enableThirdPlace !== false &&
+          !tp?.completed &&
+          !tp?.cancelled;
+
+        if (isThirdPlacePending) {
+          setAutoSavedNotice(
+            t(
+              'ফাইনাল সম্পন্ন হয়েছে ও হিস্টরিতে স্ন্যাপশট সেভ হয়েছে! ৩য় স্থান ম্যাচ শেষ বা ক্যান্সেল করলে টুর্নামেন্টটি লাইভ থেকে সরে গিয়ে শুধু হিস্টরিতে থাকবে।',
+              'Final complete & snapshot saved! Finish or cancel the 3rd Place Match to move this tournament out of Live into History.'
+            )
+          );
+          return;
+        }
+
+        const cleared = await store.resetAndClearLiveNow();
+        if (cleared) {
+          setAutoSavedNotice(null);
+          setLastArchivedBanner(
+            t(
+              `“${input.name}” সফলভাবে হিস্টরিতে সরানো হয়েছে এবং লাইভ টুর্নামেন্ট খালি করা হয়েছে।`,
+              `“${input.name}” has been moved to Tournament History and cleared from Live.`
+            )
+          );
+          setAppMode('history');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          setAutoSavedNotice(
+            t(
+              'হিস্টরিতে সেভ হয়েছে, তবে লাইভ টুর্নামেন্ট ক্লিয়ার করতে ব্যর্থ হয়েছে। আবার চেষ্টা করুন।',
+              'Saved to History, but failed to clear Live Tournament. Please retry.'
+            )
+          );
+        }
+      } finally {
+        setArchivingLive(false);
+      }
+    },
+    [isHostMode, isAdmin, legacy.club.currentSeason, legacyStore, store, t]
+  );
+
   const handleKnockoutSaveScore = useCallback(
     async (
       slot: KnockoutSlotKey,
@@ -267,42 +334,78 @@ export default function App() {
     ) => {
       activeStore.saveKnockoutScore(slot, scoreA, scoreB, deuceRule, sets, completed);
 
-      // Automatically archive completed tournament into Firestore History when Live Grand Final finishes
-      if (!isHostMode && isAdmin && slot === 'final' && completed) {
-        const nextFinal = {
-          ...activeState.knockout.final,
+      if (!isHostMode && isAdmin && completed) {
+        const shouldCheckFinalize =
+          slot === 'final' || (slot === 'thirdPlace' && activeState.knockout.final.completed);
+        if (!shouldCheckFinalize) return;
+
+        const baseSlot =
+          slot === 'thirdPlace'
+            ? activeState.knockout.thirdPlace ?? activeState.knockout.final
+            : activeState.knockout[slot];
+        const nextSlot = {
+          ...baseSlot,
           scoreA,
           scoreB,
           deuceRule,
           completed: true,
+          cancelled: false,
         };
         if (sets && sets.length > 0) {
-          nextFinal.sets = sets;
+          nextSlot.sets = sets;
         } else {
-          delete nextFinal.sets;
+          delete nextSlot.sets;
         }
         const nextState = {
           ...activeState,
           knockout: {
             ...activeState.knockout,
-            final: nextFinal,
+            [slot]: nextSlot,
           },
         };
-        const archiveId = getAutoArchiveId(nextState, legacy.club.currentSeason);
-        const input = buildArchivedTournamentInput(nextState, legacy.club.currentSeason);
-        const res = await legacyStore.upsertTournament(archiveId, input);
-        if (res.ok) {
-          setAutoSavedNotice(
-            t(
-              'ফাইনাল সম্পন্ন হয়েছে — টুর্নামেন্ট অটোমেটিকলি হিস্টরিতে সেভ হয়েছে!',
-              'Grand Final complete — automatically saved to Tournament History!'
-            )
-          );
-        }
+        await finalizeLiveTournament(nextState);
       }
     },
-    [activeStore, activeState, isHostMode, isAdmin, legacy.club.currentSeason, legacyStore, t]
+    [activeStore, activeState, isHostMode, isAdmin, finalizeLiveTournament]
   );
+
+  const handleCancelThirdPlace = useCallback(
+    async (cancelled: boolean) => {
+      activeStore.setThirdPlaceCancelled(cancelled);
+      if (!isHostMode && isAdmin && cancelled && activeState.knockout.final.completed) {
+        const currentTp = activeState.knockout.thirdPlace ?? {
+          scoreA: null,
+          scoreB: null,
+          completed: false,
+          deuceRule: activeState.settings.defaultDeuceRule,
+          customTeamAId: null,
+          customTeamBId: null,
+        };
+        const nextTp = {
+          ...currentTp,
+          cancelled: true,
+          completed: false,
+          scoreA: null,
+          scoreB: null,
+        };
+        delete nextTp.sets;
+        const nextState = {
+          ...activeState,
+          knockout: {
+            ...activeState.knockout,
+            thirdPlace: nextTp,
+          },
+        };
+        await finalizeLiveTournament(nextState);
+      }
+    },
+    [activeStore, activeState, isHostMode, isAdmin, finalizeLiveTournament]
+  );
+
+  const handleManualArchiveAndClearLive = useCallback(async () => {
+    if (isHostMode || !isAdmin) return;
+    await finalizeLiveTournament(state, { forceClear: true });
+  }, [isHostMode, isAdmin, state, finalizeLiveTournament]);
 
   const handleKnockoutClearScore = useCallback(
     (slot: KnockoutSlotKey) => {
@@ -709,6 +812,23 @@ export default function App() {
             onPublishSeed={legacyStore.publishSeedToFirebase}
             onPublishLiveTournament={store.publishLiveNow}
           />
+        )}
+
+        {lastArchivedBanner && (appMode === 'history' || appMode === 'tournament') && (
+          <div className="mb-4 rounded-2xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 flex items-start justify-between gap-3 text-xs sm:text-sm text-emerald-100">
+            <div className="flex items-start gap-2.5">
+              <Check className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+              <span>{lastArchivedBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastArchivedBanner(null)}
+              aria-label={t('বন্ধ করুন', 'Dismiss')}
+              className="p-1 rounded-lg text-emerald-200/80 hover:text-white hover:bg-emerald-500/20 cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         )}
 
         {appMode === 'tournament' && !isAdmin && !hasRunningTournament && (
@@ -1142,6 +1262,9 @@ export default function App() {
                 onSetFormat={activeStore.setKnockoutFormat}
                 onSetGroups={activeStore.setKnockoutGroups}
                 onSetThirdPlaceEnabled={activeStore.setThirdPlaceEnabled}
+                onCancelThirdPlace={handleCancelThirdPlace}
+                onArchiveAndClearLive={!isHostMode && isAdmin ? handleManualArchiveAndClearLive : undefined}
+                archivingLive={!isHostMode && isAdmin ? archivingLive : false}
                 onUpdateSlot={activeStore.updateKnockoutMatch}
                 onSaveScore={handleKnockoutSaveScore}
                 onClearScore={handleKnockoutClearScore}

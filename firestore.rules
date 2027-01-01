@@ -162,6 +162,7 @@ service cloud.firestore {
           'championPhotoUrl', 'championPhotoTransform',
           'runnerUpPhotoUrl', 'runnerUpPhotoTransform',
           'mvpPlayerId', 'mvpName', 'teamCarryPlayerId', 'teamCarryName',
+          'hasThirdPlace', 'thirdPlaceStatus', 'thirdPlaceWinner', 'thirdPlaceScore',
           'table', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
@@ -184,6 +185,10 @@ service cloud.firestore {
         && (!('mvpName' in data) || isValidOptionalShortText(data.mvpName, 120))
         && (!('teamCarryPlayerId' in data) || isValidOptionalShortText(data.teamCarryPlayerId, 120))
         && (!('teamCarryName' in data) || isValidOptionalShortText(data.teamCarryName, 120))
+        && (!('hasThirdPlace' in data) || data.hasThirdPlace is bool)
+        && (!('thirdPlaceStatus' in data) || data.thirdPlaceStatus in ['none', 'played', 'cancelled'])
+        && (!('thirdPlaceWinner' in data) || isValidOptionalShortText(data.thirdPlaceWinner, 200))
+        && (!('thirdPlaceScore' in data) || isValidOptionalShortText(data.thirdPlaceScore, 80))
         && data.table is list && data.table.size() <= 100
         && data.createdAt is timestamp
         && isRecentTime(data.updatedAt);

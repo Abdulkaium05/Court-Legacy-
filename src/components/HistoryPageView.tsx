@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Ban,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -19,10 +20,16 @@ import { LEGACY_IMAGES } from '../data/legacyMock';
 import { isValidImageUrl } from '../firebase';
 import type { ArchivedTournament, LegacyPlayer } from '../types/legacy';
 import { getImageTransformStyle } from '../utils/imageTransform';
-import { formatPlayerIdCode, getSignedInPlayersList, resolveSignedInPlayer } from '../utils/playerIdentity';
+import {
+  formatPlayerIdCode,
+  getLinkablePlayersList,
+  isSignedInAccountPlayer,
+  resolveSignedInPlayer,
+} from '../utils/playerIdentity';
 import { AvatarImage } from './AvatarImage';
 import { SeasonEmblemBar } from './BadgeEmblem';
 import { PlayerNameLink } from './PlayerNameLink';
+import { WingedCrestFrame } from './WingedCrestFrame';
 
 interface HistoryPageViewProps {
   tournaments: ArchivedTournament[];
@@ -52,17 +59,23 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
   const { t, num } = useLanguage();
   const { tx } = useAutoTranslate();
   const [selectedSeason, setSelectedSeason] = useState<number | 'all'>('all');
-  const [expandedTournamentId, setExpandedTournamentId] = useState<string | null>(
-    tournaments[0]?.id ?? null
-  );
+  const [expandedTournamentId, setExpandedTournamentId] = useState<string | null>(null);
   const [replacingTourId, setReplacingTourId] = useState<string | null>(null);
   const [participantMap, setParticipantMap] = useState<Record<string, string>>({});
   const [replaceBusy, setReplaceBusy] = useState(false);
 
-  const signedInPlayers = useMemo(() => getSignedInPlayersList(legacyPlayers), [legacyPlayers]);
+  const linkablePlayers = useMemo(() => getLinkablePlayersList(legacyPlayers), [legacyPlayers]);
+  const signedInGroup = useMemo(
+    () => linkablePlayers.filter(isSignedInAccountPlayer),
+    [linkablePlayers]
+  );
+  const adminAddedGroup = useMemo(
+    () => linkablePlayers.filter((p) => !isSignedInAccountPlayer(p)),
+    [linkablePlayers]
+  );
   const playerById = useMemo(
-    () => new Map(signedInPlayers.map((p) => [p.id, p])),
-    [signedInPlayers]
+    () => new Map(linkablePlayers.map((p) => [p.id, p])),
+    [linkablePlayers]
   );
   const allPlayerById = useMemo(
     () => new Map(legacyPlayers.map((p) => [p.id, p])),
@@ -76,7 +89,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
     }
     const init: Record<string, string> = {};
     tour.participants.forEach((name) => {
-      const matched = resolveSignedInPlayer(name, undefined, signedInPlayers);
+      const matched = resolveSignedInPlayer(name, undefined, linkablePlayers);
       init[name] = matched?.id ?? '';
     });
     setParticipantMap(init);
@@ -194,70 +207,96 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
 
             return (
               <div key={tour.id} className="court-panel rounded-2xl overflow-hidden">
-                <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
-                    <div className="w-full sm:w-28 h-24 sm:h-20 rounded-xl overflow-hidden border border-purple-500/20 shrink-0 bg-[#0B0714]">
-                      <img
-                        src={resolveTourImage(tour)}
-                        alt={tour.name}
-                        referrerPolicy="no-referrer"
-                        style={getImageTransformStyle(tour.imageTransform)}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      {(() => {
-                        const emb = getEmblemBySeason(tour.season) ?? getEmblemByYear(tour.year);
-                        return emb ? (
-                          <div className="w-fit max-w-full">
-                            <SeasonEmblemBar emblem={emb} size="xs" />
-                          </div>
-                        ) : null;
-                      })()}
-                      <div className="text-xs text-purple-300/80 flex flex-wrap items-center gap-2">
-                        <span>{t(`সিজন ${num(tour.season)}`, `Season ${tour.season}`)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{num(tour.year)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {tx(tour.dateRange)}
-                        </span>
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0 flex-1">
+                      <div className="w-full sm:w-32 h-28 sm:h-22 rounded-xl overflow-hidden border border-purple-500/20 shrink-0 bg-[#0B0714]">
+                        <img
+                          src={resolveTourImage(tour)}
+                          alt={tour.name}
+                          referrerPolicy="no-referrer"
+                          style={getImageTransformStyle(tour.imageTransform)}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <h2 className="text-lg font-bold text-white">{tx(tour.name)}</h2>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm">
-                        <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                          <Crown className="w-3.5 h-3.5 shrink-0" />
-                          {tx(tour.champion)}
-                        </span>
-                        <span className="text-purple-300/50" aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 text-purple-200/85">
-                          <Medal className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                          {tx(tour.runnerUp)}
-                        </span>
-                        <span className="font-mono-tabular text-xs text-purple-300/80">
-                          ({tx(tour.finalScore)})
-                        </span>
+                      <div className="min-w-0 space-y-1.5 flex-1">
+                        {(() => {
+                          const emb = getEmblemBySeason(tour.season) ?? getEmblemByYear(tour.year);
+                          return emb ? (
+                            <div className="w-fit max-w-full">
+                              <SeasonEmblemBar emblem={emb} size="xs" />
+                            </div>
+                          ) : null;
+                        })()}
+                        <div className="text-xs text-purple-300/80 flex flex-wrap items-center gap-2">
+                          <span>{t(`সিজন ${num(tour.season)}`, `Season ${tour.season}`)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{num(tour.year)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {tx(tour.dateRange)}
+                          </span>
+                        </div>
+                        <h2 className="text-lg font-bold text-white leading-snug">{tx(tour.name)}</h2>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-purple-200/80">
+                          {tour.finalScore && tour.finalScore !== '-' && (
+                            <span className="font-mono-tabular">
+                              {t('ফাইনাল স্কোর:', 'Final:')} <strong className="text-white">{tx(tour.finalScore)}</strong>
+                            </span>
+                          )}
+                          {tour.thirdPlaceStatus === 'played' && (
+                            <span className="inline-flex items-center gap-1 text-orange-300 font-semibold">
+                              <Medal className="w-3 h-3 shrink-0" />
+                              {tour.thirdPlaceWinner
+                                ? t(
+                                    `৩য় স্থান: ${tx(tour.thirdPlaceWinner)}${tour.thirdPlaceScore ? ` (${tx(tour.thirdPlaceScore)})` : ''}`,
+                                    `3rd: ${tx(tour.thirdPlaceWinner)}${tour.thirdPlaceScore ? ` (${tx(tour.thirdPlaceScore)})` : ''}`
+                                  )
+                                : t('৩য় স্থান ম্যাচ অনুষ্ঠিত', '3rd Place Played')}
+                            </span>
+                          )}
+                          {tour.thirdPlaceStatus === 'cancelled' && (
+                            <span className="inline-flex items-center gap-1 text-rose-300/90 font-semibold">
+                              <Ban className="w-3 h-3 shrink-0" />
+                              {t('৩য় স্থান ম্যাচ ক্যান্সেল', '3rd Place Cancelled')}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedTournamentId(isExpanded ? null : tour.id)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+                    >
+                      <span>
+                        {isExpanded
+                          ? t('সংক্ষেপ', 'Hide')
+                          : t('বিস্তারিত', 'Details')}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="w-4 h-4" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setExpandedTournamentId(isExpanded ? null : tour.id)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-500/30 bg-[#140D24] hover:bg-purple-900/40 px-4 py-2 text-xs sm:text-sm font-medium text-purple-100 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-                  >
-                    <span>
-                      {isExpanded
-                        ? t('সংক্ষেপ', 'Hide')
-                        : t('বিস্তারিত', 'Details')}
-                    </span>
-                    {isExpanded ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </button>
+                  {/* Golden & Silver Bird-Wing Frames for Champion & Runner-Up Team Names */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <WingedCrestFrame
+                      variant="gold"
+                      label={t('চ্যাম্পিয়ন', 'Champion')}
+                      teamName={tx(tour.champion)}
+                    />
+                    <WingedCrestFrame
+                      variant="silver"
+                      label={t('রানার্স আপ', 'Runner-Up')}
+                      teamName={tx(tour.runnerUp)}
+                    />
+                  </div>
                 </div>
 
                 {isExpanded && (
@@ -280,20 +319,20 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
 
                       return (
                         <div className="space-y-4">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
-                            {/* Champion Card — Animated Golden Frame + Theme-Matched Ribbon */}
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                            {/* Champion Card — Animated Golden 16:9 Horizontal Trophy Frame */}
                             <div className="relative rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#120B1E] to-[#0A0612] p-4 sm:p-5 flex flex-col items-center text-center gap-3.5 overflow-hidden">
                               <div
                                 aria-hidden="true"
-                                className="champion-frame-aura pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-2xl"
+                                className="champion-frame-aura pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-72 h-56 rounded-full blur-2xl"
                               />
-                              <div className="relative z-10 w-full max-w-[196px]">
-                                <div className="champion-frame-ring rounded-[22px] overflow-hidden relative">
+                              <div className="relative z-10 w-full mt-1">
+                                <div className="champion-frame-ring rounded-[20px] overflow-hidden relative">
                                   <div
                                     aria-hidden="true"
-                                    className="champion-frame-orbit pointer-events-none absolute -inset-[45%]"
+                                    className="champion-frame-orbit pointer-events-none absolute -inset-[60%]"
                                   />
-                                  <div className="relative z-10 aspect-square w-full rounded-[19px] overflow-hidden bg-[#120B1C]">
+                                  <div className="relative z-10 aspect-[16/9] w-full rounded-[17px] overflow-hidden bg-[#120B1C]">
                                     {hasChampPhoto ? (
                                       <img
                                         src={tour.championPhotoUrl!.trim()}
@@ -306,7 +345,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-amber-500/20 via-[#181020] to-amber-900/30">
                                         <Crown className="w-12 h-12 text-amber-300 drop-shadow-[0_4px_16px_rgba(251,191,36,0.5)]" />
                                         <span className="text-[10px] font-bold tracking-widest uppercase text-amber-200/80">
-                                          {t('সোনালী মুকুট', 'Gold Crest')}
+                                          {t('ট্রফি ফটো ফ্রেম (১৬:৯)', 'Trophy Frame (16:9)')}
                                         </span>
                                       </div>
                                     )}
@@ -334,11 +373,11 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                               </div>
                             </div>
 
-                            {/* Runner-Up Card — Silver Metallic Frame */}
+                            {/* Runner-Up Card — Silver Metallic 16:9 Horizontal Trophy Frame */}
                             <div className="relative rounded-2xl border border-slate-300/25 bg-gradient-to-b from-slate-300/8 via-[#100B1B] to-[#0A0612] p-4 sm:p-5 flex flex-col items-center text-center gap-3.5 overflow-hidden">
-                              <div className="relative z-10 w-full max-w-[196px]">
-                                <div className="runnerup-frame-ring rounded-[22px] overflow-hidden relative">
-                                  <div className="relative z-10 aspect-square w-full rounded-[19px] overflow-hidden bg-[#0E131D]">
+                              <div className="relative z-10 w-full mt-1">
+                                <div className="runnerup-frame-ring rounded-[20px] overflow-hidden relative">
+                                  <div className="relative z-10 aspect-[16/9] w-full rounded-[17px] overflow-hidden bg-[#0E131D]">
                                     {hasRunnerPhoto ? (
                                       <img
                                         src={tour.runnerUpPhotoUrl!.trim()}
@@ -351,7 +390,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-400/20 via-[#121622] to-slate-700/30">
                                         <Medal className="w-12 h-12 text-slate-200 drop-shadow-[0_4px_14px_rgba(203,213,225,0.45)]" />
                                         <span className="text-[10px] font-bold tracking-widest uppercase text-slate-300/80">
-                                          {t('রৌপ্য পদক', 'Silver Crest')}
+                                          {t('মেডেল ফটো ফ্রেম (১৬:৯)', 'Medal Frame (16:9)')}
                                         </span>
                                       </div>
                                     )}
@@ -378,6 +417,38 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                               </div>
                             </div>
                           </div>
+
+                          {/* 3rd Place Match Outcome Banner inside expanded Details */}
+                          {(tour.thirdPlaceStatus === 'played' || tour.thirdPlaceStatus === 'cancelled') && (
+                            <div
+                              className={`rounded-xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm ${
+                                tour.thirdPlaceStatus === 'cancelled'
+                                  ? 'border-rose-400/35 bg-rose-500/10 text-rose-200'
+                                  : 'border-orange-400/35 bg-orange-500/10 text-orange-100'
+                              }`}
+                            >
+                              <div className="inline-flex items-center gap-2 font-semibold">
+                                {tour.thirdPlaceStatus === 'cancelled' ? (
+                                  <Ban className="w-4 h-4 text-rose-300 shrink-0" />
+                                ) : (
+                                  <Medal className="w-4 h-4 text-orange-300 shrink-0" />
+                                )}
+                                <span>
+                                  {tour.thirdPlaceStatus === 'cancelled'
+                                    ? t('৩য় স্থান নির্ধারণী ম্যাচ: ক্যান্সেল করা হয়েছে', '3rd Place Match: Cancelled')
+                                    : t('৩য় স্থান নির্ধারণী ম্যাচ বিজয়ী:', '3rd Place Match Winner:')}
+                                </span>
+                                {tour.thirdPlaceStatus === 'played' && tour.thirdPlaceWinner && (
+                                  <strong className="text-white">{tx(tour.thirdPlaceWinner)}</strong>
+                                )}
+                              </div>
+                              {tour.thirdPlaceStatus === 'played' && tour.thirdPlaceScore && (
+                                <span className="font-mono-tabular font-bold text-orange-200">
+                                  {tx(tour.thirdPlaceScore)}
+                                </span>
+                              )}
+                            </div>
+                          )}
 
                           {/* MVP & Team Carry Honors Strip */}
                           {hasHonors && (
@@ -472,7 +543,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                             `Participants (${tour.participants.length})`
                           )}
                         </div>
-                        {isAdmin && onUpdateTournament && signedInPlayers.length > 0 && (
+                        {isAdmin && onUpdateTournament && linkablePlayers.length > 0 && (
                           <button
                             type="button"
                             onClick={() => openHistoryReplace(tour)}
@@ -481,7 +552,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                             <IdCard className="w-3.5 h-3.5" />
                             {replacingTourId === tour.id
                               ? t('বন্ধ করুন', 'Close')
-                              : t('সাইন-ইন আইডি দিয়ে নাম রিপ্লেস', 'Replace Names with Player IDs')}
+                              : t('প্লেয়ার আইডি দিয়ে নাম রিপ্লেস', 'Replace Names with Player IDs')}
                           </button>
                         )}
                       </div>
@@ -491,8 +562,8 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-xs text-purple-200/85">
                               {t(
-                                'যাদের সাইন-ইন আইডি আছে, তাদের সিলেক্ট করলে নাম রিপ্লেস হবে; যাদের আইডি নেই তাদের নাম অপরিবর্তিত থাকবে।',
-                                'Select existing signed-in IDs to replace names; players without an ID remain unchanged.'
+                                'সাইন-ইন করা বা অ্যাডমিনের যোগ করা যেকোনো প্লেয়ার আইডি সিলেক্ট করলে নাম রিপ্লেস হবে; যাদের আইডি নেই তাদের নাম অপরিবর্তিত থাকবে।',
+                                'Select any signed-in or admin-added player ID to replace names; players without an ID remain unchanged.'
                               )}
                             </p>
                             <button
@@ -501,7 +572,7 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                 const next: Record<string, string> = { ...participantMap };
                                 tour.participants.forEach((pName) => {
                                   if (!next[pName]) {
-                                    const m = resolveSignedInPlayer(pName, undefined, signedInPlayers);
+                                    const m = resolveSignedInPlayer(pName, undefined, linkablePlayers);
                                     if (m) next[pName] = m.id;
                                   }
                                 });
@@ -533,11 +604,24 @@ export const HistoryPageView: React.FC<HistoryPageViewProps> = ({
                                   <option value="">
                                     {t('আইডি নেই — আগের নামই থাকবে', 'No ID — keep existing')}
                                   </option>
-                                  {signedInPlayers.map((sp) => (
-                                    <option key={sp.id} value={sp.id}>
-                                      {sp.name} · {formatPlayerIdCode(sp.id)}
-                                    </option>
-                                  ))}
+                                  {signedInGroup.length > 0 && (
+                                    <optgroup label={t('সাইন-ইন প্লেয়ার আইডি', 'Signed-in Player IDs')}>
+                                      {signedInGroup.map((sp) => (
+                                        <option key={sp.id} value={sp.id}>
+                                          {sp.name} · {formatPlayerIdCode(sp.id)}
+                                        </option>
+                                      ))}
+                                    </optgroup>
+                                  )}
+                                  {adminAddedGroup.length > 0 && (
+                                    <optgroup label={t('অ্যাডমিন যোগ করা প্লেয়ার আইডি', 'Admin Player IDs')}>
+                                      {adminAddedGroup.map((sp) => (
+                                        <option key={sp.id} value={sp.id}>
+                                          {sp.name} · {formatPlayerIdCode(sp.id)}
+                                        </option>
+                                      ))}
+                                    </optgroup>
+                                  )}
                                 </select>
                               </div>
                             ))}

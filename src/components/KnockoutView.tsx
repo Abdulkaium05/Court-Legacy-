@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Clock, Crown, Download, Eye, IdCard, Medal, RotateCcw, Trophy } from 'lucide-react';
+import { Archive, Ban, Check, Clock, Crown, Download, Eye, IdCard, Medal, RotateCcw, Trophy } from 'lucide-react';
 import { createDefaultKnockout } from '../data/seed';
 import type {
   GameSetScore,
@@ -63,6 +63,9 @@ interface KnockoutViewProps {
   onSetFormat: (format: KnockoutFormat) => void;
   onSetGroups: (group1Id: string, group2Id: string) => void;
   onSetThirdPlaceEnabled: (enabled: boolean) => void;
+  onCancelThirdPlace?: (cancelled: boolean) => void;
+  onArchiveAndClearLive?: () => Promise<void>;
+  archivingLive?: boolean;
   onUpdateSlot: (slot: KnockoutSlotKey, patch: Partial<KnockoutMatch>) => void;
   onSaveScore: (
     slot: KnockoutSlotKey,
@@ -125,6 +128,9 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   onSetFormat,
   onSetGroups,
   onSetThirdPlaceEnabled,
+  onCancelThirdPlace,
+  onArchiveAndClearLive,
+  archivingLive = false,
   onUpdateSlot,
   onSaveScore,
   onClearScore,
@@ -574,10 +580,12 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   ) => {
     const isThirdPlace = slot === 'thirdPlace';
     const data = isThirdPlace ? thirdPlaceData : knockout[slot];
+    const isCancelled = Boolean(isThirdPlace && data.cancelled);
     const aWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreA > data.scoreB;
     const bWon = data.completed && data.scoreA !== null && data.scoreB !== null && data.scoreB > data.scoreA;
     const isInProgress =
       !data.completed &&
+      !isCancelled &&
       Array.isArray(data.sets) &&
       data.sets.length >= 1 &&
       data.scoreA !== null &&
@@ -590,6 +598,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         className={`court-panel rounded-2xl p-5 space-y-4 ${
           isFinal
             ? 'border-amber-300/45 bg-gradient-to-b from-purple-900/35 to-[#0B0714]'
+            : isCancelled
+            ? 'border-rose-400/35 bg-gradient-to-b from-rose-950/25 to-[#0B0714] opacity-90'
             : isThirdPlace
             ? 'border-orange-400/40 bg-gradient-to-b from-orange-950/35 to-[#0B0714]'
             : ''
@@ -598,12 +608,27 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-purple-500/20">
           <div>
             <h3
-              className={`text-lg font-bold flex items-center gap-2 ${
-                isFinal ? 'text-amber-200' : isThirdPlace ? 'text-orange-200' : 'text-white'
+              className={`text-lg font-bold flex flex-wrap items-center gap-2 ${
+                isFinal
+                  ? 'text-amber-200'
+                  : isCancelled
+                  ? 'text-rose-200'
+                  : isThirdPlace
+                  ? 'text-orange-200'
+                  : 'text-white'
               }`}
             >
-              {isThirdPlace && <Medal className="w-4 h-4 text-orange-300 shrink-0" />}
+              {isCancelled ? (
+                <Ban className="w-4 h-4 text-rose-300 shrink-0" />
+              ) : isThirdPlace ? (
+                <Medal className="w-4 h-4 text-orange-300 shrink-0" />
+              ) : null}
               <span>{title}</span>
+              {isCancelled && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-400/40 text-rose-200">
+                  {t('ক্যান্সেল', 'Cancelled')}
+                </span>
+              )}
             </h3>
             <p className="text-xs text-purple-300/70 mt-0.5 flex flex-wrap items-center gap-1.5">
               <span>{tx(data.dateLabel) || t('তারিখ নির্ধারিত নয়', 'Date TBD')}</span>
@@ -689,6 +714,24 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 >
                   <Clock className="w-4 h-4" />
                 </button>
+                {isThirdPlace && onCancelThirdPlace && !data.completed && (
+                  <button
+                    type="button"
+                    onClick={() => onCancelThirdPlace(!isCancelled)}
+                    title={
+                      isCancelled
+                        ? t('ম্যাচ আবার চালু করুন', 'Restore Match')
+                        : t('৩য় স্থান ম্যাচ ক্যান্সেল করুন', 'Cancel 3rd Place Match')
+                    }
+                    className={`p-2 rounded-xl border cursor-pointer min-h-[38px] min-w-[38px] flex items-center justify-center transition-colors ${
+                      isCancelled
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                        : 'border-rose-400/35 text-rose-200 hover:bg-rose-500/20'
+                    }`}
+                  >
+                    {isCancelled ? <RotateCcw className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={!ready}
@@ -696,11 +739,15 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                   className={`px-3.5 py-2 rounded-xl disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold whitespace-nowrap cursor-pointer min-h-[38px] ${
                     isInProgress
                       ? 'border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      : isCancelled
+                      ? 'border border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
                       : 'bg-purple-600 hover:bg-purple-500 text-white'
                   }`}
                 >
                   {data.completed
                     ? t('স্কোর এডিট', 'Edit Score')
+                    : isCancelled
+                    ? t('স্কোর / চালু', 'Score')
                     : isInProgress
                     ? t('পরের গেম', 'Next Game')
                     : t('স্কোর দিন', 'Score')}
@@ -986,7 +1033,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           </div>
         )}
 
-        {predictions && !data.completed && ready && teamA && teamB && (
+        {predictions && !data.completed && !isCancelled && ready && teamA && teamB && (
           <MatchPredictionStrip
             matchId={`ko-${slot}`}
             teamAName={`${teamA.captainName} & ${teamA.playerName}`}
@@ -1147,12 +1194,31 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 )}
               </p>
             )}
+            {thirdPlaceEnabled && thirdPlaceData.cancelled && (
+              <p className="text-xs sm:text-sm text-rose-200/90 flex items-center justify-center gap-1.5">
+                <Ban className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                <span>{t('৩য় স্থান নির্ধারণী ম্যাচ: ক্যান্সেল করা হয়েছে', '3rd Place Match: Cancelled')}</span>
+              </p>
+            )}
             {autoSavedNotice && (
               <div className="mx-auto max-w-md rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-2 text-xs font-semibold text-emerald-200">
                 {autoSavedNotice}
               </div>
             )}
             <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+              {isAdmin && onArchiveAndClearLive && (
+                <button
+                  type="button"
+                  disabled={archivingLive}
+                  onClick={() => void onArchiveAndClearLive()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-5 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors"
+                >
+                  <Archive className="w-4 h-4" />
+                  {archivingLive
+                    ? t('হিস্টরিতে সরানো হচ্ছে...', 'Moving to History...')
+                    : t('হিস্টরিতে সরান ও লাইভ খালি করুন', 'Move to History & Clear Live')}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={exportingKey === 'journey'}
@@ -1545,6 +1611,17 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
             onSaveScore(activeSlot, sA, sB, deuce, sets, completed)
           }
           onClear={() => onClearScore(activeSlot)}
+          isCancelled={activeSlot === 'thirdPlace' ? Boolean(thirdPlaceData.cancelled) : false}
+          onCancelMatch={
+            activeSlot === 'thirdPlace' && onCancelThirdPlace
+              ? () => onCancelThirdPlace(true)
+              : undefined
+          }
+          onRestoreMatch={
+            activeSlot === 'thirdPlace' && onCancelThirdPlace
+              ? () => onCancelThirdPlace(false)
+              : undefined
+          }
           onPreviewPoster={onPreviewPoster}
           onClose={() => setActiveSlot(null)}
         />

@@ -27,6 +27,7 @@ export interface KnockoutMatch {
   customTeamBId: string | null;
   dateLabel?: string;
   timeLabel?: string;
+  cancelled?: boolean;
 }
 
 export interface KnockoutState {

@@ -134,8 +134,8 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
   }, [state]);
 
   const pushLiveToFirestore = useCallback(
-    async (snapshot: TournamentState) => {
-      if (!isAdmin) return;
+    async (snapshot: TournamentState): Promise<boolean> => {
+      if (!isAdmin) return false;
       setCloudSaving(true);
       try {
         await setDoc(doc(getActiveDb(), 'liveTournament', 'current'), {
@@ -160,8 +160,10 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
         });
         dirtyRef.current = false;
         setIsRemoteLive(true);
+        return true;
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'liveTournament/current');
+        return false;
       } finally {
         setCloudSaving(false);
       }
@@ -583,7 +585,13 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
 
   // Knockout Stage (Semifinals & Final)
   const resetKoSlot = (slot: KnockoutMatch): KnockoutMatch => {
-    const next: KnockoutMatch = { ...slot, scoreA: null, scoreB: null, completed: false };
+    const next: KnockoutMatch = {
+      ...slot,
+      scoreA: null,
+      scoreB: null,
+      completed: false,
+      cancelled: false,
+    };
     delete next.sets;
     return next;
   };
@@ -637,6 +645,29 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
     }));
   }, [updateState]);
 
+  const setThirdPlaceCancelled = useCallback((cancelled: boolean) => {
+    updateState((prev) => {
+      const current = prev.knockout.thirdPlace ?? createDefaultKnockout().thirdPlace!;
+      const nextSlot: KnockoutMatch = {
+        ...current,
+        cancelled,
+        completed: cancelled ? false : current.completed,
+        scoreA: cancelled ? null : current.scoreA,
+        scoreB: cancelled ? null : current.scoreB,
+      };
+      if (cancelled) {
+        delete nextSlot.sets;
+      }
+      return {
+        ...prev,
+        knockout: {
+          ...prev.knockout,
+          thirdPlace: nextSlot,
+        },
+      };
+    });
+  }, [updateState]);
+
   const updateKnockoutMatch = useCallback(
     (slot: KnockoutSlotKey, patch: Partial<KnockoutMatch>) => {
       updateState((prev) => {
@@ -679,6 +710,7 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
           scoreB,
           deuceRule,
           completed,
+          cancelled: false,
         };
         if (Array.isArray(sets) && sets.length >= 1) {
           updatedSlot.sets = sets.map((s) => ({ a: s.a, b: s.b }));
@@ -749,6 +781,24 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
   const resetToEmpty = useCallback(() => {
     updateState(createEmptyTournament());
   }, [updateState]);
+
+  const resetAndClearLiveNow = useCallback(async (): Promise<boolean> => {
+    if (!isAdmin) return false;
+    if (writeTimerRef.current !== null) {
+      window.clearTimeout(writeTimerRef.current);
+      writeTimerRef.current = null;
+    }
+    const empty = createEmptyTournament();
+    dirtyRef.current = true;
+    latestStateRef.current = empty;
+    setState(empty);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
+    } catch {
+      // ignore storage quota errors
+    }
+    return pushLiveToFirestore(empty);
+  }, [isAdmin, pushLiveToFirestore]);
 
   const importStateJson = useCallback((jsonText: string): { ok: boolean; error?: string } => {
     try {
@@ -833,12 +883,14 @@ export function useTournamentStore(isAdmin: boolean, sessionKey = 'default') {
     setKnockoutFormat,
     setKnockoutGroups,
     setThirdPlaceEnabled,
+    setThirdPlaceCancelled,
     updateKnockoutMatch,
     saveKnockoutScore,
     clearKnockoutScore,
     resetKnockoutScores,
     loadSampleTournament,
     resetToEmpty,
+    resetAndClearLiveNow,
     importStateJson,
     exportStateJson,
   };

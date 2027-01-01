@@ -130,6 +130,10 @@
         "mvpName": { "type": "string", "maxLength": 120 },
         "teamCarryPlayerId": { "type": "string", "maxLength": 120 },
         "teamCarryName": { "type": "string", "maxLength": 120 },
+        "hasThirdPlace": { "type": "boolean" },
+        "thirdPlaceStatus": { "type": "string", "enum": ["none", "played", "cancelled"] },
+        "thirdPlaceWinner": { "type": "string", "maxLength": 200 },
+        "thirdPlaceScore": { "type": "string", "maxLength": 80 },
         "table": { "type": "array", "items": { "type": "object" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

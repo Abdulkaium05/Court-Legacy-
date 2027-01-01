@@ -5,7 +5,8 @@ import type { Team } from '../types';
 import type { LegacyPlayer } from '../types/legacy';
 import {
   formatPlayerIdCode,
-  getSignedInPlayersList,
+  getLinkablePlayersList,
+  isSignedInAccountPlayer,
   resolveSignedInPlayer,
 } from '../utils/playerIdentity';
 
@@ -33,10 +34,18 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
   onClose,
 }) => {
   const { t, num } = useLanguage();
-  const signedInPlayers = useMemo(() => getSignedInPlayersList(legacyPlayers), [legacyPlayers]);
+  const linkablePlayers = useMemo(() => getLinkablePlayersList(legacyPlayers), [legacyPlayers]);
+  const signedInGroup = useMemo(
+    () => linkablePlayers.filter(isSignedInAccountPlayer),
+    [linkablePlayers]
+  );
+  const adminAddedGroup = useMemo(
+    () => linkablePlayers.filter((p) => !isSignedInAccountPlayer(p)),
+    [linkablePlayers]
+  );
   const playerById = useMemo(
-    () => new Map(signedInPlayers.map((p) => [p.id, p])),
-    [signedInPlayers]
+    () => new Map(linkablePlayers.map((p) => [p.id, p])),
+    [linkablePlayers]
   );
 
   // Per team mapping state: teamId -> { capAcctId, plrAcctId }
@@ -69,10 +78,10 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
         const plrCur = next[tm.id]?.plr || '';
         const capMatched = capCur
           ? playerById.get(capCur) ?? null
-          : resolveSignedInPlayer(tm.captainName, undefined, signedInPlayers);
+          : resolveSignedInPlayer(tm.captainName, undefined, linkablePlayers);
         const plrMatched = plrCur
           ? playerById.get(plrCur) ?? null
-          : resolveSignedInPlayer(tm.playerName, undefined, signedInPlayers);
+          : resolveSignedInPlayer(tm.playerName, undefined, linkablePlayers);
         next[tm.id] = {
           cap: capMatched?.id ?? '',
           plr: plrMatched?.id ?? '',
@@ -132,12 +141,12 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
               </span>
             </div>
             <h3 id="link-ids-modal-title" className="text-xl font-bold text-white">
-              {t('নাম পরিবর্তন করে সাইন-ইন আইডি বসান', 'Replace Player Names with Existing IDs')}
+              {t('নাম পরিবর্তন করে প্লেয়ার আইডি বসান', 'Replace Player Names with Player IDs')}
             </h3>
             <p className="text-xs text-purple-200/80 mt-1">
               {t(
-                'টুর্নামেন্ট চলাকালেও যেকোনো সময় স্কোর অপরিবর্তিত রেখে সাইন-ইন করা খেলোয়াড়ের নামের বদলে তাঁদের অফিশিয়াল আইডি বসাতে পারবেন। যাদের আইডি নেই, তাদের নাম আগের মতোই থাকবে।',
-                'Replace typed names with existing signed-in player IDs anytime during or after the tournament without losing scores. Players without an ID stay unchanged.'
+                'স্কোর অপরিবর্তিত রেখে সাইন-ইন করা বা অ্যাডমিনের যোগ করা যেকোনো প্লেয়ার আইডি নামের সাথে রিপ্লেস করতে পারবেন। আইডি সংযুক্ত থাকলে নামটি আলাদা রঙে দেখাবে।',
+                'Replace typed names with any signed-in or admin-added player ID anytime without losing scores. Linked names appear in a distinct accent color.'
               )}
             </p>
           </div>
@@ -151,16 +160,16 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
           </button>
         </div>
 
-        {signedInPlayers.length === 0 ? (
+        {linkablePlayers.length === 0 ? (
           <div className="rounded-2xl bg-[#0B0714] border border-purple-500/25 p-6 text-center space-y-2">
             <Users className="w-7 h-7 text-purple-300/60 mx-auto" />
             <div className="text-sm font-semibold text-white">
-              {t('কোনো অনুমোদিত সাইন-ইন খেলোয়াড় পাওয়া যায়নি', 'No approved signed-in player accounts found yet')}
+              {t('কোনো প্লেয়ার প্রোফাইল বা আইডি পাওয়া যায়নি', 'No player profiles or IDs found yet')}
             </div>
             <p className="text-xs text-purple-300/75">
               {t(
-                'অ্যাডমিন প্যানেল থেকে খেলোয়াড়দের সাইন-ইন অ্যাকাউন্ট অনুমোদন করলে এখানে তাদের আইডি দেখা যাবে।',
-                'Once player sign-in accounts are approved in Admin Studio, their IDs will appear here.'
+                'অ্যাডমিন প্যানেল থেকে খেলোয়াড় যোগ বা সাইন-ইন অ্যাকাউন্ট অনুমোদন করলে এখানে তাদের আইডি দেখা যাবে।',
+                'Add players or approve player sign-in accounts in Admin Studio to see their IDs here.'
               )}
             </p>
           </div>
@@ -169,8 +178,8 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0B0714] border border-purple-500/25 px-4 py-3">
               <div className="text-xs text-purple-200/85">
                 {t(
-                  `মোট ${num(signedInPlayers.length)}টি সাইন-ইন আইডি · ${num(linkedSlotsCount)}/${num(teams.length * 2)} জন লিঙ্কড`,
-                  `${signedInPlayers.length} signed-in IDs · ${linkedSlotsCount}/${teams.length * 2} linked`
+                  `মোট ${num(linkablePlayers.length)}টি প্লেয়ার আইডি (${num(signedInGroup.length)} সাইন-ইন · ${num(adminAddedGroup.length)} অ্যাডমিন) · ${num(linkedSlotsCount)}/${num(teams.length * 2)} জন লিঙ্কড`,
+                  `${linkablePlayers.length} player IDs (${signedInGroup.length} signed-in · ${adminAddedGroup.length} admin) · ${linkedSlotsCount}/${teams.length * 2} linked`
                 )}
               </div>
               <button
@@ -231,11 +240,24 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
                           <option value="">
                             {t('আইডি নেই — আগের নামেই থাকবে', 'No ID — keep typed name')}
                           </option>
-                          {signedInPlayers.map((sp) => (
-                            <option key={sp.id} value={sp.id}>
-                              {sp.name} · {formatPlayerIdCode(sp.id)}
-                            </option>
-                          ))}
+                          {signedInGroup.length > 0 && (
+                            <optgroup label={t('সাইন-ইন প্লেয়ার আইডি', 'Signed-in Player IDs')}>
+                              {signedInGroup.map((sp) => (
+                                <option key={sp.id} value={sp.id}>
+                                  {sp.name} · {formatPlayerIdCode(sp.id)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {adminAddedGroup.length > 0 && (
+                            <optgroup label={t('অ্যাডমিন যোগ করা প্লেয়ার আইডি', 'Admin Player IDs')}>
+                              {adminAddedGroup.map((sp) => (
+                                <option key={sp.id} value={sp.id}>
+                                  {sp.name} · {formatPlayerIdCode(sp.id)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
                       </div>
 
@@ -269,11 +291,24 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
                           <option value="">
                             {t('আইডি নেই — আগের নামেই থাকবে', 'No ID — keep typed name')}
                           </option>
-                          {signedInPlayers.map((sp) => (
-                            <option key={sp.id} value={sp.id}>
-                              {sp.name} · {formatPlayerIdCode(sp.id)}
-                            </option>
-                          ))}
+                          {signedInGroup.length > 0 && (
+                            <optgroup label={t('সাইন-ইন প্লেয়ার আইডি', 'Signed-in Player IDs')}>
+                              {signedInGroup.map((sp) => (
+                                <option key={sp.id} value={sp.id}>
+                                  {sp.name} · {formatPlayerIdCode(sp.id)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {adminAddedGroup.length > 0 && (
+                            <optgroup label={t('অ্যাডমিন যোগ করা প্লেয়ার আইডি', 'Admin Player IDs')}>
+                              {adminAddedGroup.map((sp) => (
+                                <option key={sp.id} value={sp.id}>
+                                  {sp.name} · {formatPlayerIdCode(sp.id)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
                       </div>
                     </div>
@@ -292,7 +327,7 @@ export const LinkPlayerIdsModal: React.FC<LinkPlayerIdsModalProps> = ({
           >
             {t('বাতিল', 'Cancel')}
           </button>
-          {signedInPlayers.length > 0 && (
+          {linkablePlayers.length > 0 && (
             <button
               type="button"
               onClick={handleApply}

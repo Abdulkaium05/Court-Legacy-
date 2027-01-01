@@ -1,9 +1,12 @@
 import React from 'react';
-import { IdCard } from 'lucide-react';
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import type { LegacyPlayer } from '../types/legacy';
-import { formatPlayerIdCode, resolveSignedInPlayer } from '../utils/playerIdentity';
+import {
+  formatPlayerIdCode,
+  isSignedInAccountPlayer,
+  resolveSignedInPlayer,
+} from '../utils/playerIdentity';
 
 interface PlayerNameLinkProps {
   name: string;
@@ -21,7 +24,7 @@ export const PlayerNameLink: React.FC<PlayerNameLinkProps> = ({
   legacyPlayers,
   onSelectPlayer,
   className = '',
-  showIdTag = true,
+  showIdTag = false,
   stopPropagation = true,
 }) => {
   const { t } = useLanguage();
@@ -33,6 +36,10 @@ export const PlayerNameLink: React.FC<PlayerNameLinkProps> = ({
   }
 
   const code = formatPlayerIdCode(matched.id);
+  const isSignedIn = isSignedInAccountPlayer(matched);
+  const accentClass = isSignedIn
+    ? 'text-emerald-300 hover:text-emerald-200 decoration-emerald-400/70'
+    : 'text-sky-300 hover:text-sky-200 decoration-sky-400/70';
 
   return (
     <button
@@ -45,14 +52,11 @@ export const PlayerNameLink: React.FC<PlayerNameLinkProps> = ({
         `${matched.name} (${code}) প্রোফাইল ও আইডি দেখুন`,
         `View ${tx(matched.name)} (${code}) profile & ID`
       )}
-      className={`inline-flex items-center gap-1 text-left hover:underline decoration-emerald-400/70 underline-offset-2 cursor-pointer transition-colors group ${className}`}
+      className={`inline-flex items-center gap-1 text-left font-semibold hover:underline underline-offset-2 cursor-pointer transition-colors ${accentClass} ${className}`}
     >
       <span className="truncate">{tx(name)}</span>
       {showIdTag && (
-        <span className="inline-flex items-center gap-0.5 font-mono-tabular text-[10px] font-semibold text-emerald-300/90 group-hover:text-emerald-200 shrink-0">
-          <IdCard className="w-2.5 h-2.5 shrink-0" />
-          <span>{code}</span>
-        </span>
+        <span className="sr-only">{code}</span>
       )}
     </button>
   );

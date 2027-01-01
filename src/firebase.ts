@@ -178,5 +178,8 @@ export function isValidImageUrl(url: string | undefined | null): boolean {
 export function sanitizeImageUrl(url: string | undefined | null): string {
   if (!url) return '';
   const trimmed = url.trim();
-  return /^https?:\/\/.+/i.test(trimmed) ? trimmed : '';
+  if (trimmed.length > 1000) return '';
+  return /^https?:\/\/.+/i.test(trimmed)
+    ? trimmed.replace(/^https?:\/\//i, (prefix) => prefix.toLowerCase())
+    : '';
 }
