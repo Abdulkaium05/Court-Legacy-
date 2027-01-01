@@ -977,10 +977,10 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
   const activeFormatMeta = FORMAT_OPTIONS.find((f) => f.id === knockout.format) ?? FORMAT_OPTIONS[0];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 min-w-0 max-w-full">
       {/* Simple Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-purple-500/20 pb-4">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             {t('নকআউট পর্ব', 'Knockout Stage')}
           </h2>
@@ -992,7 +992,7 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full sm:shrink-0">
           {isAdmin &&
             (knockout.sf1.completed ||
               knockout.sf2.completed ||
@@ -1256,8 +1256,8 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
       )}
 
       {isAdmin && (
-        <div className="court-panel-subtle rounded-2xl p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="court-panel-subtle rounded-2xl p-4 space-y-4 min-w-0 max-w-full overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4 min-w-0">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B0714] border border-purple-500/20 overflow-x-auto max-w-full">
               {FORMAT_OPTIONS.map((opt) => (
                 <button
@@ -1306,16 +1306,16 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-purple-500/15">
-            <p className="text-xs text-purple-300/80">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 pt-3 border-t border-purple-500/15 min-w-0">
+            <p className="text-xs text-purple-300/80 min-w-0">
               {isEn ? activeFormatMeta.descEn : activeFormatMeta.descBn}
             </p>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[11px] text-purple-300/80">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 w-full sm:w-auto min-w-0 max-w-full">
+              <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto min-w-0 max-w-full">
+                <span className="text-[11px] text-purple-300/80 whitespace-nowrap">
                   {t('৩য় স্থান ম্যাচ:', '3rd Place:')}
                 </span>
-                <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25">
+                <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25 shrink-0">
                   <button
                     type="button"
                     onClick={() => onSetThirdPlaceEnabled(true)}
@@ -1341,11 +1341,11 @@ export const KnockoutView: React.FC<KnockoutViewProps> = ({
                 </div>
               </div>
               {onChangeMatchFormat && (
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] text-purple-300/80">
+                <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto min-w-0 max-w-full">
+                  <span className="text-[11px] text-purple-300/80 whitespace-nowrap">
                     {t('ম্যাচ ফরম্যাট:', 'Match Format:')}
                   </span>
-                  <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25">
+                  <div className="flex items-center p-1 rounded-xl bg-[#0B0714] border border-purple-500/25 shrink-0">
                     <button
                       type="button"
                       onClick={() => onChangeMatchFormat('single')}
