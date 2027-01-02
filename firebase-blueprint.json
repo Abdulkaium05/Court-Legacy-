@@ -88,6 +88,8 @@
         "photoUrl": { "type": "string", "maxLength": 1000 },
         "photoTransform": { "$ref": "#/entities/ImageTransform" },
         "badges": { "type": "array", "items": { "type": "string" } },
+        "generation": { "type": "string", "enum": ["none", "gen1", "gen2"] },
+        "playerStatus": { "type": "string", "enum": ["auto", "running", "alumni"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

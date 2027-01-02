@@ -24,6 +24,10 @@ import type {
 } from '../types/legacy';
 import { pickLang } from '../utils/lang';
 import { normalizeImageTransform } from '../utils/imageTransform';
+import {
+  normalizePlayerGeneration,
+  normalizePlayerStatusMode,
+} from '../utils/playerCategory';
 import { uid } from '../utils/tournament';
 
 const LEGACY_STORAGE_KEY = 'court_legacy_archive_v2';
@@ -154,6 +158,8 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
                 ? normalizeImageTransform(d.photoTransform)
                 : undefined,
               badges: Array.isArray(d.badges) ? d.badges.map(String).slice(0, 30) : [],
+              generation: normalizePlayerGeneration(d.generation),
+              playerStatus: normalizePlayerStatusMode(d.playerStatus),
             });
           });
           items.sort((a, b) => b.titles - a.titles || a.joinedSeason - b.joinedSeason);
@@ -292,6 +298,8 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         badges: Array.isArray(input.badges)
           ? Array.from(new Set(input.badges.map((b) => String(b).trim()).filter(Boolean))).slice(0, 30)
           : [],
+        generation: normalizePlayerGeneration(input.generation),
+        playerStatus: normalizePlayerStatusMode(input.playerStatus),
       };
       setLegacy((prev) => ({
         ...prev,
@@ -345,6 +353,8 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         badges: Array.isArray(merged.badges)
           ? Array.from(new Set(merged.badges.map((b) => String(b).trim()).filter(Boolean))).slice(0, 30)
           : [],
+        generation: normalizePlayerGeneration(merged.generation),
+        playerStatus: normalizePlayerStatusMode(merged.playerStatus),
       };
       setLegacy((prev) => ({
         ...prev,
@@ -357,21 +367,28 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
         });
         return { ok: true };
       } catch (err) {
-        // Fallback if doc only existed in local seed
-        try {
-          await setDoc(doc(getActiveDb(), 'legacyPlayers', id), {
-            ...payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          return { ok: true };
-        } catch (err2) {
-          handleFirestoreError(err2, OperationType.UPDATE, `legacyPlayers/${id}`);
-          return {
-            ok: false,
-            error: pickLang('খেলোয়াড় আপডেট করা যায়নি।', 'Failed to update player.'),
-          };
+        const code = (err as { code?: string })?.code;
+        if (code === 'not-found') {
+          try {
+            await setDoc(doc(getActiveDb(), 'legacyPlayers', id), {
+              ...payload,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            return { ok: true };
+          } catch (err2) {
+            handleFirestoreError(err2, OperationType.CREATE, `legacyPlayers/${id}`);
+            return {
+              ok: false,
+              error: pickLang('খেলোয়াড় আপডেট করা যায়নি।', 'Failed to update player.'),
+            };
+          }
         }
+        handleFirestoreError(err, OperationType.UPDATE, `legacyPlayers/${id}`);
+        return {
+          ok: false,
+          error: pickLang('খেলোয়াড় আপডেট করা যায়নি।', 'Failed to update player.'),
+        };
       }
     },
     [isAdmin, legacy.players]
@@ -904,6 +921,8 @@ export function useLegacyStore(isAdmin: boolean, sessionKey = 'default') {
           bio: p.bio.slice(0, 2000),
           photoUrl: sanitizeImageUrl(p.photoUrl),
           badges: Array.isArray(p.badges) ? p.badges.slice(0, 30) : [],
+          generation: normalizePlayerGeneration(p.generation),
+          playerStatus: normalizePlayerStatusMode(p.playerStatus),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });

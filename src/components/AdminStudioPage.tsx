@@ -45,12 +45,22 @@ import type {
   LegacyState,
   MemoryImageKey,
   PlayerAccount,
+  PlayerFilterCategory,
+  PlayerGeneration,
+  PlayerStatusMode,
 } from '../types/legacy';
 import {
   DEFAULT_IMAGE_TRANSFORM,
   getImageTransformStyle,
   normalizeImageTransform,
 } from '../utils/imageTransform';
+import {
+  countPlayersByCategory,
+  matchesPlayerCategory,
+  normalizePlayerGeneration,
+  normalizePlayerStatusMode,
+  resolvePlayerStatus,
+} from '../utils/playerCategory';
 import { formatPlayerIdCode } from '../utils/playerIdentity';
 import { AvatarImage } from './AvatarImage';
 import { AchievementBadgeChip, SeasonEmblemBar } from './BadgeEmblem';
@@ -148,6 +158,10 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
   const [pPhotoUrl, setPPhotoUrl] = useState('');
   const [pPhotoTransform, setPPhotoTransform] = useState<ImageTransform>({ ...DEFAULT_IMAGE_TRANSFORM });
   const [pBadges, setPBadges] = useState<string[]>([]);
+  const [pGeneration, setPGeneration] = useState<PlayerGeneration>('none');
+  const [pStatusMode, setPStatusMode] = useState<PlayerStatusMode>('auto');
+  const [playerListFilter, setPlayerListFilter] = useState<PlayerFilterCategory>('all');
+  const [categoryBusyId, setCategoryBusyId] = useState<string | null>(null);
 
   // Tournament history form state (create or edit)
   const [editingTourId, setEditingTourId] = useState<string | null>(null);
@@ -301,6 +315,8 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setPPhotoUrl('');
     setPPhotoTransform({ ...DEFAULT_IMAGE_TRANSFORM });
     setPBadges([]);
+    setPGeneration('none');
+    setPStatusMode('auto');
   };
 
   const startEditPlayer = (pl: LegacyPlayer) => {
@@ -316,6 +332,8 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
     setPPhotoUrl(pl.photoUrl || '');
     setPPhotoTransform(normalizeImageTransform(pl.photoTransform));
     setPBadges(Array.isArray(pl.badges) ? [...pl.badges] : []);
+    setPGeneration(normalizePlayerGeneration(pl.generation));
+    setPStatusMode(normalizePlayerStatusMode(pl.playerStatus));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -426,6 +444,8 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
       photoUrl: pPhotoUrl.trim(),
       photoTransform: normalizeImageTransform(pPhotoTransform),
       badges: pBadges,
+      generation: pGeneration,
+      playerStatus: pStatusMode,
     };
 
     const res = editingPlayerId
@@ -1051,6 +1071,71 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
               </div>
             </div>
 
+            {/* Category: Generation & Running / Alumni Status */}
+            <div className="rounded-2xl bg-[#0B0714] border border-purple-500/20 p-3.5 space-y-3">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-purple-200">
+                  {t('জেনারেশন (Generation)', 'Generation')}
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { value: 'none' as PlayerGeneration, label: t('নির্ধারিত নয়', 'None'), active: 'bg-purple-600 text-white border-purple-400/60' },
+                      { value: 'gen1' as PlayerGeneration, label: '1st Gen', active: 'bg-fuchsia-600 text-white border-fuchsia-400/60' },
+                      { value: 'gen2' as PlayerGeneration, label: '2nd Gen', active: 'bg-sky-600 text-white border-sky-400/60' },
+                    ]
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPGeneration(opt.value)}
+                      className={`px-2 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        pGeneration === opt.value
+                          ? opt.active
+                          : 'border-purple-500/25 bg-[#130C22] text-purple-200/80 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-purple-200">
+                  {t('স্ট্যাটাস (Running / এলামনাই)', 'Status (Running / Alumni)')}
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { value: 'auto' as PlayerStatusMode, label: t('অটো (সিজন)', 'Auto'), active: 'bg-purple-600 text-white border-purple-400/60' },
+                      { value: 'running' as PlayerStatusMode, label: 'Running', active: 'bg-emerald-600 text-white border-emerald-400/60' },
+                      { value: 'alumni' as PlayerStatusMode, label: t('এলামনাই', 'Alumni'), active: 'bg-amber-600 text-white border-amber-400/60' },
+                    ]
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setPStatusMode(opt.value)}
+                      className={`px-2 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        pStatusMode === opt.value
+                          ? opt.active
+                          : 'border-purple-500/25 bg-[#130C22] text-purple-200/80 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-purple-300/65 leading-relaxed">
+                  {t(
+                    `অটো মোডে চলমান সিজনে (S${num(legacy.club.currentSeason)}) না থাকা খেলোয়াড়রা স্বয়ংক্রিয়ভাবে এলামনাই হয়ে যাবে।`,
+                    `In Auto mode, players not in the running season (S${legacy.club.currentSeason}) automatically become Alumni.`
+                  )}
+                </p>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs text-purple-200 mb-1">
                 {t('পছন্দের শট', 'Signature Shot')}
@@ -1136,77 +1221,197 @@ export const AdminStudioPage: React.FC<AdminStudioPageProps> = ({
             </button>
           </form>
 
-          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {legacy.players.map((pl) => {
-              const earnedCount = getPlayerEarnedBadges(pl).length;
-              return (
-              <div
-                key={pl.id}
-                className="court-panel rounded-2xl p-4 flex items-center gap-3.5"
-              >
-                <AvatarImage
-                  src={pl.photoUrl}
-                  alt={pl.name}
-                  sizeClass="w-12 h-12"
-                  transform={pl.photoTransform}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-white truncate">{pl.name}</div>
-                  <div className="text-xs text-purple-300/80 truncate">{pl.role}</div>
-                  <div className="text-[11px] text-amber-300 mt-0.5 flex flex-wrap items-center gap-x-2">
-                    <span>
-                      {t(
-                        `শিরোপা: ${pl.titles} · রানার্স আপ: ${pl.runnersUp}`,
-                        `Titles: ${pl.titles} · Runner-up: ${pl.runnersUp}`
-                      )}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5 text-purple-200/85">
-                      <Award className="w-3 h-3 text-amber-300" />
-                      {num(earnedCount)} {t('ব্যাচ', 'badges')}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBadgeTargetPlayerId(pl.id);
-                      setTab('badges');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="p-1.5 rounded-lg border border-amber-400/40 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
-                    title={t('ব্যাচ ও টাইটেল দিন', 'Award Badges & Titles')}
-                  >
-                    <Award className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEditPlayer(pl)}
-                    className="p-1.5 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
-                    title={t('এডিট', 'Edit')}
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await onDeletePlayer(pl.id);
-                      notify(
-                        res.ok,
-                        res.ok
-                          ? t('খেলোয়াড় মুছে ফেলা হয়েছে।', 'Player deleted.')
-                          : res.error || t('মোছা যায়নি।', 'Delete failed.')
-                      );
-                    }}
-                    className="p-1.5 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
-                    title={t('ডিলিট', 'Delete')}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+          <div className="xl:col-span-7 space-y-3">
+            {(() => {
+              const adminCounts = countPlayersByCategory(legacy.players, legacy.club.currentSeason);
+              const filteredAdminPlayers = legacy.players.filter((pl) =>
+                matchesPlayerCategory(pl, playerListFilter, legacy.club.currentSeason)
               );
-            })}
+              const filterItems: Array<{ key: PlayerFilterCategory; label: string; activeClass: string }> = [
+                { key: 'all', label: t('সব', 'All'), activeClass: 'bg-purple-600 text-white' },
+                { key: 'running', label: 'Running', activeClass: 'bg-emerald-600 text-white' },
+                { key: 'alumni', label: t('এলামনাই', 'Alumni'), activeClass: 'bg-amber-600 text-white' },
+                { key: 'gen1', label: '1st Gen', activeClass: 'bg-fuchsia-600 text-white' },
+                { key: 'gen2', label: '2nd Gen', activeClass: 'bg-sky-600 text-white' },
+              ];
+              return (
+                <>
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
+                    {filterItems.map((item) => {
+                      const active = playerListFilter === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setPlayerListFilter(item.key)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                            active
+                              ? item.activeClass
+                              : 'text-purple-200/75 hover:text-white hover:bg-purple-500/10'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          <span className={`font-mono-tabular text-[11px] ${active ? 'text-white/85' : 'text-purple-300/60'}`}>
+                            {num(adminCounts[item.key])}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {filteredAdminPlayers.length === 0 ? (
+                    <div className="court-panel-subtle rounded-2xl p-8 text-center text-sm text-purple-200/70">
+                      {t('এই ক্যাটাগরিতে কোনো খেলোয়াড় নেই।', 'No players in this category.')}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {filteredAdminPlayers.map((pl) => {
+                        const earnedCount = getPlayerEarnedBadges(pl).length;
+                        const statusInfo = resolvePlayerStatus(pl, legacy.club.currentSeason);
+                        const gen = normalizePlayerGeneration(pl.generation);
+                        const statusMode = normalizePlayerStatusMode(pl.playerStatus);
+                        const busy = categoryBusyId === pl.id;
+                        return (
+                          <div
+                            key={pl.id}
+                            className="court-panel rounded-2xl p-4 space-y-3"
+                          >
+                            <div className="flex items-center gap-3.5">
+                              <AvatarImage
+                                src={pl.photoUrl}
+                                alt={pl.name}
+                                sizeClass="w-12 h-12"
+                                transform={pl.photoTransform}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-sm font-bold text-white truncate">{pl.name}</div>
+                                <div className="text-xs text-purple-300/80 truncate">{pl.role}</div>
+                                <div className="text-[11px] text-amber-300 mt-0.5 flex flex-wrap items-center gap-x-2">
+                                  <span>
+                                    {t(
+                                      `শিরোপা: ${pl.titles} · রানার্স আপ: ${pl.runnersUp}`,
+                                      `Titles: ${pl.titles} · Runner-up: ${pl.runnersUp}`
+                                    )}
+                                  </span>
+                                  <span className="inline-flex items-center gap-0.5 text-purple-200/85">
+                                    <Award className="w-3 h-3 text-amber-300" />
+                                    {num(earnedCount)} {t('ব্যাচ', 'badges')}
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex flex-col gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBadgeTargetPlayerId(pl.id);
+                                    setTab('badges');
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="p-1.5 rounded-lg border border-amber-400/40 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                                  title={t('ব্যাচ ও টাইটেল দিন', 'Award Badges & Titles')}
+                                >
+                                  <Award className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditPlayer(pl)}
+                                  className="p-1.5 rounded-lg border border-purple-500/30 text-purple-200 hover:bg-purple-600/30 cursor-pointer"
+                                  title={t('এডিট', 'Edit')}
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await onDeletePlayer(pl.id);
+                                    notify(
+                                      res.ok,
+                                      res.ok
+                                        ? t('খেলোয়াড় মুছে ফেলা হয়েছে।', 'Player deleted.')
+                                        : res.error || t('মোছা যায়নি।', 'Delete failed.')
+                                    );
+                                  }}
+                                  className="p-1.5 rounded-lg border border-rose-500/30 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                                  title={t('ডিলিট', 'Delete')}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Quick Category Controls */}
+                            <div className="pt-2.5 border-t border-purple-500/15 grid grid-cols-2 gap-2">
+                              <label className="space-y-1">
+                                <span className="block text-[10px] font-medium text-purple-300/75">
+                                  {t('জেনারেশন', 'Generation')}
+                                </span>
+                                <select
+                                  disabled={busy}
+                                  value={gen}
+                                  onChange={async (e) => {
+                                    const nextGen = normalizePlayerGeneration(e.target.value);
+                                    setCategoryBusyId(pl.id);
+                                    const res = await onUpdatePlayer(pl.id, { generation: nextGen });
+                                    setCategoryBusyId(null);
+                                    notify(
+                                      res.ok,
+                                      res.ok
+                                        ? t(`${pl.name}-এর জেনারেশন আপডেট হয়েছে।`, `Updated generation for ${pl.name}.`)
+                                        : res.error || t('আপডেট ব্যর্থ হয়েছে।', 'Update failed.')
+                                    );
+                                  }}
+                                  className="w-full rounded-lg bg-[#0B0714] border border-purple-500/30 px-2 py-1.5 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                                >
+                                  <option value="none">{t('নির্ধারিত নয়', 'None')}</option>
+                                  <option value="gen1">1st Gen</option>
+                                  <option value="gen2">2nd Gen</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[10px] font-medium text-purple-300/75 flex items-center justify-between gap-1">
+                                  <span>{t('স্ট্যাটাস', 'Status')}</span>
+                                  <span
+                                    className={`font-semibold ${
+                                      statusInfo.status === 'running' ? 'text-emerald-300' : 'text-amber-300'
+                                    }`}
+                                  >
+                                    {statusInfo.status === 'running'
+                                      ? t('Running', 'Running')
+                                      : t('এলামনাই', 'Alumni')}
+                                    {statusInfo.isAuto ? ` (${t('অটো', 'auto')})` : ''}
+                                  </span>
+                                </span>
+                                <select
+                                  disabled={busy}
+                                  value={statusMode}
+                                  onChange={async (e) => {
+                                    const nextMode = normalizePlayerStatusMode(e.target.value);
+                                    setCategoryBusyId(pl.id);
+                                    const res = await onUpdatePlayer(pl.id, { playerStatus: nextMode });
+                                    setCategoryBusyId(null);
+                                    notify(
+                                      res.ok,
+                                      res.ok
+                                        ? t(`${pl.name}-এর স্ট্যাটাস আপডেট হয়েছে।`, `Updated status for ${pl.name}.`)
+                                        : res.error || t('আপডেট ব্যর্থ হয়েছে।', 'Update failed.')
+                                    );
+                                  }}
+                                  className="w-full rounded-lg bg-[#0B0714] border border-purple-500/30 px-2 py-1.5 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
+                                >
+                                  <option value="auto">{t(`অটো (S${num(legacy.club.currentSeason)})`, `Auto (S${legacy.club.currentSeason})`)}</option>
+                                  <option value="running">Running</option>
+                                  <option value="alumni">{t('এলামনাই', 'Alumni')}</option>
+                                </select>
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

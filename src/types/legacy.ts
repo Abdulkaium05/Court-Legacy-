@@ -21,6 +21,10 @@ export interface LegacyClubInfo {
   adminPassword?: string; // Deprecated local mock field, kept optional for legacy migration
 }
 
+export type PlayerGeneration = 'none' | 'gen1' | 'gen2';
+export type PlayerStatusMode = 'auto' | 'running' | 'alumni';
+export type PlayerFilterCategory = 'all' | 'running' | 'alumni' | 'gen1' | 'gen2';
+
 export interface LegacyPlayer {
   id: string;
   name: string;
@@ -34,6 +38,8 @@ export interface LegacyPlayer {
   photoUrl?: string; // Real photo via external image URL
   photoTransform?: ImageTransform;
   badges?: string[]; // Optional admin-assigned special achievement badge IDs
+  generation?: PlayerGeneration; // Admin-assigned generation: 1st Gen / 2nd Gen / None
+  playerStatus?: PlayerStatusMode; // Auto (running if in currentSeason, else alumni) or admin override
 }
 
 export type MemoryImageKey = 'hero' | 'smash' | 'trophy';

@@ -3,7 +3,13 @@ import { Award, CheckCircle2, Search, Trophy, UserPen, Users, X } from 'lucide-r
 import { useAutoTranslate } from '../context/AutoTranslateContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getPlayerEarnedBadges, getPlayerSeasonEmblems, TIER_META } from '../data/badges';
-import type { LegacyPlayer, PlayerAccount } from '../types/legacy';
+import type { LegacyPlayer, PlayerAccount, PlayerFilterCategory } from '../types/legacy';
+import {
+  countPlayersByCategory,
+  matchesPlayerCategory,
+  normalizePlayerGeneration,
+  resolvePlayerStatus,
+} from '../utils/playerCategory';
 import { AvatarImage } from './AvatarImage';
 import { AchievementBadgeChip, SeasonEmblemBar } from './BadgeEmblem';
 
@@ -22,7 +28,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
 }) => {
   const { lang, t, num } = useLanguage();
   const { tx } = useAutoTranslate();
-  const [selectedSeason, setSelectedSeason] = useState<number | 'all'>('all');
+  const [selectedCategory, setSelectedCategory] = useState<PlayerFilterCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activePlayer, setActivePlayer] = useState<LegacyPlayer | null>(null);
 
@@ -49,18 +55,15 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
     return [selfPlayer, ...players];
   }, [players, currentPlayerAccount, currentSeason, t]);
 
-  const availableSeasons = useMemo(() => {
-    const set = new Set<number>([currentSeason]);
-    mergedPlayers.forEach((p) => p.seasonsPlayed.forEach((s) => set.add(s)));
-    return Array.from(set).sort((a, b) => b - a);
-  }, [currentSeason, mergedPlayers]);
+  const categoryCounts = useMemo(
+    () => countPlayersByCategory(mergedPlayers, currentSeason),
+    [mergedPlayers, currentSeason]
+  );
 
   const filteredPlayers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return mergedPlayers
-      .filter((p) =>
-        selectedSeason === 'all' ? true : p.seasonsPlayed.includes(selectedSeason)
-      )
+      .filter((p) => matchesPlayerCategory(p, selectedCategory, currentSeason))
       .filter((p) =>
         !q
           ? true
@@ -72,7 +75,7 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
             tx(p.favoriteShot).toLowerCase().includes(q)
       )
       .sort((a, b) => b.titles - a.titles || a.joinedSeason - b.joinedSeason);
-  }, [mergedPlayers, selectedSeason, searchQuery, tx]);
+  }, [mergedPlayers, selectedCategory, currentSeason, searchQuery, tx]);
 
   const totalTitles = useMemo(
     () => mergedPlayers.reduce((sum, p) => sum + (p.titles || 0), 0),
@@ -145,35 +148,89 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
         </div>
       )}
 
-      {/* Season Filter */}
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setSelectedSeason('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-            selectedSeason === 'all' ? 'bg-purple-600 text-white' : 'text-purple-200/75 hover:text-white'
-          }`}
+      {/* Category Filter: Running, Alumni, 1st Gen, 2nd Gen */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label={t('খেলোয়াড়ের ক্যাটাগরি ফিল্টার', 'Player category filter')}
+          className="flex items-center gap-1 p-1 rounded-xl bg-[#100B1B] border border-purple-500/20 w-fit max-w-full overflow-x-auto"
         >
-          {t('সব', 'All')}
-        </button>
-        {availableSeasons.map((season) => (
-          <button
-            key={season}
-            type="button"
-            onClick={() => setSelectedSeason(season)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              selectedSeason === season ? 'bg-purple-600 text-white' : 'text-purple-200/75 hover:text-white'
-            }`}
-          >
-            S{season}
-          </button>
-        ))}
+          {(
+            [
+              {
+                key: 'all' as PlayerFilterCategory,
+                label: t('সব', 'All'),
+                activeClass: 'bg-purple-600 text-white',
+              },
+              {
+                key: 'running' as PlayerFilterCategory,
+                label: t('Running', 'Running'),
+                activeClass: 'bg-emerald-600 text-white',
+              },
+              {
+                key: 'alumni' as PlayerFilterCategory,
+                label: t('এলামনাই', 'Alumni'),
+                activeClass: 'bg-amber-600 text-white',
+              },
+              {
+                key: 'gen1' as PlayerFilterCategory,
+                label: '1st Gen',
+                activeClass: 'bg-fuchsia-600 text-white',
+              },
+              {
+                key: 'gen2' as PlayerFilterCategory,
+                label: '2nd Gen',
+                activeClass: 'bg-sky-600 text-white',
+              },
+            ]
+          ).map((item) => {
+            const active = selectedCategory === item.key;
+            const count = categoryCounts[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(item.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                  active
+                    ? item.activeClass
+                    : 'text-purple-200/75 hover:text-white hover:bg-purple-500/10'
+                }`}
+              >
+                <span>{item.label}</span>
+                <span
+                  className={`font-mono-tabular text-[11px] ${
+                    active ? 'text-white/85' : 'text-purple-300/60'
+                  }`}
+                >
+                  {num(count)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="text-[11px] text-purple-300/65">
+          {t(
+            `চলমান সিজন S${num(currentSeason)} · না থাকা খেলোয়াড় অটো এলামনাই`,
+            `Running Season S${currentSeason} · inactive players auto-Alumni`
+          )}
+        </div>
       </div>
 
       {/* Clean Players Grid */}
       {filteredPlayers.length === 0 ? (
-        <div className="court-panel-subtle rounded-2xl p-10 text-center text-sm text-purple-200/70">
-          {t('কোনো খেলোয়াড় পাওয়া যায়নি।', 'No players found.')}
+        <div className="court-panel-subtle rounded-2xl p-10 text-center space-y-1.5 text-sm text-purple-200/70">
+          <div>{t('এই ক্যাটাগরিতে কোনো খেলোয়াড় পাওয়া যায়নি।', 'No players found in this category.')}</div>
+          {(selectedCategory === 'gen1' || selectedCategory === 'gen2') && (
+            <div className="text-xs text-purple-300/60">
+              {t(
+                'অ্যাডমিন প্যানেল থেকে খেলোয়াড়দের 1st Gen বা 2nd Gen সেট করতে পারবেন।',
+                'Admin can assign 1st Gen or 2nd Gen to players from Admin Studio.'
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
@@ -181,6 +238,8 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
             const earned = getPlayerEarnedBadges(player);
             const latestEmblem = getPlayerSeasonEmblems(player).slice(-1)[0];
             const isRegistered = player.id.startsWith('acct_');
+            const statusInfo = resolvePlayerStatus(player, currentSeason);
+            const gen = normalizePlayerGeneration(player.generation);
             return (
               <button
                 key={player.id}
@@ -207,11 +266,40 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                       )}
                     </h2>
                     <div className="text-xs text-purple-300/85 truncate">{tx(player.role)}</div>
-                    <div className="text-[11px] text-purple-300/65 mt-0.5">
-                      {t(
-                        `সিজন ${num(player.joinedSeason)} · ${num(player.seasonsPlayed.length)} সিজন`,
-                        `Since S${player.joinedSeason} · ${player.seasonsPlayed.length} seasons`
+                    <div className="text-[11px] text-purple-300/65 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${
+                          statusInfo.status === 'running' ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            statusInfo.status === 'running' ? 'bg-emerald-400' : 'bg-amber-400'
+                          }`}
+                        />
+                        {statusInfo.status === 'running'
+                          ? t('Running', 'Running')
+                          : t('এলামনাই', 'Alumni')}
+                      </span>
+                      {gen !== 'none' && (
+                        <>
+                          <span className="text-purple-400/50">·</span>
+                          <span
+                            className={`font-semibold ${
+                              gen === 'gen1' ? 'text-fuchsia-300' : 'text-sky-300'
+                            }`}
+                          >
+                            {gen === 'gen1' ? '1st Gen' : '2nd Gen'}
+                          </span>
+                        </>
                       )}
+                      <span className="text-purple-400/50">·</span>
+                      <span>
+                        {t(
+                          `সিজন ${num(player.joinedSeason)}+`,
+                          `S${player.joinedSeason}+`
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -275,8 +363,40 @@ export const PlayersPageView: React.FC<PlayersPageViewProps> = ({
                 <div>
                   <h3 className="text-xl sm:text-2xl font-bold text-white">{tx(activePlayer.name)}</h3>
                   <div className="text-xs sm:text-sm text-purple-300 mt-0.5">{tx(activePlayer.role)}</div>
-                  <div className="text-xs text-purple-300/70 mt-1">
-                    {t(`যোগদান: সিজন ${num(activePlayer.joinedSeason)}`, `Joined: Season ${activePlayer.joinedSeason}`)} · {tx(activePlayer.favoriteShot)}
+                  <div className="text-xs text-purple-300/70 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    {(() => {
+                      const info = resolvePlayerStatus(activePlayer, currentSeason);
+                      const gen = normalizePlayerGeneration(activePlayer.generation);
+                      return (
+                        <>
+                          <span
+                            className={`font-semibold ${
+                              info.status === 'running' ? 'text-emerald-300' : 'text-amber-300'
+                            }`}
+                          >
+                            {info.status === 'running'
+                              ? t('Running', 'Running')
+                              : t('এলামনাই', 'Alumni')}
+                          </span>
+                          {gen !== 'none' && (
+                            <>
+                              <span>·</span>
+                              <span
+                                className={`font-semibold ${
+                                  gen === 'gen1' ? 'text-fuchsia-300' : 'text-sky-300'
+                                }`}
+                              >
+                                {gen === 'gen1' ? '1st Gen' : '2nd Gen'}
+                              </span>
+                            </>
+                          )}
+                          <span>·</span>
+                        </>
+                      );
+                    })()}
+                    <span>
+                      {t(`যোগদান: সিজন ${num(activePlayer.joinedSeason)}`, `Joined: Season ${activePlayer.joinedSeason}`)} · {tx(activePlayer.favoriteShot)}
+                    </span>
                   </div>
                 </div>
               </div>

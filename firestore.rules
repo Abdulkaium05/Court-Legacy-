@@ -113,7 +113,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'name', 'role', 'joinedSeason', 'seasonsPlayed', 'titles',
           'runnersUp', 'favoriteShot', 'bio', 'photoUrl', 'photoTransform',
-          'badges', 'createdAt', 'updatedAt'
+          'badges', 'generation', 'playerStatus', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.role is string && data.role.size() <= 140
@@ -126,6 +126,8 @@ service cloud.firestore {
         && isValidOptionalUrl(data.photoUrl)
         && (!('photoTransform' in data) || isValidImageTransform(data.photoTransform))
         && (!('badges' in data) || (data.badges is list && data.badges.size() <= 30))
+        && (!('generation' in data) || data.generation in ['none', 'gen1', 'gen2'])
+        && (!('playerStatus' in data) || data.playerStatus in ['auto', 'running', 'alumni'])
         && data.createdAt is timestamp
         && isRecentTime(data.updatedAt);
     }
